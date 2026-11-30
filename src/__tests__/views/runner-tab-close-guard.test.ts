@@ -28,8 +28,9 @@ describe('guardRunnerTabClose', () => {
     const click = h.fire(h.close);
     expect(click.preventDefault).toHaveBeenCalledOnce();
     expect(click.stopImmediatePropagation).toHaveBeenCalledOnce();
+    h.fire(h.title, 'mousedown', 1);
     h.fire(h.title, 'auxclick', 1);
-    expect(h.requestClose).toHaveBeenCalledTimes(2);
+    expect(h.requestClose).toHaveBeenCalledTimes(3);
   });
 
   it('allows ordinary selection, other tabs, clean close and events after cleanup', () => {

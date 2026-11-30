@@ -488,6 +488,11 @@ export function makeBaseApp(
         modifyCalls.push([file.path, content]);
         plugin._vaultModifyCalls.push([file.path, content]);
       }),
+      process: vi.fn(async (file: FileLike, transform: (content: string) => string): Promise<string> => {
+        const result = transform(await app.vault.read(file));
+        await app.vault.modify(file, result);
+        return result;
+      }),
       getFiles: vi.fn<() => FileLike[]>(() => []),
       on: vi.fn<(event: string, handler: VaultHandler) => EventRefLike<VaultHandler>>(
         (event, handler) => {

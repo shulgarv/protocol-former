@@ -6,7 +6,7 @@ import type { WorkspaceLeaf } from 'obsidian';
  */
 export function guardRunnerTabClose(
   leaf: WorkspaceLeaf,
-  hasUninsertedDraft: () => boolean,
+  hasCloseProtection: () => boolean,
   requestClose: () => void,
   eventRoot: Document = document,
 ): () => void {
@@ -14,10 +14,10 @@ export function guardRunnerTabClose(
     const header = (leaf as WorkspaceLeaf & { tabHeaderEl?: HTMLElement }).tabHeaderEl;
     const target = event.target as Element | null;
     if (header === undefined || target === null || typeof target.closest !== 'function' || !header.contains(target)
-      || !hasUninsertedDraft()) return;
+      || !hasCloseProtection()) return;
     const closeClick = event.type === 'click' && event.button === 0
       && target.closest('.workspace-tab-header-inner-close-button') !== null;
-    const middleClick = event.type === 'auxclick' && event.button === 1;
+    const middleClick = (event.type === 'auxclick' || event.type === 'mousedown') && event.button === 1;
     if (!closeClick && !middleClick) return;
     event.preventDefault();
     event.stopImmediatePropagation();
@@ -25,8 +25,10 @@ export function guardRunnerTabClose(
   };
   eventRoot.addEventListener('click', intercept, true);
   eventRoot.addEventListener('auxclick', intercept, true);
+  eventRoot.addEventListener('mousedown', intercept, true);
   return () => {
     eventRoot.removeEventListener('click', intercept, true);
     eventRoot.removeEventListener('auxclick', intercept, true);
+    eventRoot.removeEventListener('mousedown', intercept, true);
   };
 }

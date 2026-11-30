@@ -8,6 +8,10 @@ function harness(content = 'Seed\n') {
     withLock: vi.fn(async (operation: () => Promise<void>) => { await operation(); }),
     read: vi.fn(async () => note),
     write: vi.fn(async (next: string) => { note = next; }),
+    process: vi.fn(async (transform: (content: string) => string) => {
+      const current = await adapter.read();
+      if (adapter.isCurrent()) await adapter.write(transform(current));
+    }),
     separator: () => '\n',
     isCurrent: () => current,
   };
@@ -33,14 +37,15 @@ describe('RunnerOutput acknowledgement', () => {
     expect(h.adapter.write).toHaveBeenCalledTimes(2);
   });
 
-  it('retains rejected writes and writes once on recovery', async () => {
+  it('blocks a rejected mutation whose application cannot be proven', async () => {
     const h = harness();
     h.adapter.write.mockRejectedValueOnce(new Error('read-only'));
     h.output.accept(delta);
     await expect(h.output.flush()).rejects.toThrow('read-only');
     expect(h.note()).toBe('Seed\n');
-    await h.output.flush();
-    expect(h.note()).toBe('Seed\nFinding');
+    await expect(h.output.flush()).rejects.toThrow('uncertain');
+    expect(h.note()).toBe('Seed\n');
+    expect(h.output.isBlocked()).toBe(true);
   });
 
   it('recognizes a write that reached disk before its promise rejected', async () => {

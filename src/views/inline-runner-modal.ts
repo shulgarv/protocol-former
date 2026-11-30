@@ -136,9 +136,10 @@ export class InlineRunnerModal {
     mountedContainer.addEventListener('keydown', this.boundKeyHandler);
   }
 
+  /** force is reserved for acknowledged discard and forced plugin teardown. */
   close(force = false): void {
     if (this.closed) return;
-    if (!force && this.sessionHost?.hasUninsertedDraft()) {
+    if (!force && this.sessionHost?.hasCloseProtection()) {
       this.sessionHost.requestClose();
       return;
     }
@@ -229,7 +230,7 @@ export class InlineRunnerModal {
 
     if (!targetHasOpenLeaves) {
       // A pending conclusion must remain reachable even after its note leaf closes.
-      if (this.sessionHost?.hasUninsertedDraft()) {
+      if (this.sessionHost?.hasCloseProtection()) {
         this.containerEl.removeClass('is-hidden');
         this.isHidden = false;
         return;

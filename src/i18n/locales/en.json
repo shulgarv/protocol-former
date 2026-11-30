@@ -1,5 +1,6 @@
 {
   "runnerDraft": {
+    "insertUncertain": "The previous insertion may already have been applied. It will not be inserted again; check the note or copy the draft.",
     "inputLabel": "New conclusion item",
     "inputPlaceholder": "Type a conclusion item…",
     "editLine": "Edit item",
@@ -8,9 +9,9 @@
     "insert": "Insert conclusion",
     "insertFailed": "Could not insert the conclusion draft. Your draft has been kept.",
     "noEditor": "Open the target note in editing mode first.",
-    "closeTitle": "Discard conclusion draft?",
-    "closeMessage": "This session has an uninserted conclusion draft. Closing the session will discard it.",
-    "discard": "Discard draft",
+    "closeTitle": "Discard unsaved session text?",
+    "closeMessage": "This session has unsaved or unsubmitted text. Closing will discard the retained text; any text already applied to the note will remain.",
+    "discard": "Discard text",
     "cancel": "Cancel"
   },
   "settings": {
@@ -387,6 +388,7 @@
     "hintClose": "Close"
   },
   "inlineRunner": {
+    "noteWriteUncertain": "The previous write may already have been applied. Automatic reinsertion is blocked; check the note or copy the pending text.",
     "protocolFileNotFound": "Protocol file not found: \"{path}\".",
     "couldNotReadProtocol": "Could not read protocol file: \"{path}\".",
     "snippetNotFound": "Snippet not found: \"{path}\".",

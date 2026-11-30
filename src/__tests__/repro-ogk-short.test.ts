@@ -18,7 +18,10 @@ import { defaultT } from '../i18n';
 // every branch walk must close the frame whose exit edge targets the branch's
 // continuation — not only the innermost one.
 
-const PROTOCOL_PATH = '/home/hermes/Documents/working-base/templates/AlGO/ОГК ОБП ОМТ short.rp.json';
+// Local reproduction is opt-in. Normal test/check runs must never discover or
+// read a working vault merely because it exists on the machine. Supply only a
+// separately authorized synthetic fixture path when running this reproduction.
+const PROTOCOL_PATH = process.env.PROTOCOL_FORMER_TEST_PROTOCOL_PATH ?? '';
 
 const ID = {
   lungsQ: 'node-1787416810734-uvghyt',
@@ -39,7 +42,7 @@ const ID = {
   boneYesAnswer: 'node-1779452436863-jzevrq',
 };
 
-const PROTOCOL_AVAILABLE = existsSync(PROTOCOL_PATH);
+const PROTOCOL_AVAILABLE = PROTOCOL_PATH !== '' && existsSync(PROTOCOL_PATH);
 
 function loadGraph(): ProtocolGraph {
   if (!PROTOCOL_AVAILABLE) throw new Error('protocol fixture unavailable');

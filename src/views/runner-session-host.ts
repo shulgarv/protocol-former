@@ -111,6 +111,7 @@ export class RunnerSessionHost {
   private fillModal: SnippetFillInModal | null = null;
   private completionTimer: ReturnType<typeof globalThis.setTimeout> | null = null;
   private readonly answerDrafts = new Map<string, string>();
+  private readonly unsubmittedAnswers = new Set<string>();
   private readonly answerErrors = new Map<string, string>();
   private answerFocusRequest: string | null = null;
   private answerFocusTimer: ReturnType<typeof globalThis.setTimeout> | null = null;
@@ -120,7 +121,7 @@ export class RunnerSessionHost {
   private draftTarget: RunnerDraftTarget | null = null;
   private draftEditorEventRef: EventRef | null = null;
   private draftWriting = false;
-  private draftInsertionAttempt: { editor: Editor; text: string; content: string } | null = null;
+  private draftInsertionAttempt: { editor: Editor; text: string; content: string | null; applied: boolean } | null = null;
   private closeConfirmation: ConfirmModal | null = null;
   private readonly checkedSelfCheckItems = new Set<number>();
 
@@ -145,10 +146,21 @@ export class RunnerSessionHost {
     return this.conclusionDraft?.hasUninsertedText() === true;
   }
 
+  /** Shared guard for cancellable shell gestures; dispose is a forced boundary. */
+  hasCloseProtection(): boolean {
+    return this.output?.isBlocked() === true || this.draftWriting
+      || this.draftInsertionAttempt !== null || this.unsubmittedAnswers.size > 0
+      || this.hasUninsertedDraft();
+  }
+
   /** User-requested closes are cancellable. Disposal/unload remains unconditional. */
   requestClose(): void {
-    if (!this.mounted || this.draftWriting || this.closeConfirmation !== null) return;
-    if (!this.hasUninsertedDraft()) {
+    if (!this.mounted || this.closeConfirmation !== null) return;
+    if (this.draftWriting || this.output?.isWriting()) {
+      this.options.notify(this.options.t('protocolRunner.processing'));
+      return;
+    }
+    if (!this.hasCloseProtection()) {
       this.options.onRequestClose();
       return;
     }
@@ -166,7 +178,10 @@ export class RunnerSessionHost {
     void confirmation.result.then((result) => {
       if (this.closeConfirmation !== confirmation) return;
       this.closeConfirmation = null;
-      if (result === 'confirm' && this.isLifecycleCurrent(generation)) this.options.onRequestClose();
+      if (result === 'confirm' && this.isLifecycleCurrent(generation)) {
+        if (this.draftWriting || this.output?.isWriting()) this.requestClose();
+        else this.options.onRequestClose();
+      }
     });
   }
 
@@ -179,10 +194,59 @@ export class RunnerSessionHost {
 
     this.mounted = true;
     const lifecycleGeneration = ++this.lifecycleGeneration;
+    const outputTarget = new RunnerDraftTarget(this.options.app, this.options.targetNote);
+    this.draftTarget = outputTarget;
+    outputTarget.resolve();
+    this.draftEditorEventRef = this.options.app.workspace.on('active-leaf-change', () => {
+      outputTarget.resolve();
+    });
+    let appliedEditor: Editor | null = null;
+    let appliedContent: string | null = null;
+    const requireBoundFile = () => {
+      if (this.options.app.vault.getAbstractFileByPath(this.options.targetNote.path) !== this.options.targetNote) {
+        throw new Error('Bound note is no longer available');
+      }
+    };
     this.output = new RunnerOutput({
       withLock: (operation) => this.options.withTargetNoteLock(this.options.targetNote.path, operation),
-      read: () => this.options.app.vault.read(this.options.targetNote),
-      write: (content) => this.options.app.vault.modify(this.options.targetNote, content),
+      read: () => {
+        requireBoundFile();
+        // Fallback recovery must verify persisted bytes, not another unsaved
+        // editor buffer. Live-editor recovery above requires a confirmed save.
+        return this.options.app.vault.read(this.options.targetNote);
+      },
+      process: async transform => {
+        requireBoundFile();
+        const target = outputTarget.resolve();
+        if (target === null) {
+          await this.options.app.vault.process(this.options.targetNote, current => {
+            requireBoundFile();
+            return transform(current);
+          });
+          return;
+        }
+        const current = target.editor.getValue();
+        const next = transform(current);
+        target.editor.replaceRange(next.slice(current.length), target.editor.offsetToPos(current.length));
+        appliedEditor = target.editor;
+        appliedContent = target.editor.getValue();
+        await target.save();
+        appliedEditor = null;
+        appliedContent = null;
+      },
+      recoverApplied: async () => {
+        requireBoundFile();
+        const target = outputTarget.resolve();
+        // Runtime limitation: even unrelated edits make a rejected save
+        // uncertain. Only the exact post-insertion snapshot can be retried;
+        // editor identity alone cannot prove the output survived undo/deletion.
+        if (target === null || target.editor !== appliedEditor
+          || target.editor.getValue() !== appliedContent) return false;
+        await target.save();
+        appliedEditor = null;
+        appliedContent = null;
+        return true;
+      },
       separator: () => this.options.getTextSeparator() === 'newline' ? '\n' : ' ',
       isCurrent: () => this.isLifecycleCurrent(lifecycleGeneration),
     });
@@ -271,6 +335,7 @@ export class RunnerSessionHost {
     return this.mounted;
   }
 
+  /** Forced teardown (unload, note deletion, host detach); never opens a dialog. */
   dispose(): void {
     if (!this.mounted && this.rootEl === null) return;
 
@@ -321,13 +386,14 @@ export class RunnerSessionHost {
     this.selfCheckEnabled = false;
     this.conclusionDraftItems = [];
     this.answerDrafts.clear();
+    this.unsubmittedAnswers.clear();
     this.answerErrors.clear();
     this.answerFocusRequest = null;
     this.initiallyFocusedAnswers.clear();
   }
 
   handleKeydown(event: KeyboardEvent): boolean {
-    if (!this.mounted || this.output?.isBlocked() || this.draftWriting || this.draftInsertionAttempt !== null) return false;
+    if (!this.mounted) return false;
     const action = resolveRunnerKey({
       code: event.code,
       key: event.key,
@@ -340,6 +406,8 @@ export class RunnerSessionHost {
       target: event.target as HTMLElement | null,
     }, this.buildKeyContext(this.runner.getState()));
     if (action === null) return false;
+    if (action.kind !== 'close'
+      && (this.output?.isBlocked() || this.draftWriting || this.draftInsertionAttempt !== null)) return false;
     const handled = this.handleKeyAction(action, event.target);
     if (handled) event.preventDefault();
     return handled;
@@ -514,11 +582,6 @@ export class RunnerSessionHost {
         draftEl, this.options.t, () => { void this.insertConclusionDraft(); },
         () => this.clearCompletionTimer(),
       );
-      this.draftTarget = new RunnerDraftTarget(this.options.app, this.options.targetNote);
-      this.draftTarget.resolve();
-      this.draftEditorEventRef = this.options.app.workspace.on('active-leaf-change', () => {
-        this.draftTarget?.resolve();
-      });
     }
     const footer = rootEl.createDiv({ cls: 'rp-runner-session-footer' });
     this.hintsEl = footer.createDiv({
@@ -579,22 +642,31 @@ export class RunnerSessionHost {
       this.rootEl?.toggleClass('rp-state-content-only', true);
       this.contentEl.createEl('p', {
         text: this.options.t(this.output.isWriting()
-          ? 'protocolRunner.processing' : 'inlineRunner.noteWriteFailed'),
+          ? 'protocolRunner.processing' : this.output.isUncertain()
+            ? 'inlineRunner.noteWriteUncertain' : 'inlineRunner.noteWriteFailed'),
         cls: CSS_CLASS.EMPTY_STATE_BODY,
       });
       if (!this.output.isWriting()) {
         this.contentEl.createEl('pre', { text: this.output.getPendingText() });
         const retry = createButton(this.actionsEl, { text: this.options.t('inlineRunner.retryNoteWrite'), cls: 'rp-answer-btn' });
         retry.addEventListener('click', () => { void this.flushOutput(lifecycleGeneration); });
+        const copy = createButton(this.actionsEl, { text: this.options.t('selfCheck.copyResult'), cls: 'rp-answer-btn' });
+        copy.addEventListener('click', () => {
+          void this.copyRecoveryText(this.output?.getPendingText() ?? '');
+        });
         this.rootEl?.toggleClass('rp-state-actions', true);
       }
       return;
     }
 
     if (this.draftInsertionAttempt !== null) {
-      this.contentEl.createEl('p', { text: this.options.t('runnerDraft.insertFailed') });
+      this.contentEl.createEl('p', { text: this.options.t('runnerDraft.insertUncertain') });
       const retry = createButton(this.actionsEl, { text: this.options.t('runnerDraft.insert'), cls: 'rp-answer-btn' });
       retry.addEventListener('click', () => { void this.insertConclusionDraft(); });
+      const copy = createButton(this.actionsEl, { text: this.options.t('selfCheck.copyResult'), cls: 'rp-answer-btn' });
+      copy.addEventListener('click', () => {
+        void this.copyRecoveryText(this.draftInsertionAttempt?.text ?? '');
+      });
       this.rootEl?.toggleClass('rp-state-actions', true);
       return;
     }
@@ -1028,7 +1100,7 @@ export class RunnerSessionHost {
     this.clearCompletionTimer();
     this.completionTimer = globalThis.setTimeout(() => {
       this.completionTimer = null;
-      if (this.isOperationCurrent(lifecycleGeneration, operationGeneration) && !this.hasUninsertedDraft()) {
+      if (this.isOperationCurrent(lifecycleGeneration, operationGeneration) && !this.hasCloseProtection()) {
         this.options.onRequestClose();
       }
     }, 0);
@@ -1060,16 +1132,25 @@ export class RunnerSessionHost {
         if (!this.isOperationCurrent(lifecycleGeneration, operationGeneration)) return;
         if (checkbox.checked) checked.add(index);
         else checked.delete(index);
-        if (checked.size === this.selfCheckItems.length && !this.hasUninsertedDraft()) this.options.onRequestClose();
+        if (checked.size === this.selfCheckItems.length && !this.hasCloseProtection()) this.options.onRequestClose();
       });
     });
+  }
+
+  private async copyRecoveryText(text: string): Promise<void> {
+    try {
+      await navigator.clipboard.writeText(text);
+      if (this.mounted) this.options.notify(this.options.t('selfCheck.copied'));
+    } catch {
+      if (this.mounted) this.options.notify(this.options.t('selfCheck.copyFailed'));
+    }
   }
 
   private async insertConclusionDraft(): Promise<void> {
     const draft = this.conclusionDraft;
     if (!this.mounted || draft === null || this.draftWriting || this.output?.isBlocked()
       || this.runner.getState().status === 'awaiting-snippet-fill') return;
-    const text = draft.getText();
+    const text = this.draftInsertionAttempt?.text ?? draft.getText();
     if (text.trim() === '') return;
     const lifecycleGeneration = this.lifecycleGeneration;
     this.draftWriting = true;
@@ -1085,21 +1166,31 @@ export class RunnerSessionHost {
         }
         const { editor } = target;
         const previous = this.draftInsertionAttempt;
-        const alreadyInserted = previous?.editor === editor && previous.text === text
-          && previous.content === editor.getValue();
-        if (!alreadyInserted) {
+        if (this.options.app.vault.getAbstractFileByPath(this.options.targetNote.path) !== this.options.targetNote) {
+          throw new Error('Bound note is no longer available');
+        }
+        // As with automatic output, any changed snapshot is uncertain, even
+        // in the same editor. Never reinsert or acknowledge removed output.
+        if (previous !== null && previous.content !== editor.getValue()) {
+          this.options.notify(this.options.t('runnerDraft.insertUncertain'));
+          return;
+        }
+        if (previous === null) {
           const cursor = editor.getCursor('head');
           const offset = editor.posToOffset(cursor);
+          const attempt = { editor, text, content: null as string | null, applied: false };
+          this.draftInsertionAttempt = attempt;
           editor.replaceRange(text, cursor);
+          attempt.applied = true;
+          attempt.content = editor.getValue();
           editor.setCursor(editor.offsetToPos(offset + text.length));
-          this.draftInsertionAttempt = { editor, text, content: editor.getValue() };
         }
         // Obsidian debounces autosave by two seconds. Flush inside the same
         // note lock before a following Runner append can read stale disk data.
         await target.save();
         if (this.isLifecycleCurrent(lifecycleGeneration)) {
           this.draftInsertionAttempt = null;
-          draft.markInserted(text);
+          draft.markInserted(previous?.text ?? text);
         }
       });
     } catch (error) {
@@ -1115,6 +1206,9 @@ export class RunnerSessionHost {
 
   private handleAnswerDraftChange(answerId: string, value: string): void {
     this.answerDrafts.set(answerId, value);
+    if (value.trim() === '') this.unsubmittedAnswers.delete(answerId);
+    else this.unsubmittedAnswers.add(answerId);
+    this.clearCompletionTimer();
     this.answerErrors.delete(answerId);
     if (this.answerFocusRequest === answerId) this.answerFocusRequest = null;
     this.initiallyFocusedAnswers.add(answerId);
@@ -1149,6 +1243,7 @@ export class RunnerSessionHost {
 
     if (answerNode.freeText === true) {
       this.answerDrafts.delete(answerNode.id);
+      this.unsubmittedAnswers.delete(answerNode.id);
       this.answerErrors.delete(answerNode.id);
       if (this.answerFocusRequest === answerNode.id) this.answerFocusRequest = null;
     }
@@ -1262,6 +1357,7 @@ export class RunnerSessionHost {
 
     if (freeTextTarget !== undefined) {
       this.answerDrafts.delete(freeTextTarget.id);
+      this.unsubmittedAnswers.delete(freeTextTarget.id);
       this.answerErrors.delete(freeTextTarget.id);
       if (this.answerFocusRequest === freeTextTarget.id) this.answerFocusRequest = null;
     }

@@ -45,7 +45,7 @@ vi.mock('../../views/runner-session-host', () => ({
       this.instance.disposeCalls += 1;
     }
 
-    hasUninsertedDraft(): boolean { return this.instance.dirty; }
+    hasCloseProtection(): boolean { return this.instance.dirty; }
     requestClose(): void { this.instance.requestClose(); }
 
     handleKeydown(event: KeyboardEvent): boolean {

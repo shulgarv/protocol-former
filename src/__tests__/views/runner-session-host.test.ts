@@ -242,6 +242,7 @@ function harness(
   const targetNote = makeFile('notes/target.md');
   app.vault.getAbstractFileByPath.mockImplementation((path: string) => {
     if (path === protocolFile.path) return protocolFile;
+    if (path === targetNote.path) return targetNote;
     if (path === 'Snippets/report.md') return makeFile(path);
     return null;
   });
@@ -419,6 +420,112 @@ describe('RunnerSessionHost conclusion draft', () => {
     h.host.dispose();
   });
 
+  it('blocks self-check completion for an unsubmitted alternative answer', async () => {
+    const h = harness(freeTextDraftGraph(true), JSON.stringify({ selfCheckEnabled: true, selfCheckItems: ['Review'] }));
+    await h.host.mount(h.root as unknown as HTMLElement);
+    (h.host as any).handleAnswerDraftChange('free-b', 'Alternative');
+    await (h.host as any).handleAnswerClick((h.host as any).graph.nodes.get('preset'));
+    const checkbox = h.root.querySelector('input')!;
+    checkbox.checked = true;
+    checkbox.dispatchEvent({ type: 'change' });
+    expect(h.onRequestClose).not.toHaveBeenCalled();
+    h.host.dispose();
+  });
+
+  it('retains unsubmitted text through Back and Redo without marking history dirty', async () => {
+    const h = harness(freeTextDraftGraph(true));
+    await h.host.mount(h.root as unknown as HTMLElement);
+    (h.host as any).handleAnswerDraftChange('free-a', 'Alternative');
+    await (h.host as any).handleAnswerClick((h.host as any).graph.nodes.get('preset'));
+    (h.host as any).handleKeyAction({ kind: 'back' });
+    expect((h.host as any).answerDrafts.get('free-a')).toBe('Alternative');
+    expect(h.host.hasCloseProtection()).toBe(true);
+    (h.host as any).handleKeyAction({ kind: 'redo' });
+    expect(h.host.hasCloseProtection()).toBe(true);
+    h.host.dispose();
+  });
+
+  it('does not treat historical cached answers as unsubmitted work', async () => {
+    const h = harness(freeTextDraftGraph());
+    await h.host.mount(h.root as unknown as HTMLElement);
+    (h.host as any).answerDrafts.set('free-a', 'Historical');
+    expect(h.host.hasCloseProtection()).toBe(false);
+    h.host.requestClose();
+    expect(confirmations).toHaveLength(0);
+    expect(h.onRequestClose).toHaveBeenCalledTimes(1);
+    h.host.dispose();
+  });
+
+  it('clears protection only for the successfully accepted free-text answer', async () => {
+    const h = harness(freeTextDraftGraph());
+    await h.host.mount(h.root as unknown as HTMLElement);
+    (h.host as any).handleAnswerDraftChange('free-a', 'Accepted');
+    await (h.host as any).handleAnswerClick((h.host as any).graph.nodes.get('free-a'), 'Accepted');
+    expect(h.host.hasCloseProtection()).toBe(false);
+    h.host.requestClose();
+    expect(confirmations).toHaveLength(0);
+    h.host.dispose();
+  });
+
+  it('retains failed output after clipboard failure and cancellable close', async () => {
+    const h = harness(answerGraph());
+    await h.host.mount(h.root as unknown as HTMLElement);
+    h.app.vault.process.mockRejectedValueOnce(new Error('Synthetic failure'));
+    await (h.host as any).handleAnswerClick((h.host as any).graph.nodes.get('answer'));
+    const writeText = vi.fn().mockRejectedValue(new Error('Clipboard unavailable'));
+    vi.stubGlobal('navigator', { clipboard: { writeText } });
+    try {
+      const copy = h.root.querySelectorAll('.rp-answer-btn').find(el =>
+        el.textContent === h.plugin.i18n.t('selfCheck.copyResult'))!;
+      copy.dispatchEvent({ type: 'click' });
+      await flushMicrotasks();
+      expect(writeText).toHaveBeenCalled();
+      expect(h.host.hasCloseProtection()).toBe(true);
+      expect(h.notify).toHaveBeenCalledWith(h.plugin.i18n.t('selfCheck.copyFailed'));
+      h.host.requestClose();
+      expect(confirmations).toHaveLength(1);
+      confirmations[0]!.resolve('cancel');
+      await flushMicrotasks();
+      expect(h.host.isMounted()).toBe(true);
+      expect(h.host.hasCloseProtection()).toBe(true);
+      expect(h.onRequestClose).not.toHaveBeenCalled();
+    } finally { vi.unstubAllGlobals(); h.host.dispose(); }
+  });
+
+  it('protects unsubmitted alternative answers through completion and cancellation', async () => {
+    vi.useFakeTimers();
+    try {
+      const h = harness(freeTextDraftGraph(true));
+      await h.host.mount(h.root as unknown as HTMLElement);
+      (h.host as any).handleAnswerDraftChange('free-a', 'Keep alternative');
+      await (h.host as any).handleAnswerClick((h.host as any).graph.nodes.get('preset'));
+      vi.runAllTimers();
+      expect(h.onRequestClose).not.toHaveBeenCalled();
+      h.host.requestClose();
+      expect(confirmations).toHaveLength(1);
+      confirmations[0]!.resolve('cancel');
+      await flushMicrotasks();
+      expect((h.host as any).answerDrafts.get('free-a')).toBe('Keep alternative');
+      expect(h.onRequestClose).not.toHaveBeenCalled();
+      h.host.dispose();
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('refuses close during automatic output with visible feedback', async () => {
+    const h = harness(answerGraph());
+    await h.host.mount(h.root as unknown as HTMLElement);
+    const pending = deferred<string>();
+    h.app.vault.process.mockImplementationOnce(() => pending.promise);
+    const writing = (h.host as any).handleAnswerClick((h.host as any).graph.nodes.get('answer'));
+    await flushMicrotasks();
+    h.host.requestClose();
+    expect(h.onRequestClose).not.toHaveBeenCalled();
+    expect(h.notify).toHaveBeenCalled();
+    pending.resolve('Seed\nFinding');
+    await writing;
+    h.host.dispose();
+  });
+
   it('warns once on dirty close, supports cancel, and closes only on explicit discard', async () => {
     const h = harness(answerGraph(), '{}', true);
     await h.host.mount(h.root as unknown as HTMLElement);
@@ -472,11 +579,87 @@ describe('RunnerSessionHost conclusion draft', () => {
     expect(disk).toBe('ABCConclusionDEF');
     h.root.querySelector('.rp-answer-btn')!.dispatchEvent({ type: 'click' });
     await flushMicrotasks();
-    expect(h.app.vault.modify).toHaveBeenCalledWith(h.targetNote, 'ABCConclusionDEF\nFinding');
+    expect(disk).toBe('ABCConclusionDEF\nFinding');
+    expect(bound.getText()).toBe(disk);
+    expect(h.app.vault.process).not.toHaveBeenCalled();
+    expect(h.app.vault.modify).not.toHaveBeenCalled();
     h.host.dispose();
   });
 
-  it('retries a failed editor save without inserting the same text twice', async () => {
+  it('does not acknowledge a replacement editor buffer as a confirmed file write', async () => {
+    const h = harness(answerGraph());
+    const first = bindEditor(h);
+    await h.host.mount(h.root as unknown as HTMLElement);
+    first.save.mockRejectedValueOnce(new Error('save failed'));
+    h.root.querySelector('.rp-answer-btn')!.dispatchEvent({ type: 'click' });
+    await flushMicrotasks();
+    const snapshot = first.getText();
+    const replacement = bindEditor(h);
+    replacement.editor.getValue = () => snapshot;
+    // Disk is still the original seed: an identical unsaved buffer is not a receipt.
+    h.root.querySelector('.rp-answer-btn')!.dispatchEvent({ type: 'click' });
+    await flushMicrotasks();
+    expect(h.host.hasCloseProtection()).toBe(true);
+    expect(h.root.querySelector('pre')?._text).toBe('\nFinding');
+    expect(replacement.save).not.toHaveBeenCalled();
+    expect(replacement.editor.replaceRange).not.toHaveBeenCalled();
+    h.host.dispose();
+  });
+
+  it.each([true, false])('blocks retry after failed save and deletion/undo (conclusion=%s)', async conclusion => {
+    const h = harness(answerGraph(), '{}', conclusion);
+    const bound = bindEditor(h);
+    await h.host.mount(h.root as unknown as HTMLElement);
+    bound.save.mockRejectedValueOnce(new Error('save failed'));
+    const warning = vi.spyOn(console, 'error').mockImplementation(() => {});
+    if (conclusion) {
+      typeDraft(h, 'Conclusion');
+      await insert(h);
+    } else {
+      h.root.querySelector('.rp-answer-btn')!.dispatchEvent({ type: 'click' });
+      await flushMicrotasks();
+    }
+    // Simulate undo/removal in the same editor, without tracking editor ranges.
+    bound.editor.getValue = () => 'ABCDEF';
+    if (conclusion) await insert(h);
+    else {
+      h.root.querySelector('.rp-answer-btn')!.dispatchEvent({ type: 'click' });
+      await flushMicrotasks();
+    }
+    warning.mockRestore();
+    expect(bound.editor.getValue()).toBe('ABCDEF');
+    expect(bound.editor.replaceRange).toHaveBeenCalledTimes(1);
+    expect(bound.save).toHaveBeenCalledTimes(1);
+    expect(h.host.hasCloseProtection()).toBe(true);
+    expect(h.root.querySelectorAll('.rp-answer-btn').some(button =>
+      button._text === h.plugin.i18n.t('selfCheck.copyResult'))).toBe(true);
+    if (conclusion) {
+      expect(h.host.hasUninsertedDraft()).toBe(true);
+      expect(h.notify).toHaveBeenCalledWith(h.plugin.i18n.t('runnerDraft.insertUncertain'));
+    } else expect((h.host as any).output.isBlocked()).toBe(true);
+    h.host.dispose();
+  });
+
+  it('retries an unchanged failed save and preserves newer draft edits', async () => {
+    const h = harness(answerGraph(), '{}', true);
+    const bound = bindEditor(h);
+    await h.host.mount(h.root as unknown as HTMLElement);
+    typeDraft(h, 'Conclusion');
+    bound.save.mockRejectedValueOnce(new Error('save failed'));
+    const warning = vi.spyOn(console, 'error').mockImplementation(() => {});
+    await insert(h);
+    warning.mockRestore();
+    typeDraft(h, 'New draft');
+    await insert(h);
+    expect(bound.getText()).toBe('ABCConclusionDEF');
+    expect(bound.save).toHaveBeenCalledTimes(2);
+    expect(bound.editor.replaceRange).toHaveBeenCalledTimes(1);
+    expect(h.host.hasUninsertedDraft()).toBe(true);
+    expect(h.host.hasCloseProtection()).toBe(true);
+    h.host.dispose();
+  });
+
+  it('blocks a failed editor save retry after unrelated edits', async () => {
     const h = harness(answerGraph(), '{}', true);
     const bound = bindEditor(h);
     await h.host.mount(h.root as unknown as HTMLElement);
@@ -487,11 +670,56 @@ describe('RunnerSessionHost conclusion draft', () => {
     warning.mockRestore();
     expect(h.host.hasUninsertedDraft()).toBe(true);
     expect(h.host.handleKeydown({ key: 'ArrowLeft', ctrlKey: true } as KeyboardEvent)).toBe(false);
+    bound.editor.replaceRange(' manual', bound.editor.offsetToPos(bound.getText().length));
+    typeDraft(h, 'Changed draft');
     await insert(h);
-    expect(bound.getText()).toBe('ABCConclusionDEF');
-    expect(bound.editor.replaceRange).toHaveBeenCalledTimes(1);
-    expect(bound.save).toHaveBeenCalledTimes(2);
-    expect(h.host.hasUninsertedDraft()).toBe(false);
+    expect(bound.getText()).toBe('ABCConclusionDEF manual');
+    expect(bound.editor.replaceRange).toHaveBeenCalledTimes(2);
+    expect(bound.save).toHaveBeenCalledTimes(1);
+    expect(h.notify).toHaveBeenCalledWith(h.plugin.i18n.t('runnerDraft.insertUncertain'));
+    expect(h.host.hasCloseProtection()).toBe(true);
+    expect(h.host.hasUninsertedDraft()).toBe(true);
+    h.host.dispose();
+  });
+
+  it('blocks an uncertain draft retry after the original editor closes', async () => {
+    const h = harness(answerGraph(), '{}', true);
+    const first = bindEditor(h);
+    await h.host.mount(h.root as unknown as HTMLElement);
+    typeDraft(h, 'Conclusion');
+    first.save.mockRejectedValueOnce(new Error('save failed'));
+    const warning = vi.spyOn(console, 'error').mockImplementation(() => {});
+    await insert(h);
+    warning.mockRestore();
+    const replacement = bindEditor(h);
+    await insert(h);
+    expect(replacement.getText()).toBe('ABCDEF');
+    expect(replacement.editor.replaceRange).not.toHaveBeenCalled();
+    expect(replacement.save).not.toHaveBeenCalled();
+    expect(h.notify).toHaveBeenCalledWith(h.plugin.i18n.t('runnerDraft.insertUncertain'));
+    expect(h.host.hasUninsertedDraft()).toBe(true);
+    h.host.dispose();
+  });
+
+  it('retries only editor save after append rejection and later buffer edits', async () => {
+    const h = harness(answerGraph(), '{}', false);
+    const bound = bindEditor(h);
+    await h.host.mount(h.root as unknown as HTMLElement);
+    bound.save.mockRejectedValueOnce(new Error('save failed'));
+    const warning = vi.spyOn(console, 'error').mockImplementation(() => {});
+    h.root.querySelector('.rp-answer-btn')!.dispatchEvent({ type: 'click' });
+    await flushMicrotasks();
+    warning.mockRestore();
+    expect(bound.getText()).toBe('ABCDEF\nFinding');
+    bound.editor.replaceRange(' manual', bound.editor.offsetToPos(bound.getText().length));
+    h.root.querySelector('.rp-answer-btn')!.dispatchEvent({ type: 'click' });
+    await flushMicrotasks();
+    expect(bound.getText()).toBe('ABCDEF\nFinding manual');
+    expect(bound.editor.replaceRange).toHaveBeenCalledTimes(2);
+    expect(bound.save).toHaveBeenCalledTimes(1);
+    expect(h.host.hasCloseProtection()).toBe(true);
+    expect((h.host as any).output.isBlocked()).toBe(true);
+    expect(h.app.vault.process).not.toHaveBeenCalled();
     h.host.dispose();
   });
 
@@ -610,6 +838,7 @@ describe('RunnerSessionHost note deltas and snippets', () => {
     expect(await h.host.mount(h.root as unknown as HTMLElement)).toBe(true);
     await flushMicrotasks();
 
+    expect(h.app.vault.process).toHaveBeenCalledWith(h.targetNote, expect.any(Function));
     expect(h.app.vault.modify).toHaveBeenCalledWith(h.targetNote, 'Seed\nSeed');
   });
 

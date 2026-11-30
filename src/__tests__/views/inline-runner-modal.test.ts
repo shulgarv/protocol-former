@@ -50,7 +50,7 @@ vi.mock('../../views/runner-session-host', () => ({
     }
     dispose(): void { this.instance.disposed = true; }
     hasOpenChildModal(): boolean { return this.instance.childOpen; }
-    hasUninsertedDraft(): boolean { return this.instance.dirty; }
+    hasCloseProtection(): boolean { return this.instance.dirty; }
     requestClose(): void { this.instance.requestClose(); }
     getHeaderElement(): MockEl | null { return this.instance.header; }
     handleKeydown(event: KeyboardEvent): boolean {

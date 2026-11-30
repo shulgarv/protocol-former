@@ -6,7 +6,8 @@ export interface AccumulatorDelta {
 interface OutputAdapter {
   withLock(operation: () => Promise<void>): Promise<void>;
   read(): Promise<string>;
-  write(content: string): Promise<void>;
+  process(transform: (content: string) => string): Promise<void>;
+  recoverApplied?(): Promise<boolean>;
   separator(): string;
   isCurrent(): boolean;
 }
@@ -21,6 +22,7 @@ export class RunnerOutput {
 
   isBlocked(): boolean { return this.pending !== null; }
   isWriting(): boolean { return this.writing; }
+  isUncertain(): boolean { return this.attemptedContent !== null && !this.writing; }
   getPendingText(): string { return this.pending?.text ?? ''; }
 
   accept(delta: AccumulatorDelta): void {
@@ -34,21 +36,27 @@ export class RunnerOutput {
     try {
       await this.adapter.withLock(async () => {
         if (!this.adapter.isCurrent() || this.pending === null) return;
-        const current = await this.adapter.read();
-        if (!this.adapter.isCurrent()) return;
-        // A write can succeed on disk and still reject. Recognize its exact result on retry.
-        if (this.attemptedContent !== null && current === this.attemptedContent) {
+        if (this.attemptedContent !== null) {
+          const recovered = await this.adapter.recoverApplied?.();
+          const current = recovered ? null : await this.adapter.read();
+          if (!this.adapter.isCurrent()) return;
+          if (!recovered && current !== this.attemptedContent) {
+            throw new Error('Runner output application is uncertain');
+          }
           this.pending = null;
           this.attemptedContent = null;
           return;
         }
         const { text, hasSyntheticLeadingSeparator } = this.pending;
         const separator = this.adapter.separator();
-        const appended = hasSyntheticLeadingSeparator
-          && current.endsWith(separator) && text.startsWith(separator)
-          ? text.slice(separator.length) : text;
-        this.attemptedContent = current + appended;
-        await this.adapter.write(this.attemptedContent);
+        await this.adapter.process(current => {
+          if (!this.adapter.isCurrent()) throw new Error('Runner session closed');
+          const appended = hasSyntheticLeadingSeparator
+            && current.endsWith(separator) && text.startsWith(separator)
+            ? text.slice(separator.length) : text;
+          this.attemptedContent = current + appended;
+          return this.attemptedContent;
+        });
         this.pending = null;
         this.attemptedContent = null;
       });

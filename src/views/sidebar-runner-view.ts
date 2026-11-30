@@ -182,7 +182,7 @@ export class SidebarRunnerView extends ItemView {
     const tabHeader = (this.leaf as WorkspaceLeaf & { tabHeaderEl?: HTMLElement }).tabHeaderEl;
     if (tabHeader !== undefined) {
       this.removeTabCloseGuard = guardRunnerTabClose(
-        this.leaf, () => host.hasUninsertedDraft(), () => this.requestClose(), tabHeader.ownerDocument,
+        this.leaf, () => host.hasCloseProtection(), () => this.requestClose(), tabHeader.ownerDocument,
       );
     }
 
@@ -206,6 +206,7 @@ export class SidebarRunnerView extends ItemView {
     return true;
   }
 
+  /** Forced host lifecycle boundary: Obsidian exposes no supported detach veto. */
   async onClose(): Promise<void> {
     if (this.closed) return;
     this.closed = true;
@@ -359,7 +360,7 @@ export class SidebarRunnerView extends ItemView {
 
   private requestClose(force = false): void {
     if (this.closeRequested) return;
-    if (!force && this.sessionHost?.hasUninsertedDraft()) {
+    if (!force && this.sessionHost?.hasCloseProtection()) {
       this.sessionHost.requestClose();
       return;
     }

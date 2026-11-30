@@ -36,6 +36,13 @@ describe('RunnerDraftTarget', () => {
     expect(h.target.resolve()).toBeNull();
   });
 
+  it('rejects a replacement file object at the same path', () => {
+    const h = setup();
+    h.first.file = { path: h.note.path };
+    h.second.file = { path: h.note.path };
+    expect(h.target.resolve()).toBeNull();
+  });
+
   it('tracks renames by the bound file object and refuses reading mode', () => {
     const h = setup();
     h.note.path = 'renamed.md';

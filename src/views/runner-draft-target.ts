@@ -23,14 +23,14 @@ export class RunnerDraftTarget {
         getMode?: () => string;
         save?: () => Promise<void>;
       };
-      if (view.file?.path === this.targetNote.path && view.editor !== undefined
+      if (view.file === this.targetNote && view.editor !== undefined
         && typeof view.save === 'function'
         && (view.getMode === undefined || view.getMode() === 'source')) {
         views.push({ editor: view.editor, save: () => view.save!() });
       }
     });
     const active = this.app.workspace.activeEditor;
-    if (active?.file?.path === this.targetNote.path && active.editor !== undefined
+    if (active?.file === this.targetNote && active.editor !== undefined
       && views.some(view => view.editor === active.editor)) {
       this.remembered = active.editor;
     } else if (this.remembered === null || !views.some(view => view.editor === this.remembered)) {

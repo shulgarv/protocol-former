@@ -3,17 +3,19 @@ import process from 'process';
 import builtins from 'builtin-modules';
 import fs from 'fs';
 import path from 'path';
+import { resolveDevVaultPath } from './scripts/build-environment.mjs';
 
-// Load .env for OBSIDIAN_DEV_VAULT_PATH (dev-only; not bundled into plugin)
+// OBSIDIAN_DEV_VAULT_COPY=0 guarantees no vault copying, including production.
+// Skip dotenv entirely in that mode; never read or print local configuration.
 let devVaultPath = null;
-try {
-  const { config } = await import('dotenv');
-  const result = config();
-  if (!result.error) {
-    devVaultPath = process.env.OBSIDIAN_DEV_VAULT_PATH ?? null;
+if (process.env.OBSIDIAN_DEV_VAULT_COPY !== '0') {
+  try {
+    const { config } = await import('dotenv');
+    const result = config({ quiet: true });
+    if (!result.error) devVaultPath = resolveDevVaultPath(process.env);
+  } catch {
+    // dotenv not available or .env missing — dev vault copy disabled
   }
-} catch {
-  // dotenv not available or .env missing — dev vault copy disabled
 }
 
 const banner = `/*
