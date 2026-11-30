@@ -56,6 +56,7 @@ export class ProtocolPickerSuggestModal extends SuggestModal<ProtocolPickerSugge
 
   renderSuggestion(item: ProtocolPickerSuggestion, el: HTMLElement): void {
     el.createEl('div', { text: item.name });
+    el.createEl('small', { text: item.file.path });
     this.renderLibraryBadge(item.file.path, el);
   }
 
@@ -97,7 +98,7 @@ export class ProtocolEditorPickerModal extends SuggestModal<ProtocolEditorPicker
 
     if (this.lastQuery === '') return existing;
     if (existing.some(item => item.name.toLowerCase() === q)) return existing;
-    return [{ kind: 'create', title: this.lastQuery }, ...existing];
+    return [...existing, { kind: 'create', title: this.lastQuery }];
   }
 
   renderSuggestion(item: ProtocolEditorPickerSuggestion, el: HTMLElement): void {
