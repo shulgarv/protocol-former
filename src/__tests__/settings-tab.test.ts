@@ -68,6 +68,10 @@ function makePlugin(settings: Partial<RadiProtocolSettings> = {}) {
       this.rebuildLibraryServicesCalls += 1;
       this.lifecycle.push('rebuild');
     },
+    async saveStoragePaths(paths: Pick<RadiProtocolSettings, 'protocolFolderPath' | 'snippetFolderPath'>) {
+      await this.saveSettings();
+      Object.assign(this.settings, paths);
+    },
     // Text expansion settings push a parsed snapshot; nothing to assert here.
     applyTextExpansionSettings() {},
     i18n: {
@@ -79,9 +83,7 @@ function makePlugin(settings: Partial<RadiProtocolSettings> = {}) {
 }
 
 async function flushAsyncChanges(): Promise<void> {
-  await Promise.resolve();
-  await Promise.resolve();
-  await Promise.resolve();
+  for (let i = 0; i < 12; i++) await Promise.resolve();
 }
 
 function makeApp() {
@@ -421,45 +423,206 @@ describe('Settings folder autocomplete (SETTINGS-01)', () => {
     ]);
   });
 
-  it('typing wired fields still persists through field-specific save handlers', async () => {
-    const { plugin, textComponents } = renderSettings({
-      protocolFolderPath: 'Old Protocols',
-      snippetFolderPath: 'Old Snippets',
-    });
-    const [protocolText, snippetText] = textComponents;
+  function edit(rendered: ReturnType<typeof renderSettings>, index: number, value: string): void {
+    const input = rendered.textComponents[index]!.inputEl;
+    input.value = value;
+    input.dispatchEvent({ type: 'input', bubbles: true });
+  }
 
-    protocolText!.inputEl.value = ' /Protocols\\CT/ ';
-    protocolText!.inputEl.dispatchEvent({ type: 'input', bubbles: true });
-    await flushAsyncChanges();
-    snippetText!.inputEl.value = '';
-    snippetText!.inputEl.dispatchEvent({ type: 'input', bubbles: true });
-    await flushAsyncChanges();
+  function apply(rendered: ReturnType<typeof renderSettings>): void {
+    const button = rendered.buttonComponents.find(button => button.text === 'settings.storageApply');
+    expect(button).toBeDefined();
+    button!.click!();
+  }
 
-    expect(plugin.settings.protocolFolderPath).toBe('Protocols/CT');
-    expect(plugin.settings.snippetFolderPath).toBe('Snippets');
-    expect(plugin.saveSettingsCalls).toBe(2);
-    expect(plugin.rebuildLibraryServicesCalls).toBe(2);
-    expect(plugin.lifecycle).toEqual([
-      'save:start', 'save:end', 'rebuild',
-      'save:start', 'save:end', 'rebuild',
-    ]);
+  function status(rendered: ReturnType<typeof renderSettings>): string | null {
+    return rendered.containerEl.querySelector('p[data-rp-storage-status="true"]')?.textContent ?? null;
+  }
+
+  it('keeps per-character edits, Enter and blur local until explicit Apply', async () => {
+    const rendered = renderSettings();
+    for (const value of ['N', 'Ne', 'New', 'New/CT']) edit(rendered, 0, value);
+    const input = rendered.textComponents[0]!.inputEl;
+    input.dispatchEvent({ type: 'keydown', key: 'Enter' } as never);
+    input.dispatchEvent({ type: 'blur' });
+    await flushAsyncChanges();
+    expect(rendered.plugin.settings.protocolFolderPath).toBe('Protocols');
+    expect(rendered.plugin.saveSettingsCalls).toBe(0);
+    expect(rendered.plugin.rebuildLibraryServicesCalls).toBe(0);
   });
 
-  it('selecting suggestions reaches the same save-on-change pathway as typing', async () => {
-    const { plugin, suggesters } = renderSettings();
-
-    suggesters[0]!.selectSuggestion('/Protocols\\MR/', {} as KeyboardEvent);
+  it('saves a normalized pair once before one rebuild, and deduplicates another Apply', async () => {
+    const rendered = renderSettings();
+    edit(rendered, 0, ' /Protocols\\CT/ ');
+    edit(rendered, 1, 'New/Snippets');
+    apply(rendered);
+    apply(rendered);
     await flushAsyncChanges();
-    suggesters[1]!.selectSuggestion('.radiprotocol\\snippets\\CT/', {} as KeyboardEvent);
+    apply(rendered);
     await flushAsyncChanges();
+    expect(rendered.plugin.settings.protocolFolderPath).toBe('Protocols/CT');
+    expect(rendered.plugin.settings.snippetFolderPath).toBe('New/Snippets');
+    expect(rendered.plugin.lifecycle).toEqual(['save:start', 'save:end', 'rebuild']);
+    expect(status(rendered)).toBe('settings.storageApplied');
+  });
 
-    expect(plugin.settings.protocolFolderPath).toBe('Protocols/MR');
-    expect(plugin.settings.snippetFolderPath).toBe('.radiprotocol/snippets/CT');
-    expect(plugin.saveSettingsCalls).toBe(2);
-    expect(plugin.rebuildLibraryServicesCalls).toBe(2);
-    expect(plugin.lifecycle).toEqual([
-      'save:start', 'save:end', 'rebuild',
-      'save:start', 'save:end', 'rebuild',
-    ]);
+  it('keeps suggestion selection after blur as a draft, then applies the selected value', async () => {
+    const rendered = renderSettings();
+    edit(rendered, 0, 'Pro');
+    rendered.textComponents[0]!.inputEl.dispatchEvent({ type: 'blur' });
+    rendered.suggesters[0]!.selectSuggestion('Protocols/MR', {} as KeyboardEvent);
+    rendered.suggesters[1]!.selectSuggestion('.radiprotocol/snippets/CT', {} as KeyboardEvent);
+    await flushAsyncChanges();
+    expect(rendered.plugin.saveSettingsCalls).toBe(0);
+    apply(rendered);
+    await flushAsyncChanges();
+    expect(rendered.plugin.settings.protocolFolderPath).toBe('Protocols/MR');
+    expect(rendered.plugin.settings.snippetFolderPath).toBe('.radiprotocol/snippets/CT');
+    expect(rendered.plugin.lifecycle).toEqual(['save:start', 'save:end', 'rebuild']);
+  });
+
+  it('preserves empty protocol and default snippet semantics without checking folder existence', async () => {
+    const rendered = renderSettings({ snippetFolderPath: 'Old' });
+    edit(rendered, 0, ' ');
+    edit(rendered, 1, '');
+    apply(rendered);
+    await flushAsyncChanges();
+    expect(rendered.plugin.settings.protocolFolderPath).toBe('');
+    expect(rendered.plugin.settings.snippetFolderPath).toBe('Snippets');
+    edit(rendered, 0, 'Not yet created/CT');
+    apply(rendered);
+    await flushAsyncChanges();
+    expect(rendered.plugin.settings.protocolFolderPath).toBe('Not yet created/CT');
+  });
+
+  it.each(['../outside', 'A/../B', './A', 'A/./B', 'C:\\vault', 'https://host/folder', '//server/share', '\\\\server\\share', 'A\u0000B', 'A\nB']) (
+    'rejects unsafe path %j without persisting either field', async value => {
+      const rendered = renderSettings();
+      edit(rendered, 0, 'New');
+      edit(rendered, 1, value);
+      apply(rendered);
+      await flushAsyncChanges();
+      expect(rendered.plugin.settings.protocolFolderPath).toBe('Protocols');
+      expect(rendered.plugin.settings.snippetFolderPath).toBe('Snippets');
+      expect(rendered.plugin.saveSettingsCalls).toBe(0);
+      expect(rendered.plugin.rebuildLibraryServicesCalls).toBe(0);
+      expect(status(rendered)).toBe('settings.storageInvalid');
+      expect(rendered.textComponents[1]!.inputEl.getAttribute('aria-invalid')).toBe('true');
+    },
+  );
+
+  it('does nothing for unchanged normalized values', async () => {
+    const rendered = renderSettings();
+    edit(rendered, 0, ' Protocols/ ');
+    apply(rendered);
+    await flushAsyncChanges();
+    expect(rendered.plugin.saveSettingsCalls).toBe(0);
+    expect(rendered.plugin.rebuildLibraryServicesCalls).toBe(0);
+  });
+
+  it('does not publish drafts through an unrelated settings save or display rebuild', async () => {
+    const rendered = renderSettings();
+    edit(rendered, 0, 'Unsaved/CT');
+    await rendered.toggleComponents[0]!.trigger(true);
+    rendered.tab.display();
+    expect(rendered.plugin.settings.protocolFolderPath).toBe('Protocols');
+    expect(rendered.plugin.rebuildLibraryServicesCalls).toBe(0);
+    expect(rendered.textComponents.at(-3)!.inputEl.value).toBe('Unsaved/CT');
+  });
+
+  it('keeps old active roots and retryable drafts after an unconfirmed save, without leaking adapter errors', async () => {
+    const rendered = renderSettings();
+    const save = vi.spyOn(rendered.plugin, 'saveSettings').mockRejectedValueOnce(new Error('private path'));
+    edit(rendered, 0, 'New');
+    apply(rendered);
+    await flushAsyncChanges();
+    expect(rendered.plugin.settings.protocolFolderPath).toBe('Protocols');
+    expect(rendered.plugin.rebuildLibraryServicesCalls).toBe(0);
+    expect(rendered.textComponents[0]!.inputEl.value).toBe('New');
+    expect(status(rendered)).toBe('settings.storageSaveFailed');
+    apply(rendered);
+    await flushAsyncChanges();
+    expect(save).toHaveBeenCalledTimes(2);
+    expect(rendered.plugin.settings.protocolFolderPath).toBe('New');
+    expect(rendered.plugin.rebuildLibraryServicesCalls).toBe(1);
+  });
+
+  it('reports saved-but-not-active rebuild failure and retries rebuild without another save', async () => {
+    const rendered = renderSettings();
+    const rebuild = vi.spyOn(rendered.plugin, 'rebuildLibraryServices').mockRejectedValueOnce(new Error('private path'));
+    edit(rendered, 0, 'New');
+    apply(rendered);
+    await flushAsyncChanges();
+    expect(rendered.plugin.settings.protocolFolderPath).toBe('New');
+    expect(rendered.plugin.saveSettingsCalls).toBe(1);
+    expect(status(rendered)).toBe('settings.storageRebuildFailed');
+    apply(rendered);
+    await flushAsyncChanges();
+    expect(rendered.plugin.saveSettingsCalls).toBe(1);
+    expect(rebuild).toHaveBeenCalledTimes(2);
+    expect(status(rendered)).toBe('settings.storageApplied');
+  });
+
+  it('re-saves even unchanged old paths after a write-then-reject outcome', async () => {
+    const rendered = renderSettings();
+    let diskPath = 'Protocols';
+    const original = rendered.plugin.saveStoragePaths.bind(rendered.plugin);
+    const save = vi.spyOn(rendered.plugin, 'saveStoragePaths').mockImplementationOnce(async paths => {
+      diskPath = paths.protocolFolderPath;
+      throw new Error('synthetic write reached disk');
+    });
+    edit(rendered, 0, 'New');
+    apply(rendered);
+    await flushAsyncChanges();
+    expect(diskPath).toBe('New');
+    expect(rendered.plugin.settings.protocolFolderPath).toBe('Protocols');
+    edit(rendered, 0, 'Protocols');
+    expect(status(rendered)).toBe('settings.storageSaveFailed');
+    save.mockImplementationOnce(async paths => { await original(paths); diskPath = paths.protocolFolderPath; });
+    apply(rendered);
+    await flushAsyncChanges();
+    expect(save).toHaveBeenCalledTimes(2);
+    expect(diskPath).toBe('Protocols');
+    expect(rendered.plugin.rebuildLibraryServicesCalls).toBe(1);
+    expect(status(rendered)).toBe('settings.storageApplied');
+  });
+
+  it('keeps a rerendered Apply disabled until a delayed rebuild settles, then can apply later edits', async () => {
+    const rendered = renderSettings();
+    let resolve!: () => void;
+    const rebuild = vi.spyOn(rendered.plugin, 'rebuildLibraryServices').mockImplementationOnce(() => new Promise<void>(r => { resolve = r; }));
+    edit(rendered, 0, 'New');
+    apply(rendered);
+    await flushAsyncChanges();
+    rendered.tab.display();
+    const latest = rendered.buttonComponents.filter(button => button.text === 'settings.storageApply').at(-1)!;
+    expect(latest.disabled).toBe(true);
+    latest.click!();
+    expect(rebuild).toHaveBeenCalledTimes(1);
+    expect(rendered.plugin.saveSettingsCalls).toBe(1);
+    resolve();
+    await flushAsyncChanges();
+    expect(latest.disabled).toBe(false);
+    expect(status(rendered)).toBe('settings.storageApplied');
+  });
+
+  it('guards both fields during a delayed save and preserves edits made in flight', async () => {
+    const rendered = renderSettings();
+    let resolve!: () => void;
+    const save = vi.spyOn(rendered.plugin, 'saveSettings').mockImplementationOnce(() => new Promise<void>(r => { resolve = r; }));
+    edit(rendered, 0, 'New');
+    apply(rendered);
+    edit(rendered, 0, 'Later');
+    apply(rendered);
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(rendered.plugin.settings.protocolFolderPath).toBe('Protocols');
+    resolve();
+    await flushAsyncChanges();
+    expect(rendered.textComponents[0]!.inputEl.value).toBe('Later');
+    expect(status(rendered)).toBe('settings.storageDraft');
+    apply(rendered);
+    await flushAsyncChanges();
+    expect(rendered.plugin.settings.protocolFolderPath).toBe('Later');
+    expect(rendered.plugin.rebuildLibraryServicesCalls).toBe(2);
   });
 });

@@ -371,6 +371,8 @@ function makeMockButton(): MockButton {
     setButtonText: (text: string) => { btn.text = text; return btn; },
     setIcon: (iconId: string) => { btn.icon = iconId; return btn; },
     setCta: () => btn,
+    disabled: false,
+    setDisabled: (disabled: boolean) => { btn.disabled = disabled; return btn; },
     onClick: (cb: () => void) => { btn.click = cb; return btn; },
   };
   mockButtonComponents.push(btn);
@@ -384,6 +386,8 @@ export interface MockButton {
   setButtonText: (text: string) => MockButton;
   setIcon: (iconId: string) => MockButton;
   setCta: () => MockButton;
+  disabled: boolean;
+  setDisabled: (disabled: boolean) => MockButton;
   onClick: (cb: () => void) => MockButton;
 }
 

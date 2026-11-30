@@ -227,6 +227,10 @@ export class LibraryInstaller {
       // Second phase (FR-4): scan destination folders for journal-less orphans.
       const orphansCleaned: RecoveryReport['orphansCleaned'] = [];
       const orphanCleanupFailed: NonNullable<RecoveryReport['orphanCleanupFailed']> = [];
+      // A quarantined/failed rollback can still own files under an unchanged
+      // root. Without a marker, the orphan pass would otherwise delete those
+      // files behind the quarantine. Fail closed for this recovery pass.
+      if (rollbackFailed.length > 0) return { committed, rolledBack, orphansCleaned, rollbackFailed, orphanCleanupFailed };
       try {
         const records = this.listInstalled ? await this.listInstalled() : [];
         const orphanNamespaces = await this.findOrphanedNamespaces(records);

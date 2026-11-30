@@ -70,6 +70,7 @@ export default class RadiProtocolPlugin extends Plugin {
   /** Stage D — submission orchestration (persist-before-POST, frozen retry). */
   librarySubmissionService!: LibrarySubmissionService;
   private readonly insertMutex = new WriteMutex();
+  private readonly settingsWriteMutex = new WriteMutex();
   private pickerModal: SuggestModal<ProtocolPickerSuggestion | ProtocolEditorPickerSuggestion> | null = null;
   // Phase 85 INLINE-MULTI-01: registry of open inline runners keyed by `${protocolPath}#${notePath}`.
   private inlineRunners = new Map<string, InlineRunnerModal>();
@@ -334,7 +335,19 @@ export default class RadiProtocolPlugin extends Plugin {
 
   async saveSettings(): Promise<void> {
     this.applyTextExpansionSettings();
-    await this.saveData(this.settings);
+    await this.settingsWriteMutex.runExclusive('settings', async () => {
+      await this.saveData({ ...this.settings });
+    });
+  }
+
+  /** Persist completed roots without exposing unconfirmed values to other
+   *  settings saves or registry rebuilds. Share the ordinary settings queue. */
+  async saveStoragePaths(paths: Pick<RadiProtocolSettings, 'protocolFolderPath' | 'snippetFolderPath'>): Promise<void> {
+    const next = { ...paths };
+    await this.settingsWriteMutex.runExclusive('settings', async () => {
+      await this.saveData({ ...this.settings, ...next });
+      Object.assign(this.settings, next);
+    });
   }
 
   /**
@@ -548,18 +561,18 @@ export default class RadiProtocolPlugin extends Plugin {
     void workspace.revealLeaf(leaf);
   }
 
-  /** Step 5 C12 — recreate the registry client + library service after the
-   *  advanced libraryRegistryUrl setting changes, so the override takes effect
-   *  without a plugin reload. libraryService.installer/recordStore/cacheStore are
-   *  preserved (they own no URL-dependent state); only the URL-bound client is
-   *  replaced. The LibraryView picks up the new service on its next refresh. */
+  /** Recreate the URL-bound client and root-bound service/installer together.
+   *  Construct before publishing either reference, so failure keeps the old
+   *  pair intact. This does not run recovery, migrate files or access the vault. */
   async rebuildLibraryServices(): Promise<void> {
     const registryOverride = this.settings.libraryRegistryUrl?.trim() || undefined;
-    this.registryClient = new RegistryClient({ baseUrl: registryOverride });
-    this.libraryService = new LibraryService(this.app, {
+    const registryClient = new RegistryClient({ baseUrl: registryOverride });
+    const libraryService = new LibraryService(this.app, {
       protocolFolderPath: normalizeProtocolFolderPath(this.settings.protocolFolderPath),
       snippetFolderPath: normalizeProtocolFolderPath(this.settings.snippetFolderPath),
-    }, this.registryClient, { t: this.i18n.t.bind(this.i18n) });
+    }, registryClient, { t: this.i18n.t.bind(this.i18n) });
+    this.registryClient = registryClient;
+    this.libraryService = libraryService;
   }
 
   /** Slice 9 — build the library-managed indicator context for protocol pickers.

@@ -5,6 +5,7 @@ import type RadiProtocolPlugin from './main';
 import { FolderSuggest } from './views/folder-suggest';
 import { DONATE_WALLETS } from './donate/wallets';
 import { normalizeProtocolFolderPath } from './protocol/protocol-file-resolver';
+import { assertNoTraversal } from './library/library-paths';
 import {
   countInvalidPhrases,
   DEFAULT_TEXT_EXPANSION_PHRASES,
@@ -95,6 +96,15 @@ export const DEFAULT_SETTINGS: RadiProtocolSettings = {
 
 type SettingsPage = 'main' | 'phrases';
 
+type StoragePaths = Pick<RadiProtocolSettings, 'protocolFolderPath' | 'snippetFolderPath'>;
+
+/** Keep the existing slash/empty semantics, but reject traversal and OS/URI paths. */
+function normalizeStoragePath(raw: string): string | null {
+  const hasControl = Array.from(raw).some(char => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127);
+  if (hasControl || /[:*?"<>|]/.test(raw) || /^\s*(?:\/\/|\\\\)/.test(raw)) return null;
+  return assertNoTraversal(normalizeProtocolFolderPath(raw));
+}
+
 interface PhraseRowEntry {
   phrase: ExpansionRule;
   rowEl: HTMLElement;
@@ -110,6 +120,12 @@ export class RadiProtocolSettingsTab extends PluginSettingTab {
   private phraseSearchQuery = '';
   private phraseRows: PhraseRowEntry[] = [];
   private phraseNoMatchesEl: HTMLElement | null = null;
+  private storagePathDraft: StoragePaths | null = null;
+  private storagePathsApplying = false;
+  private storagePathsNeedRebuild = false;
+  private storagePathsSaveUncertain = false;
+  private storagePathStatusKey = 'settings.storageDraft';
+  private refreshStoragePathControls: (() => void) | null = null;
 
   constructor(app: App, plugin: RadiProtocolPlugin) {
     super(app, plugin);
@@ -119,6 +135,7 @@ export class RadiProtocolSettingsTab extends PluginSettingTab {
   display(): void {
     const { containerEl } = this;
     containerEl.empty();
+    this.refreshStoragePathControls = null;
     this.phrasesStatusEl = null;
     this.phraseNoMatchesEl = null;
     this.phraseRows = [];
@@ -248,37 +265,7 @@ export class RadiProtocolSettingsTab extends PluginSettingTab {
     // Group 2 — Storage
     new Setting(containerEl).setName(t('settings.storageHeading')).setHeading();
 
-    new Setting(containerEl)
-      .setName(t('settings.protocolFolder'))
-      .setDesc(t('settings.protocolFolderDesc'))
-      .addText(text => {
-        new FolderSuggest(this.app, text.inputEl);
-        text
-          .setPlaceholder(t('settings.protocolFolderPlaceholder'))
-          .setValue(this.plugin.settings.protocolFolderPath)
-          .onChange(async (value) => {
-            this.plugin.settings.protocolFolderPath = normalizeProtocolFolderPath(value);
-            await this.plugin.saveSettings();
-            // LibraryService and LibraryInstaller capture managed roots at
-            // construction, so rebuild only after the new value is persisted.
-            await this.plugin.rebuildLibraryServices();
-          });
-      });
-
-    new Setting(containerEl)
-      .setName(t('settings.snippetFolder'))
-      .setDesc(t('settings.snippetFolderDesc'))
-      .addText(text => {
-        new FolderSuggest(this.app, text.inputEl);
-        text
-          .setPlaceholder(t('settings.snippetFolderPathPlaceholder'))
-          .setValue(this.plugin.settings.snippetFolderPath)
-          .onChange(async (value) => {
-            this.plugin.settings.snippetFolderPath = normalizeProtocolFolderPath(value) || 'Snippets';
-            await this.plugin.saveSettings();
-            await this.plugin.rebuildLibraryServices();
-          });
-      });
+    this.renderStoragePaths(containerEl);
 
     // Group — Advanced (Slice 9 — community library)
     new Setting(containerEl).setName(t('settings.advancedHeading')).setHeading();
@@ -334,6 +321,105 @@ export class RadiProtocolSettingsTab extends PluginSettingTab {
           });
         })
       );
+    }
+  }
+
+  private renderStoragePaths(containerEl: HTMLElement): void {
+    const t = (key: string) => this.plugin.i18n.t(key);
+    const draft = this.storagePathDraft ??= {
+      protocolFolderPath: this.plugin.settings.protocolFolderPath,
+      snippetFolderPath: this.plugin.settings.snippetFolderPath,
+    };
+    const inputs: Partial<Record<keyof StoragePaths, HTMLInputElement>> = {};
+    const fields = [
+      ['protocolFolderPath', 'settings.protocolFolder', 'settings.protocolFolderDesc', 'settings.protocolFolderPlaceholder'],
+      ['snippetFolderPath', 'settings.snippetFolder', 'settings.snippetFolderDesc', 'settings.snippetFolderPathPlaceholder'],
+    ] as const;
+    for (const [key, name, desc, placeholder] of fields) {
+      new Setting(containerEl).setName(t(name)).setDesc(t(desc)).addText(text => {
+        inputs[key] = text.inputEl;
+        new FolderSuggest(this.app, text.inputEl);
+        text.inputEl.setAttribute('aria-label', t(name));
+        text.setPlaceholder(t(placeholder)).setValue(draft[key]).onChange(value => {
+          draft[key] = value;
+          this.storagePathStatusKey = this.storagePathsSaveUncertain ? 'settings.storageSaveFailed'
+            : this.storagePathsNeedRebuild ? 'settings.storageRebuildFailed' : 'settings.storageDraft';
+          this.refreshStoragePathControls?.();
+        });
+      });
+    }
+    // FolderSuggest dispatches input before delegating to the host selection.
+    // Do not race that selection with blur/Enter commits: both fields share an
+    // explicit Apply, also natively keyboard-activatable as a standard button.
+    const action = new Setting(containerEl).setDesc(t('settings.storageApplyDesc'));
+    const status = containerEl.createEl('p', { attr: { 'data-rp-storage-status': 'true', role: 'status', 'aria-live': 'polite' } });
+    action.addButton(button => {
+      button.setButtonText(t('settings.storageApply')).onClick(() => { void this.applyStoragePaths(); });
+      this.refreshStoragePathControls = () => {
+        button.setDisabled(this.storagePathsApplying);
+        status.setText(t(this.storagePathsApplying ? 'settings.storageApplying' : this.storagePathStatusKey));
+        for (const [key] of fields) {
+          const input = inputs[key]!;
+          if (input.value !== draft[key]) input.value = draft[key];
+          input.setAttribute('aria-invalid', String(normalizeStoragePath(draft[key]) === null));
+        }
+      };
+    });
+    this.refreshStoragePathControls?.();
+  }
+
+  private async applyStoragePaths(): Promise<void> {
+    if (this.storagePathsApplying || this.storagePathDraft === null) return;
+    const draft = this.storagePathDraft;
+    const snapshot = { ...draft };
+    const protocol = normalizeStoragePath(snapshot.protocolFolderPath);
+    const snippet = normalizeStoragePath(snapshot.snippetFolderPath);
+    if (protocol === null || snippet === null) {
+      this.storagePathStatusKey = 'settings.storageInvalid';
+      this.refreshStoragePathControls?.();
+      return;
+    }
+    const next = { protocolFolderPath: protocol, snippetFolderPath: snippet || 'Snippets' };
+    const previous = {
+      protocolFolderPath: this.plugin.settings.protocolFolderPath,
+      snippetFolderPath: this.plugin.settings.snippetFolderPath,
+    };
+    const changed = next.protocolFolderPath !== previous.protocolFolderPath
+      || next.snippetFolderPath !== previous.snippetFolderPath;
+    this.storagePathsApplying = true; // Claim before the first await (including duplicate clicks).
+    this.refreshStoragePathControls?.();
+    try {
+      if (changed || this.storagePathsSaveUncertain) {
+        try {
+          await this.plugin.saveStoragePaths(next);
+          this.storagePathsSaveUncertain = false;
+          this.storagePathsNeedRebuild = true;
+        } catch {
+          // A rejected write can have reached disk: do not claim a rollback.
+          this.storagePathsSaveUncertain = true;
+          this.storagePathStatusKey = 'settings.storageSaveFailed';
+          return;
+        }
+      }
+      if (this.storagePathsNeedRebuild) {
+        try {
+          await this.plugin.rebuildLibraryServices();
+          this.storagePathsNeedRebuild = false;
+        } catch {
+          // Settings are saved; keep the old service pair intact and allow a
+          // rebuild-only retry. No recovery/migration or compensating writes.
+          this.storagePathStatusKey = 'settings.storageRebuildFailed';
+          return;
+        }
+      }
+      for (const key of ['protocolFolderPath', 'snippetFolderPath'] as const) {
+        if (draft[key] === snapshot[key]) draft[key] = next[key];
+      }
+      this.storagePathStatusKey = draft.protocolFolderPath === next.protocolFolderPath
+        && draft.snippetFolderPath === next.snippetFolderPath ? 'settings.storageApplied' : 'settings.storageDraft';
+    } finally {
+      this.storagePathsApplying = false;
+      this.refreshStoragePathControls?.();
     }
   }
 

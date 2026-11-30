@@ -14,8 +14,8 @@
 //    retry can complete.
 // 5. Recovery report distinguishes confirmed successes from failed entries.
 // 6. Orphan cleanup failure is not reported as cleaned.
-// 7. Roots changed after install → old-namespace files are still legally
-//    cleaned by the orphan scan (record paths vs current settings).
+// 7. Changed roots quarantine mismatched journals and refuse unsafe uninstall;
+//    changing settings does not authorize deletion of old namespaces.
 
 import { describe, it, expect, vi } from 'vitest';
 import { LibraryInstaller, type LibraryInstallerSettings } from '../../library/library-installer';
@@ -251,6 +251,53 @@ describe('A0 — orphan cleanup failure reporting', () => {
 });
 
 describe('A0 — roots changed after install', () => {
+  it.each([
+    { protocolFolderPath: 'NewProtocols', snippetFolderPath: 'Snippets' },
+    { protocolFolderPath: 'Protocols', snippetFolderPath: 'NewSnippets' },
+    { protocolFolderPath: 'NewProtocols', snippetFolderPath: 'NewSnippets' },
+  ])('quarantines an interrupted install after roots change to %j, including unchanged-root files', async changedSettings => {
+    const { vault, files } = makeHardenedVault();
+    const p = await pathsFor(pkg, ver);
+    await writeJournal(vault, [
+      { path: p.protocol, kind: 'owned' },
+      { path: p.snippet('lung.md'), kind: 'owned' },
+      { path: p.marker, kind: 'marker' },
+    ]);
+    files[p.protocol] = '{}\n';
+    files[p.snippet('lung.md')] = '# synthetic interrupted\n';
+    const before = { ...files };
+    const installer = new LibraryInstaller(makeApp(vault) as never, changedSettings);
+    const result = await installer.recoverInterrupted();
+    expect(result.rollbackFailed).toHaveLength(1);
+    expect(result.rolledBack).toEqual([]);
+    expect(result.orphansCleaned).toEqual([]);
+    expect(files).toEqual(before);
+    expect(vault.adapter.remove).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { protocolFolderPath: 'NewProtocols', snippetFolderPath: 'Snippets' },
+    { protocolFolderPath: 'Protocols', snippetFolderPath: 'NewSnippets' },
+    { protocolFolderPath: 'NewProtocols', snippetFolderPath: 'NewSnippets' },
+  ])('refuses uninstall after roots change to %j without deleting files or marker', async changedSettings => {
+    const { vault, files } = makeHardenedVault();
+    const p = await pathsFor(pkg, ver);
+    files[p.marker] = JSON.stringify({
+      schema: INSTALLED_RECORD_SCHEMA, version: INSTALLED_RECORD_VERSION,
+      packageId: pkg, releaseVersion: ver, installedAt: '2026-01-01T00:00:00Z',
+      protocolPath: p.protocol, snippetNamespace: p.snippetNs,
+      snippetFiles: [{ relPath: 'lung.md', sha256: 'a'.repeat(64) }], protocolSha256: 'a'.repeat(64),
+    });
+    files[p.protocol] = '{}\n';
+    files[p.snippet('lung.md')] = '# synthetic\n';
+    const before = { ...files };
+    const installer = new LibraryInstaller(makeApp(vault) as never, changedSettings);
+    const result = await installer.uninstall(pkg, ver);
+    expect(result.status).toBe('failed');
+    expect(files).toEqual(before);
+    expect(vault.adapter.remove).not.toHaveBeenCalled();
+  });
+
   it('journal written under OLD roots + roots changed → rollback quarantined, no deletions; old-ns leftovers untouched', async () => {
     const { vault, files } = makeHardenedVault();
     const s = await packageNamespaceSegment(pkg);
@@ -279,8 +326,9 @@ describe('A0 — roots changed after install', () => {
     expect(report.rollbackFailed).toEqual([
       { packageId: pkg, releaseVersion: ver, reason: expect.any(String) },
     ]);
-    expect(files[`${oldNs}/lung.md`]).toBeDefined();
-    expect(files[`${oldNs}/${s}.rp.json`]).toBeDefined();
+    expect(files[`${oldNs}/lung.md`]).toBe('# lung (stale)\n');
+    expect(files[`${oldNs}/${s}.rp.json`]).toBe('{}\n');
+    expect(vault.adapter.remove).not.toHaveBeenCalled();
     // The journal itself is preserved for manual inspection.
     expect(files[transactionJournalPath(s, v)]).toBeDefined();
   });
