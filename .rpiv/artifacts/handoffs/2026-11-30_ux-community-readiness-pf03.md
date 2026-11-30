@@ -9,6 +9,8 @@ status: local-milestone-verified-runtime-acceptance-open
 
 # Protocol Former — актуальный handoff после PF-03
 
+> **Продолжение обновлено:** PF-04 реализован и автоматически проверен. Актуальная точка — [handoff после PF-04](2026-11-30_ux-community-readiness-pf04.md). Ниже сохранён исторический checkpoint PF-03.
+
 Этот документ заменяет [checkpoint PF-01/PF-02](2026-11-30_ux-community-readiness-checkpoint.md) в части состояния продолжения; прежние ограничения сохраняются.
 
 ## Начать здесь
