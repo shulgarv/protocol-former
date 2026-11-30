@@ -552,6 +552,7 @@
     "submissionStateApproved": "Одобрена — ожидает публикации",
     "submissionStatePublished": "Опубликована",
     "submissionOpenPr": "Открыть PR",
+    "submissionPrUnavailable": "Ссылка на PR недоступна: URL отсутствует или не разрешён. Записанный статус заявки не изменён.",
     "submissionCheckStatus": "Проверить статус",
     "submissionRetry": "Повторить отправку",
     "submissionDelete": "Удалить запись",

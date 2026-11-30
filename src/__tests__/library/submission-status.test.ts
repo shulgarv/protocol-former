@@ -20,7 +20,7 @@ function okBody(overrides: Record<string, unknown> = {}): string {
 
 describe('parseStatusResponse (Stage E client)', () => {
   it('parses a pending response with PR facts', () => {
-    const r = parseStatusResponse({ status: 200, bodyText: okBody({ prUrl: 'https://github.com/o/r/pull/7', prNumber: 7, prState: 'open' }) });
+    const r = parseStatusResponse({ status: 200, bodyText: okBody({ prUrl: 'https://github.com/shulgarv/radiprotocol-library-backend/pull/7', prNumber: 7, prState: 'open' }) });
     expect(r.status).toBe('ok');
     expect(r.remote).toBe('pending');
     expect(r.prNumber).toBe(7);
@@ -107,7 +107,7 @@ interface Harness {
 function makeHarness(opts: { postResponder?: () => { status: number; bodyText: string } } = {}): Harness {
   const { vault } = makeVault();
   const post: SubmitHttpTransport = async () =>
-    opts.postResponder !== undefined ? opts.postResponder() : { status: 200, bodyText: JSON.stringify({ ok: true, requestId: RID, prUrl: 'https://github.com/o/r/pull/1', branch: 'submit/x', reused: false, degraded: false }) };
+    opts.postResponder !== undefined ? opts.postResponder() : { status: 200, bodyText: JSON.stringify({ ok: true, requestId: RID, prUrl: 'https://github.com/shulgarv/radiprotocol-library-backend/pull/1', branch: 'submit/x', reused: false, degraded: false }) };
   let currentStatusBody = okBody();
   const status: StatusHttpTransport = async () => ({ status: 200, bodyText: currentStatusBody });
   const service = new LibrarySubmissionService({ vault } as never, post, status);
@@ -149,7 +149,7 @@ describe('LibrarySubmissionService.reconcile (Stage E)', () => {
   it('pending + remote pending → stays pending, changed:false', async () => {
     const h = makeHarness();
     const rid = await seedPending(h);
-    h.statusBody(okBody({ status: 'pending', prUrl: 'https://github.com/o/r/pull/1', prNumber: 1, prState: 'open' }));
+    h.statusBody(okBody({ status: 'pending', prUrl: 'https://github.com/shulgarv/radiprotocol-library-backend/pull/1', prNumber: 1, prState: 'open' }));
     const r = await h.service.reconcile(rid);
     expect(r.status).toBe('ok');
     if (r.status === 'ok') {
@@ -161,21 +161,21 @@ describe('LibrarySubmissionService.reconcile (Stage E)', () => {
   it('outcome_unknown + remote pending → pending with a reconstructed receipt (lost-response recovery)', async () => {
     const h = makeHarness({ postResponder: UNKNOWN_POST });
     const rid = await seedUnknown(h);
-    h.statusBody(okBody({ status: 'pending', prUrl: 'https://github.com/o/r/pull/9', prNumber: 9, prState: 'open' }));
+    h.statusBody(okBody({ status: 'pending', prUrl: 'https://github.com/shulgarv/radiprotocol-library-backend/pull/9', prNumber: 9, prState: 'open' }));
     const r = await h.service.reconcile(rid);
     expect(r.status).toBe('ok');
     if (r.status === 'ok') {
       expect(r.before).toBe('outcome_unknown');
       expect(r.record.state).toBe('pending');
       expect(r.changed).toBe(true);
-      expect(r.record.receipt?.prUrl).toBe('https://github.com/o/r/pull/9');
+      expect(r.record.receipt?.prUrl).toBe('https://github.com/shulgarv/radiprotocol-library-backend/pull/9');
     }
   });
 
   it('remote merged + published → published', async () => {
     const h = makeHarness();
     const rid = await seedPending(h);
-    h.statusBody(okBody({ status: 'merged', merged: true, prState: 'closed', published: true, prUrl: 'https://github.com/o/r/pull/1' }));
+    h.statusBody(okBody({ status: 'merged', merged: true, prState: 'closed', published: true, prUrl: 'https://github.com/shulgarv/radiprotocol-library-backend/pull/1' }));
     const r = await h.service.reconcile(rid);
     if (r.status === 'ok') expect(r.record.state).toBe('published');
   });
@@ -183,7 +183,7 @@ describe('LibrarySubmissionService.reconcile (Stage E)', () => {
   it('remote merged (not yet published) → approved_pending_publish', async () => {
     const h = makeHarness();
     const rid = await seedPending(h);
-    h.statusBody(okBody({ status: 'merged', merged: true, prState: 'closed', published: false, prUrl: 'https://github.com/o/r/pull/1' }));
+    h.statusBody(okBody({ status: 'merged', merged: true, prState: 'closed', published: false, prUrl: 'https://github.com/shulgarv/radiprotocol-library-backend/pull/1' }));
     const r = await h.service.reconcile(rid);
     if (r.status === 'ok') expect(r.record.state).toBe('approved_pending_publish');
   });
@@ -191,7 +191,7 @@ describe('LibrarySubmissionService.reconcile (Stage E)', () => {
   it('remote closed → rejected (raw fact; superseded needs a moderator note)', async () => {
     const h = makeHarness();
     const rid = await seedPending(h);
-    h.statusBody(okBody({ status: 'closed', prState: 'closed', prUrl: 'https://github.com/o/r/pull/1' }));
+    h.statusBody(okBody({ status: 'closed', prState: 'closed', prUrl: 'https://github.com/shulgarv/radiprotocol-library-backend/pull/1' }));
     const r = await h.service.reconcile(rid);
     if (r.status === 'ok') {
       expect(r.record.state).toBe('rejected');
@@ -262,7 +262,7 @@ describe('LibrarySubmissionService.reconcile (Stage E)', () => {
   it('terminal states are not retryable', async () => {
     const h = makeHarness();
     const rid = await seedPending(h);
-    h.statusBody(okBody({ status: 'merged', merged: true, prState: 'closed', published: true, prUrl: 'https://github.com/o/r/pull/1' }));
+    h.statusBody(okBody({ status: 'merged', merged: true, prState: 'closed', published: true, prUrl: 'https://github.com/shulgarv/radiprotocol-library-backend/pull/1' }));
     await h.service.reconcile(rid);
     const r = await h.service.retry(rid);
     expect(r.status).toBe('invalid-input');

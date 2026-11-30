@@ -19,6 +19,7 @@ import { LIBRARY_SUBMISSION_CATEGORIES } from '../library/package-metadata';
 import type { LibrarySubmissionService, SubmissionResult } from '../library/submission-service';
 import type { SubmissionErrorCode } from '../library/submission-model';
 import type { SubmitHttpTransport } from '../library/submission-client';
+import { parseSubmissionPrUrl, openSubmissionPrUrl } from '../library/submission-pr-url';
 
 type LibrarySubmitResult =
   | { submitted: true; requestId: string; prUrl: string; reused: boolean }
@@ -200,10 +201,12 @@ export class LibrarySubmitModal extends Modal {
     const requestIdRow = this.contentEl.createDiv({ cls: 'radi-library-submit-success-request' });
     requestIdRow.setText(t('library.submitSuccessRequest', { requestId }));
     const actions = this.contentEl.createDiv({ cls: 'radi-library-submit-actions' });
-    if (prUrl !== '') {
+    if (parseSubmissionPrUrl(prUrl) !== null) {
       const prBtn = actions.createEl('button', { cls: 'radi-library-detail-install' });
       prBtn.setText(t('library.submissionOpenPr'));
-      prBtn.addEventListener('click', () => { window.open(prUrl, '_blank'); });
+      prBtn.addEventListener('click', () => { openSubmissionPrUrl(prUrl); });
+    } else {
+      actions.createEl('p', { text: t('library.submissionPrUnavailable') });
     }
     const doneBtn = actions.createEl('button', { cls: 'radi-library-detail-cancel mod-cta' });
     doneBtn.setText(t('library.submitSuccessDone'));

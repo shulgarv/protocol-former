@@ -54,7 +54,7 @@ const META = {
 
 const OK_RESPONSE = JSON.stringify({
   ok: true, requestId: 'PLACEHOLDER',
-  prUrl: 'https://github.com/o/r/pull/1', branch: 'submit/x', reused: false, degraded: false,
+  prUrl: 'https://github.com/shulgarv/radiprotocol-library-backend/pull/1', branch: 'submit/x', reused: false, degraded: false,
 });
 
 describe('LibrarySubmissionService.submitNew', () => {

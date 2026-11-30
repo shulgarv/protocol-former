@@ -63,6 +63,9 @@ export interface SubmissionPayload {
 
 /** Confirmed API result of a submission attempt. */
 export interface SubmissionReceipt {
+  /** Empty when the API confirmed success without an allowed PR URL. Old
+   * stored strings remain untrusted: validate at display/open, not by dropping
+   * the entire receipt (which would lose the confirmed submission outcome). */
   prUrl: string;
   prNumber: number | null;
   branch: string | null;
@@ -162,7 +165,7 @@ function isSubmissionMeta(value: unknown): value is SubmissionMeta {
 function isSubmissionReceipt(value: unknown): value is SubmissionReceipt {
   if (typeof value !== 'object' || value === null) return false;
   const v = value as Record<string, unknown>;
-  if (typeof v['prUrl'] !== 'string' || v['prUrl'] === '') return false;
+  if (typeof v['prUrl'] !== 'string') return false;
   if (v['prNumber'] !== null && typeof v['prNumber'] !== 'number') return false;
   if (v['branch'] !== null && typeof v['branch'] !== 'string') return false;
   if (typeof v['reused'] !== 'boolean' || typeof v['degraded'] !== 'boolean') return false;

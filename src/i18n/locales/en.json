@@ -552,6 +552,7 @@
     "submissionStateApproved": "Approved — pending publication",
     "submissionStatePublished": "Published",
     "submissionOpenPr": "Open PR",
+    "submissionPrUnavailable": "PR link unavailable: the URL is missing or not allowed. The recorded submission status is unchanged.",
     "submissionCheckStatus": "Check status",
     "submissionRetry": "Retry",
     "submissionDelete": "Delete record",

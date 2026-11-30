@@ -18,7 +18,7 @@ async function harness(state: SubmissionRecord['state'] = 'sending') {
     write: vi.fn(async (p: string, data: string) => { files[p] = data; }),
     list: vi.fn(async () => ({ files: Object.keys(files), folders: [] })),
   };
-  const post = vi.fn(async (_url: string, _body: string) => ({ status: 200, bodyText: JSON.stringify({ ok: true, requestId: RID, prUrl: 'https://github.com/o/r/pull/1', branch: 'submit/x' }) }));
+  const post = vi.fn(async (_url: string, _body: string) => ({ status: 200, bodyText: JSON.stringify({ ok: true, requestId: RID, prUrl: 'https://github.com/shulgarv/radiprotocol-library-backend/pull/1', branch: 'submit/x' }) }));
   const get = vi.fn(async (_url: string) => ({ status: 200, bodyText: JSON.stringify({ ok: true, requestId: RID, status: 'pending' }) }));
   const app = { vault: { adapter, createFolder: vi.fn(async () => undefined) } };
   const service = new LibrarySubmissionService(app as never, post, get);
@@ -97,7 +97,7 @@ describe('interrupted submission recovery', () => {
     await vi.waitFor(() => expect(h.post).toHaveBeenCalledOnce());
     expect(h.service.displayState((await h.service.records.list())[0]!)).toBe('sending');
     expect((await h.service.reconcile(RID)).status).toBe('in-flight');
-    postGate.resolve({ status: 200, bodyText: JSON.stringify({ ok: true, requestId: RID, prUrl: 'https://github.com/o/r/pull/1', branch: 'submit/x' }) });
+    postGate.resolve({ status: 200, bodyText: JSON.stringify({ ok: true, requestId: RID, prUrl: 'https://github.com/shulgarv/radiprotocol-library-backend/pull/1', branch: 'submit/x' }) });
     expect((await first).status).toBe('ok'); expect((await h.service.records.read(RID))?.state).toBe('pending'); expect(h.get).not.toHaveBeenCalled();
   });
   it('holds ownership during a delayed digest before allowing a POST', async () => {
@@ -175,7 +175,7 @@ it('real LibraryView renders orphan unknown + GET, live POST sending, and recove
   const active = h.service.retry(RID); await vi.waitFor(() => expect(h.post).toHaveBeenCalledOnce());
   elements = await render(); expect(elements.find(el => el.cls === 'radi-library-submission-state')?.text).toBe('library.submissionStateSending');
   expect(elements.some(el => el.cls === 'radi-library-submission-check')).toBe(false);
-  gate.resolve({ status: 200, bodyText: JSON.stringify({ ok: true, requestId: RID, prUrl: 'https://github.com/o/r/pull/1', branch: 'submit/x' }) });
+  gate.resolve({ status: 200, bodyText: JSON.stringify({ ok: true, requestId: RID, prUrl: 'https://github.com/shulgarv/radiprotocol-library-backend/pull/1', branch: 'submit/x' }) });
   await active;
 });
 

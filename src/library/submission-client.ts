@@ -7,6 +7,7 @@
 // safe messages — never raw dumps.
 import type { SubmissionPayload, SubmissionErrorCode } from './submission-model';
 import { isRequestUuid } from './submission-model';
+import { parseSubmissionPrUrl } from './submission-pr-url';
 import { requestUrl } from 'obsidian';
 
 /** Production transport over Obsidian's requestUrl. STATIC import (NOT
@@ -149,7 +150,7 @@ export function parseStatusResponse(res: { status: number; bodyText: string }): 
     return {
       status: 'ok',
       remote,
-      prUrl: typeof parsed['prUrl'] === 'string' ? parsed['prUrl'] : undefined,
+      prUrl: typeof parsed['prUrl'] === 'string' ? parseSubmissionPrUrl(parsed['prUrl'])?.url ?? '' : undefined,
       prNumber: typeof parsed['prNumber'] === 'number' ? parsed['prNumber'] : undefined,
       prState: parsed['prState'] === 'open' || parsed['prState'] === 'closed' ? parsed['prState'] : undefined,
       merged: parsed['merged'] === true,
@@ -183,16 +184,18 @@ export function parseSubmitResponse(res: { status: number; bodyText: string }): 
   if (trimmed !== '') {
     try { parsed = JSON.parse(trimmed) as Record<string, unknown>; } catch { /* non-JSON body below */ }
   }
-  if (res.status === 200 && parsed['ok'] === true && typeof parsed['prUrl'] === 'string' && isHttpsUrl(parsed['prUrl'])) {
+  if (res.status === 200 && parsed['ok'] === true) {
     const requestId = typeof parsed['requestId'] === 'string' ? parsed['requestId'] : '';
     if (requestId === '') {
       return { ok: false, code: 'unknown_error', message: 'submission response missing requestId', httpStatus: res.status };
     }
+    // A bad/missing link cannot undo a confirmed submission or unlock POST.
+    const pr = parseSubmissionPrUrl(parsed['prUrl']);
     return {
       ok: true,
       requestId,
-      prUrl: parsed['prUrl'],
-      prNumber: typeof parsed['prNumber'] === 'number' ? parsed['prNumber'] : parsePrNumber(parsed['prUrl']),
+      prUrl: pr?.url ?? '',
+      prNumber: typeof parsed['prNumber'] === 'number' ? parsed['prNumber'] : pr?.number ?? null,
       branch: typeof parsed['branch'] === 'string' ? parsed['branch'] : null,
       reused: parsed['reused'] === true,
       degraded: parsed['degraded'] === true,
@@ -238,25 +241,6 @@ function describeOversize(): string { return 'submission is too large'; }
 function describeRateLimit(parsed: Record<string, unknown>): string {
   const retry = typeof parsed['retryAfterSeconds'] === 'number' ? ` — retry in ~${parsed['retryAfterSeconds']}s` : '';
   return `submission rate limit reached${retry}`;
-}
-
-/** Only https PR links are accepted (server-controlled string → no arbitrary scheme). */
-function isHttpsUrl(value: string): boolean {
-  try {
-    const u = new URL(value);
-    return u.protocol === 'https:';
-  } catch {
-    return false;
-  }
-}
-
-function parsePrNumber(prUrl: string): number | null {
-  try {
-    const n = parseInt(new URL(prUrl).pathname.split('/').pop() ?? '', 10);
-    return Number.isFinite(n) ? n : null;
-  } catch {
-    return null;
-  }
 }
 
 function safeMessage(e: unknown): string {

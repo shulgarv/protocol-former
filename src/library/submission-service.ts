@@ -13,6 +13,7 @@ import {
   type SubmissionTransportState,
 } from './submission-model';
 import { SubmissionStore } from './submission-store';
+import { parseSubmissionPrUrl } from './submission-pr-url';
 import { SubmissionClient, type SubmitHttpTransport, type StatusHttpTransport, type SubmitClientResult, type SubmissionStatusResult } from './submission-client';
 
 /** Everything needed to freeze one attempt. */
@@ -210,6 +211,14 @@ export class LibrarySubmissionService {
         return { status: 'ok', record, before, changed: false, remote };
       }
       record.updatedAt = new Date().toISOString();
+      // An explicit GET may repair a missing/unsafe link, but must not replace
+      // an already valid receipt or rewrite its other confirmed facts.
+      const remotePr = parseSubmissionPrUrl(remote.prUrl);
+      if ((remote.remote === 'pending' || remote.remote === 'closed' || remote.remote === 'merged') &&
+          record.receipt !== null && parseSubmissionPrUrl(record.receipt.prUrl) === null && remotePr !== null) {
+        record.receipt.prUrl = remotePr.url;
+        record.receipt.prNumber = remotePr.number;
+      }
       switch (remote.remote) {
         case 'pending':
           // Open PR — the attempt definitely exists and is under review.

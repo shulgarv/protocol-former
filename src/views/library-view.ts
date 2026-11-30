@@ -41,6 +41,7 @@ import { isLibraryManagedPath } from '../library/library-paths';
 import type { CatalogEntry, InstalledRecord } from '../library/library-model';
 import type { CatalogListResult } from '../library/library-service';
 import type { SubmissionRecord } from '../library/submission-model';
+import { parseSubmissionPrUrl, openSubmissionPrUrl } from '../library/submission-pr-url';
 import type { ReconcileResult, SubmissionResult } from '../library/submission-service';
 import { LibraryItemDetailModal } from './library-item-detail-modal';
 import { LibraryImportModal } from './library-import-modal';
@@ -486,11 +487,13 @@ export class LibraryView extends ItemView {
 
     const actionsEl = row.createDiv({ cls: 'radi-library-submission-actions' });
 
-    // PR link (https-validated at receipt time by the client).
-    if (record.receipt !== null) {
+    // Stored receipts are untrusted too; keep status/actions if the link is bad.
+    if (parseSubmissionPrUrl(record.receipt?.prUrl) !== null) {
       const prBtn = actionsEl.createEl('button', { cls: 'radi-library-submission-pr' });
       prBtn.setText(t('library.submissionOpenPr'));
-      prBtn.addEventListener('click', () => { window.open(record.receipt!.prUrl, '_blank'); });
+      prBtn.addEventListener('click', () => { openSubmissionPrUrl(record.receipt?.prUrl); });
+    } else if (record.receipt !== null) {
+      actionsEl.createEl('p', { text: t('library.submissionPrUnavailable') });
     }
 
     // Reconcile / check status — for anything not terminal and not in-flight.

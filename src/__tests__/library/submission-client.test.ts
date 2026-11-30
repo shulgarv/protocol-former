@@ -1,5 +1,5 @@
 // Stage D — SubmissionClient tests: typed response parsing, error-code
-// mapping, https-only prUrl acceptance, never-throws transport behavior.
+// mapping, safe prUrl projection, never-throws transport behavior.
 import { describe, expect, it, vi } from 'vitest';
 import { SubmissionClient, parseSubmitResponse, normalizeSubmitBase, type SubmitHttpTransport } from '../../library/submission-client';
 import type { SubmissionPayload } from '../../library/submission-model';
@@ -35,9 +35,9 @@ describe('parseSubmitResponse', () => {
       expect(r.branch).toContain('submit/');
     }
   });
-  it('rejects a non-https prUrl (server-controlled string)', () => {
+  it('strips a non-https prUrl without losing confirmed success', () => {
     const r = parseSubmitResponse({ status: 200, bodyText: OK_BODY.replace('https://', 'http://') });
-    expect(r.ok).toBe(false);
+    expect(r).toMatchObject({ ok: true, prUrl: '' });
   });
   it('rejects an ok response missing requestId', () => {
     const body = JSON.stringify({ ok: true, prUrl: 'https://x.test/pull/1' });
