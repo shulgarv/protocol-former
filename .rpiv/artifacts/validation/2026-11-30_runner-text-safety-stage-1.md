@@ -10,6 +10,8 @@ verdict: automated-pass-runtime-unverified
 
 # Protocol Former — начало реализации UX-плана: PF-01 / PF-02
 
+> **Обновление после проверки, 30.11.2026:** код и этот первоначальный отчёт закоммичены локально в `8b9ca34450f4d9bc285bd1fb46a3b5b083a37e1c`. Ниже сохранён исходный отчёт на момент реализации; его строки о незакоммиченном worktree являются историческими. Актуальное состояние продолжения: [`../handoffs/2026-11-30_ux-community-readiness-checkpoint.md`](../handoffs/2026-11-30_ux-community-readiness-checkpoint.md). Полный безопасный `check:release` повторно прошёл перед commit: 1567 passed / 2 skipped, exit 0. Push/tag/release не выполнялись.
+
 ## Область и исходная точка
 
 Основание: текущая просьба Романа начать работу по приложенному плану
