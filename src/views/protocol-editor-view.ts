@@ -48,6 +48,7 @@ const DEFAULT_NODE_WIDTH = 200;
 const DEFAULT_NODE_HEIGHT = 80;
 /** Unique label target for the conclusion-draft preset textarea. */
 let nextConclusionDraftFieldId = 0;
+let nextNodeEditorDialogId = 0;
 const DEFAULT_VIEWPORT_WIDTH = 30000;
 const DEFAULT_VIEWPORT_HEIGHT = 24000;
 const PROTOCOL_EDITOR_ORIGIN_X = DEFAULT_VIEWPORT_WIDTH / 2;
@@ -2550,17 +2551,38 @@ export class ProtocolEditorView extends ItemView {
     if (this.protocolPath === null) return;
     const owner = this.documentOwner.capture();
     if (owner === null) return;
+    // Keep this local overlay: public Modal exposes close/onClose, not a
+    // cancellable close request or pointer-origin backdrop contract. Migrating
+    // here would change established gesture/lifecycle semantics (PF-08).
     const t = this.plugin.i18n.t.bind(this.plugin.i18n);
 
     const modalEl = document.body.createDiv({ cls: 'rp-protocol-editor-modal-backdrop' });
     const modal = modalEl.createDiv({ cls: 'rp-protocol-editor-modal' });
 
     const header = modal.createDiv({ cls: 'rp-protocol-editor-modal-header' });
-    header.createEl('h3', { text: t('protocolEditor.editNode') });
+    const titleId = `rp-node-editor-title-${++nextNodeEditorDialogId}`;
+    header.createEl('h3', { text: t('protocolEditor.editNode'), attr: { id: titleId } });
     const closeBtn = header.createEl('button', { cls: 'rp-protocol-editor-modal-close', text: '✕', attr: { 'aria-label': t('protocolEditor.close') } });
+    modal.setAttr('role', 'dialog');
+    modal.setAttr('aria-modal', 'true');
+    modal.setAttr('aria-labelledby', titleId);
+    let disposed = false;
+    let busy = false;
+    let confirmation: HTMLElement | null = null;
+    let cancelConfirmation: (() => void) | null = null;
+    const alive = () => !disposed && this.documentOwner.isCurrent(owner);
+    const rawControls: Array<() => unknown> = [];
+    const snapshot = () => JSON.stringify(rawControls.map(read => read()));
+    let baseline = '';
+    let requestClose: () => void = () => {};
     let closeActiveSnippetTargetPicker: (() => void) | null = null;
     let optionOrderChipHandle: { destroy(): void } | null = null;
-    const closeModal = this.documentOwner.own(owner, () => {
+    // Owner switch/unload is forced teardown, not a cancellable user close.
+    const dispose = this.documentOwner.own(owner, () => {
+      if (disposed) return;
+      disposed = true;
+      confirmation?.remove();
+      confirmation = null;
       if (closeActiveSnippetTargetPicker !== null) {
         closeActiveSnippetTargetPicker();
         closeActiveSnippetTargetPicker = null;
@@ -2570,8 +2592,18 @@ export class ProtocolEditorView extends ItemView {
       modalEl.remove();
       if (this.documentOwner.isCurrent(owner)) this.restoreEditorFocus();
     });
+    const containFocus = (event: KeyboardEvent, root: HTMLElement) => {
+      const candidates = Array.from(root.querySelectorAll<HTMLElement>('button, input, textarea, select, [tabindex]'))
+        .filter(el => !el.hasAttribute('disabled') && el.tabIndex !== -1 && !el.closest('.is-hidden'));
+      if (candidates.length === 0) { event.preventDefault(); root.focus(); return; }
+      const index = candidates.indexOf(document.activeElement as HTMLElement);
+      const next = event.shiftKey ? (index <= 0 ? candidates.length - 1 : index - 1) : (index + 1) % candidates.length;
+      event.preventDefault(); candidates[next]?.focus({ preventScroll: true });
+    };
     modalEl.setAttr('tabindex', '-1');
     modalEl.addEventListener('keydown', (e: KeyboardEvent) => {
+      if (!alive()) return;
+      if (e.key === 'Tab' && closeActiveSnippetTargetPicker === null && confirmation === null) containFocus(e, modal);
       if (e.key !== 'Escape') return;
       e.preventDefault();
       e.stopPropagation();
@@ -2579,9 +2611,10 @@ export class ProtocolEditorView extends ItemView {
         closeActiveSnippetTargetPicker();
         return;
       }
-      closeModal();
+      if (confirmation !== null) { cancelConfirmation?.(); return; }
+      requestClose();
     });
-    closeBtn.addEventListener('click', closeModal);
+    closeBtn.addEventListener('click', () => requestClose());
 
     const body = modal.createDiv({ cls: 'rp-protocol-editor-modal-body' });
 
@@ -2594,6 +2627,7 @@ export class ProtocolEditorView extends ItemView {
       if (multiline) {
         const input = field.createEl('textarea') as HTMLTextAreaElement;
         input.value = initialValue;
+        rawControls.push(() => input.value);
         // Multiline node-body fields (questionText/answerText/content)
         // intentionally preserve an empty string. Empty answerText is a valid
         // skip-like answer, not an instruction to fall back to stale node.text.
@@ -2602,6 +2636,7 @@ export class ProtocolEditorView extends ItemView {
       } else {
         const input = field.createEl('input', { attr: { type: 'text', value: initialValue } }) as HTMLInputElement;
         input.value = initialValue;
+        rawControls.push(() => input.value);
         textControls.push({ key, value: () => input.value || undefined });
         if (firstEditableField.length === 0) firstEditableField.push(input);
       }
@@ -2612,6 +2647,7 @@ export class ProtocolEditorView extends ItemView {
       const label = field.createEl('label');
       const input = label.createEl('input', { attr: { type: 'checkbox' } }) as HTMLInputElement;
       input.checked = node.fields['startPointEnabled'] === true;
+      rawControls.push(() => input.checked);
       label.createSpan({ text: t('protocolEditor.startPointEnabledLabel') });
       textControls.push({ key: 'startPointEnabled', value: () => input.checked ? true : undefined });
 
@@ -2629,6 +2665,7 @@ export class ProtocolEditorView extends ItemView {
           placeholder: t('protocolEditor.startPointCustomLabelPlaceholder'),
         },
       }) as HTMLInputElement;
+      rawControls.push(() => labelInput.value);
       if (firstEditableField.length === 0 && input.checked) firstEditableField.push(labelInput);
       textControls.push({
         key: 'startPointLabel',
@@ -2649,6 +2686,7 @@ export class ProtocolEditorView extends ItemView {
       const label = field.createEl('label');
       const input = label.createEl('input', { attr: { type: 'checkbox' } }) as HTMLInputElement;
       input.checked = nodeRecord.fields['loop'] === true;
+      rawControls.push(() => input.checked);
       label.createSpan({ text: t('protocolEditor.loopToggleLabel') });
       textControls.push({ key: 'loop', value: () => input.checked ? true : undefined });
     };
@@ -2670,6 +2708,7 @@ export class ProtocolEditorView extends ItemView {
         cls: 'rp-protocol-editor-modal-help',
         text: t('protocolEditor.freeTextAnswerHelp'),
       });
+      rawControls.push(() => input.checked);
       textControls.push({ key: 'freeText', value: () => input.checked });
       // Free-text Answers use the display label as the runner prompt; the
       // multiline answer text is not appended, so hide it to reduce noise.
@@ -2691,6 +2730,7 @@ export class ProtocolEditorView extends ItemView {
         : undefined;
       const originallyPresent = originalOptionOrder !== undefined;
       const draft = orderItemsByOptionOrder(items, originalOptionOrder);
+      rawControls.push(() => draft.map(item => item.id));
       // FR-5/FR-9/backward-compat: persist only when the user reordered (modified)
       // OR the question already had an optionOrder — so saving a legacy question
       // without reordering does NOT activate the interleaved renderer (existing
@@ -2723,6 +2763,7 @@ export class ProtocolEditorView extends ItemView {
         select.createEl('option', { attr: { value: optionValue }, text: optionLabel });
       }
       select.value = value === 'newline' || value === 'space' ? value : '';
+      rawControls.push(() => select.value);
       textControls.push({ key, value: () => (select.value === 'newline' || select.value === 'space') ? select.value : undefined });
     };
 
@@ -2730,6 +2771,7 @@ export class ProtocolEditorView extends ItemView {
       let selectedFolder = normalizeProtocolEditorSnippetFolderSelection(typeof folderValue === 'string' ? folderValue : '');
       let selectedFile = normalizeProtocolEditorSnippetFolderSelection(typeof fileValue === 'string' ? fileValue : '');
       if (selectedFile !== undefined) selectedFolder = undefined;
+      rawControls.push(() => [selectedFolder, selectedFile]);
       type SelectedSnippetTarget = { kind: 'folder' | 'file'; path: string } | null;
 
       const field = body.createDiv({ cls: 'rp-protocol-editor-modal-field rp-protocol-editor-snippet-target-field' });
@@ -2786,7 +2828,7 @@ export class ProtocolEditorView extends ItemView {
       };
 
       const openBrowseModal = () => {
-        if (!this.documentOwner.isCurrent(owner) || closeActiveSnippetTargetPicker !== null) return;
+        if (!alive() || busy || confirmation !== null || closeActiveSnippetTargetPicker !== null) return;
 
         const pickerBackdrop = document.body.createDiv({
           cls: 'rp-protocol-editor-modal-backdrop rp-protocol-editor-snippet-target-picker-backdrop',
@@ -2819,7 +2861,7 @@ export class ProtocolEditorView extends ItemView {
           if (closeActiveSnippetTargetPicker === closePicker) closeActiveSnippetTargetPicker = null;
           if (options?.restoreFocus === false) return;
           window.requestAnimationFrame(() => {
-            if (browseBtn.isConnected) browseBtn.focus({ preventScroll: true });
+            if (alive() && confirmation === null && closeActiveSnippetTargetPicker === null && browseBtn.isConnected) browseBtn.focus({ preventScroll: true });
           });
         };
 
@@ -2832,7 +2874,7 @@ export class ProtocolEditorView extends ItemView {
           initialSelection: selectedFile ?? selectedFolder,
           t,
           onSelect: (result) => {
-            if (!modalEl.isConnected) {
+            if (closed || !alive() || busy || !modalEl.isConnected) {
               closePicker({ restoreFocus: false });
               return;
             }
@@ -2857,7 +2899,7 @@ export class ProtocolEditorView extends ItemView {
 
         void picker.mount();
         window.setTimeout(() => {
-          if (closed || !this.documentOwner.isCurrent(owner)) return;
+          if (closed || !alive()) return;
           const searchInput = pickerBackdrop.querySelector('.rp-stp-search-input') as HTMLElement | null;
           (searchInput ?? pickerBackdrop).focus({ preventScroll: true });
         }, 0);
@@ -2865,6 +2907,7 @@ export class ProtocolEditorView extends ItemView {
 
       browseBtn.addEventListener('click', openBrowseModal);
       clearBtn.addEventListener('click', () => {
+        if (!alive() || busy || confirmation !== null) return;
         selectedFolder = undefined;
         selectedFile = undefined;
         renderSummary();
@@ -2922,10 +2965,12 @@ export class ProtocolEditorView extends ItemView {
       text: t('protocolEditor.save'),
     });
 
-    cancelBtn.addEventListener('click', closeModal);
+    cancelBtn.addEventListener('click', () => requestClose());
+    baseline = snapshot();
 
-    saveBtn.addEventListener('click', async () => {
-      if (!this.documentOwner.isCurrent(owner)) return;
+    const save = async () => {
+      if (!alive() || busy || this.isLibraryReadOnly()) return;
+      const savingSnapshot = snapshot();
       const nextFields: Record<string, unknown> = { ...node.fields };
       for (const control of textControls) {
         const value = control.value();
@@ -2953,14 +2998,14 @@ export class ProtocolEditorView extends ItemView {
         updatedNode.text = nextFields[titleKey] as string;
       }
 
-      if (this.isLibraryReadOnly()) return;
+      busy = true;
       try {
         const updated = await this.documentOwner.update(owner, (existing) => {
           if (existing === null) protocolMissingFileError();
           const nodes = existing.nodes.map((n) => n.id === updatedNode.id ? updatedNode : n);
           const edgeNodeById = new Map(nodes.map((n) => [n.id, n]));
           const shouldSyncIncomingLabels = updatedNode.kind === 'answer' || updatedNode.kind === 'snippet';
-          const previousAutoLabel = defaultProtocolEditorEdgeLabelForTarget(node);
+          const previousAutoLabel = defaultProtocolEditorEdgeLabelForTarget(existing.nodes.find(candidate => candidate.id === node.id));
           const nextAutoLabel = defaultProtocolEditorEdgeLabelForTarget(updatedNode);
           const edges = shouldSyncIncomingLabels
             ? existing.edges.map((candidate) => {
@@ -2977,26 +3022,51 @@ export class ProtocolEditorView extends ItemView {
             : existing.edges;
           return { ...existing, nodes, edges, viewport: this.currentViewportState(), updatedAt: new Date().toISOString() };
         });
-        if (updated === null || !this.documentOwner.isCurrent(owner)) return;
-        closeModal();
+        if (updated === null || !alive()) return;
+        baseline = savingSnapshot;
+        this.doc = updated;
+        if (snapshot() !== savingSnapshot) {
+          // Project the confirmed write without rebuilding/losing newer form input.
+          this.renderDocument();
+          return;
+        }
+        dispose();
         new Notice(t('protocolEditor.nodeSaved'));
         void this.loadProtocol(owner.path, owner);
       } catch (err) {
-        new Notice(t('protocolEditor.saveFailed', { error: String(err) }));
-      }
-    });
+        if (alive()) new Notice(t('protocolEditor.saveFailed', { error: String(err) }));
+      } finally { busy = false; }
+    };
+    saveBtn.addEventListener('click', async () => { if (confirmation === null) await save(); });
 
-    deleteBtn.addEventListener('click', () => {
-      deleteBtn.setAttr('disabled', 'disabled');
-      const confirmWrap = footer.createDiv({ cls: 'rp-protocol-editor-confirm' });
-      confirmWrap.createSpan({ text: t('protocolEditor.deleteNodeConfirm') });
-      const confirmBtn = confirmWrap.createEl('button', {
-        cls: 'rp-protocol-editor-modal-btn rp-protocol-editor-modal-btn-danger',
-        text: t('protocolEditor.confirmDelete'),
+    const showConfirmation = (kind: 'dirty' | 'delete') => {
+      if (!alive() || busy || confirmation !== null) return;
+      const previousFocus = document.activeElement as HTMLElement | null;
+      const wrap = document.body.createDiv({ cls: 'rp-protocol-editor-modal-backdrop' });
+      const dialog = wrap.createDiv({ cls: 'rp-protocol-editor-modal rp-protocol-editor-dirty-confirm' });
+      dialog.setAttr('role', 'dialog');
+      dialog.setAttr('aria-modal', 'true');
+      const title = t(kind === 'dirty' ? 'protocolEditor.unsavedNodeTitle' : 'protocolEditor.deleteNodeConfirm');
+      const confirmationTitleId = `rp-node-editor-confirm-title-${++nextNodeEditorDialogId}`;
+      dialog.setAttr('aria-labelledby', confirmationTitleId);
+      dialog.createEl('h3', { text: title, attr: { id: confirmationTitleId } });
+      confirmation = wrap;
+      const dismiss = () => {
+        if (!alive() || busy || confirmation !== wrap) return;
+        wrap.remove(); confirmation = null; cancelConfirmation = null;
+        if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true });
+      };
+      cancelConfirmation = dismiss;
+      const cancel = dialog.createEl('button', { text: t('protocolEditor.cancel') });
+      cancel.addEventListener('click', dismiss);
+      const confirm = dialog.createEl('button', {
+        text: t(kind === 'dirty' ? 'protocolEditor.discardNode' : 'protocolEditor.confirmDelete'),
       });
-      confirmBtn.addEventListener('click', async () => {
-        if (!this.documentOwner.isCurrent(owner)) return;
+      confirm.addEventListener('click', async () => {
+        if (!alive() || busy || confirmation !== wrap) return;
+        if (kind === 'dirty') { dispose(); return; }
         if (this.isLibraryReadOnly()) return;
+        busy = true;
         try {
           const updated = await this.documentOwner.update(owner, (existing) => {
             if (existing === null) protocolMissingFileError();
@@ -3004,28 +3074,52 @@ export class ProtocolEditorView extends ItemView {
             const edges = existing.edges.filter((e) => e.fromNodeId !== node.id && e.toNodeId !== node.id);
             return { ...existing, nodes, edges, viewport: this.currentViewportState(), updatedAt: new Date().toISOString() };
           });
-          if (updated === null || !this.documentOwner.isCurrent(owner)) return;
+          if (updated === null || !alive()) return;
           this.doc = updated;
-          closeModal();
+          dispose();
           new Notice(t('protocolEditor.nodeDeleted'));
           void this.loadProtocol(owner.path, owner);
         } catch (err) {
-          new Notice(t('protocolEditor.deleteFailed', { error: String(err) }));
-        }
+          if (alive()) new Notice(t('protocolEditor.deleteFailed', { error: String(err) }));
+        } finally { busy = false; }
       });
+      if (kind === 'dirty') {
+        const saveConfirm = dialog.createEl('button', { text: t('protocolEditor.save') });
+        saveConfirm.addEventListener('click', async () => {
+          if (!alive() || busy || confirmation !== wrap) return;
+          dismiss();
+          await save();
+        });
+      }
+      wrap.addEventListener('keydown', (event: KeyboardEvent) => {
+        if (!alive() || confirmation !== wrap) return;
+        if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); dismiss(); }
+        if (event.key === 'Tab') containFocus(event, dialog);
+      });
+      cancel.focus({ preventScroll: true });
+    };
+    requestClose = () => {
+      if (!alive() || busy || confirmation !== null) return;
+      if (snapshot() === baseline) dispose();
+      else showConfirmation('dirty');
+    };
+    deleteBtn.addEventListener('click', () => {
+      if (!this.isLibraryReadOnly()) showConfirmation('delete');
     });
 
     const backdropGuard = createModalBackdropCloseGuard(modalEl);
     modalEl.addEventListener('pointerdown', backdropGuard.onPointerDown);
     modalEl.addEventListener('click', (e) => {
-      if (backdropGuard.shouldCloseOnClick(e)) closeModal();
+      if (backdropGuard.shouldCloseOnClick(e)) requestClose();
     });
 
-    // Autofocus the first editable text field when opening for a newly-created node
+    // Ordinary editing starts on the safe close control; new-node creation
+    // retains its existing select-first-field workflow.
+    closeBtn.focus({ preventScroll: true });
     if (options?.autofocusFirstTextField && firstEditableField.length > 0) {
       const field = firstEditableField[0]!;
       window.setTimeout(() => {
-        if (modalEl.isConnected && this.documentOwner.isCurrent(owner)) { field.focus(); field.select(); }
+        if (alive() && confirmation === null && closeActiveSnippetTargetPicker === null && modalEl.isConnected) { field.focus(); field.select(); }
       }, 0);
     }
   }

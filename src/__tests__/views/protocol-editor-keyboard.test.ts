@@ -7,6 +7,7 @@ import type { ProtocolDocumentV1, ProtocolNodeRecord } from '../../protocol/prot
 const menuCapture = vi.hoisted(() => ({
   items: [] as Array<{ title: string; cb: () => void }>,
   event: null as unknown,
+  notices: [] as string[],
 }));
 
 // ── Traversable MockEl with closest / querySelector / style.setProperty ──────
@@ -294,7 +295,7 @@ vi.mock('obsidian', () => ({
     onClose(): void {}
   },
   WorkspaceLeaf: class {},
-  Notice: class { constructor() {} },
+  Notice: class { constructor(message: string) { menuCapture.notices.push(message); } },
   setIcon: () => {},
   Menu: class {
     items: Array<{ title: string; cb: () => void }> = [];
@@ -349,6 +350,8 @@ const t = (key: string, _params?: Record<string, string>): string => {
     'protocolEditor.kindLabel': 'Kind',
     'protocolEditor.save': 'Save',
     'protocolEditor.cancel': 'Cancel',
+    'protocolEditor.unsavedNodeTitle': 'Save changes to this node?',
+    'protocolEditor.discardNode': 'Discard',
     'protocolEditor.delete': 'Delete',
     'protocolEditor.nodeKind.start': 'Start',
     'protocolEditor.nodeKind.question': 'Question',
@@ -1046,6 +1049,218 @@ describe('openEditModal — Answer free-text authoring', () => {
     for (const handler of handlers) await handler({ target: saveButton });
   }
 
+  function clickModal(root: MockEl, text: string): void {
+    const button = findAllByTag(root, 'button').find(b => b._text === text)!;
+    expect(button).toBeDefined();
+    for (const handler of button._listeners.get('click') ?? []) handler({ target: button });
+  }
+
+  it('protects a dirty draft with Cancel by default and Discard without persistence', () => {
+    const h = openAnswerModal({});
+    findAllByTag(h.documentBody, 'textarea')[0]!.value = 'draft';
+    clickModal(h.documentBody, 'Cancel');
+    expect(findAllByClass(h.documentBody, 'rp-protocol-editor-dirty-confirm')).toHaveLength(1);
+    clickModal(h.documentBody, 'Cancel');
+    expect(findAllByClass(h.documentBody, 'rp-protocol-editor-dirty-confirm')).toHaveLength(0);
+    expect(findAllByTag(h.documentBody, 'textarea')[0]!.value).toBe('draft');
+    clickModal(h.documentBody, 'Cancel');
+    clickModal(h.documentBody, 'Discard');
+    expect(h.documentBody.children).toHaveLength(0);
+    expect(h.updateSpy).not.toHaveBeenCalled();
+  });
+
+  it('makes detached Save inert after ordinary clean close', async () => {
+    const h = openAnswerModal({});
+    const save = findAllByTag(h.documentBody, 'button').find(b => b._text === 'Save')!;
+    clickModal(h.documentBody, 'Cancel');
+    for (const handler of save._listeners.get('click') ?? []) await handler({ target: save });
+    expect(h.updateSpy).not.toHaveBeenCalled();
+  });
+
+  it('treats a reverted field as clean but protects hidden untrimmed start labels', () => {
+    const h = openAnswerModal({});
+    const field = findAllByTag(h.documentBody, 'textarea')[0]!;
+    field.value = 'changed'; field.value = 'Answer body';
+    const label = findAllByTag(h.documentBody, 'input').at(-1)!;
+    label.value = '  hidden draft  ';
+    clickModal(h.documentBody, 'Cancel');
+    expect(findAllByClass(h.documentBody, 'rp-protocol-editor-dirty-confirm')).toHaveLength(1);
+  });
+
+  it.each(['close', 'backdrop'])('protects dirty %s requests and ignores a drag originating inside', (route) => {
+    const h = openAnswerModal({});
+    const textarea = findAllByTag(h.documentBody, 'textarea')[0]!;
+    textarea.value = 'draft';
+    const backdrop = findAllByClass(h.documentBody, 'rp-protocol-editor-modal-backdrop')[0]!;
+    const emit = (type: string, target: MockEl) => {
+      for (const handler of backdrop._listeners.get(type) ?? []) handler({ target });
+    };
+    emit('pointerdown', textarea); emit('click', backdrop);
+    expect(findAllByClass(h.documentBody, 'rp-protocol-editor-dirty-confirm')).toHaveLength(0);
+    if (route === 'close') {
+      const close = findAllByClass(h.documentBody, 'rp-protocol-editor-modal-close')[0]!;
+      for (const handler of close._listeners.get('click') ?? []) handler({ target: close });
+    } else { emit('pointerdown', backdrop); emit('click', backdrop); }
+    const confirm = findAllByClass(h.documentBody, 'rp-protocol-editor-dirty-confirm')[0]!;
+    expect(confirm._attrs['role']).toBe('dialog');
+    const title = findAllByTag(confirm, 'h3')[0]!;
+    expect(title._text).toBe('Save changes to this node?');
+    expect(confirm._attrs['aria-labelledby']).toBe(title._attrs['id']);
+    expect(confirm._attrs['aria-label']).toBeUndefined();
+    const cancel = findAllByTag(confirm, 'button').find(b => b._text === 'Cancel')!;
+    expect(cancel.focus).toHaveBeenCalledWith({ preventScroll: true });
+    clickModal(h.documentBody, 'Delete');
+    expect(findAllByClass(h.documentBody, 'rp-protocol-editor-dirty-confirm')).toHaveLength(1);
+  });
+
+  it('contains Tab and Shift+Tab in the active confirmation', () => {
+    const h = openAnswerModal({});
+    findAllByTag(h.documentBody, 'textarea')[0]!.value = 'draft';
+    clickModal(h.documentBody, 'Cancel');
+    const backdrop = findAllByClass(h.documentBody, 'rp-protocol-editor-modal-backdrop')[0]!;
+    const dialog = findAllByClass(h.documentBody, 'rp-protocol-editor-dirty-confirm')[0]!;
+    const cancel = findAllByTag(dialog, 'button').find(b => b._text === 'Cancel')!;
+    const discard = findAllByTag(dialog, 'button').find(b => b._text === 'Discard')!;
+    const save = findAllByTag(dialog, 'button').find(b => b._text === 'Save')!;
+    dialog.querySelectorAll = () => [cancel, discard, save];
+    for (const button of [cancel, discard, save]) {
+      (button as any).hasAttribute = () => false;
+      (button as any).tabIndex = 0;
+    }
+    (globalThis as any).document.activeElement = save;
+    dispatchKeyDown(backdrop, 'Tab');
+    expect(cancel.focus).toHaveBeenCalledTimes(2);
+    (globalThis as any).document.activeElement = cancel;
+    for (const handler of backdrop._listeners.get('keydown') ?? []) handler({ key: 'Tab', shiftKey: true, preventDefault() {}, stopPropagation() {} });
+    expect(save.focus).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['text', 'checkbox', 'separator', 'hidden-label'])('guards raw %s changes on Escape and cancels only the confirmation', (category) => {
+    const h = openAnswerModal({});
+    if (category === 'text') findAllByTag(h.documentBody, 'textarea')[0]!.value = 'draft';
+    if (category === 'checkbox') (findFreeTextCheckbox(h.documentBody) as any).checked = true;
+    if (category === 'separator') findAllByTag(h.documentBody, 'select')[0]!.value = 'space';
+    if (category === 'hidden-label') findAllByClass(h.documentBody, 'rp-protocol-editor-modal-start-point-label-field')[0]!.children.find(e => e.tagName === 'INPUT')!.value = ' ';
+    const parent = findAllByClass(h.documentBody, 'rp-protocol-editor-modal-backdrop')[0]!;
+    dispatchKeyDown(parent, 'Escape');
+    expect(findAllByClass(h.documentBody, 'rp-protocol-editor-dirty-confirm')).toHaveLength(1);
+    const nested = findAllByClass(h.documentBody, 'rp-protocol-editor-modal-backdrop')[0]!;
+    dispatchKeyDown(nested, 'Escape');
+    expect(findAllByClass(h.documentBody, 'rp-protocol-editor-dirty-confirm')).toHaveLength(0);
+    expect(findAllByClass(h.documentBody, 'rp-protocol-editor-modal-backdrop')).toHaveLength(1);
+    expect(h.updateSpy).not.toHaveBeenCalled();
+  });
+
+  it('closes a reverted draft without confirmation', () => {
+    const h = openAnswerModal({});
+    const field = findAllByTag(h.documentBody, 'textarea')[0]!;
+    field.value = 'new'; field.value = 'Answer body';
+    clickModal(h.documentBody, 'Cancel');
+    expect(h.documentBody.children).toHaveLength(0);
+  });
+
+  it.each(['reject', 'null'])('retains dirty fields after %s save and allows retry', async (mode) => {
+    const h = openAnswerModal({});
+    findAllByTag(h.documentBody, 'textarea')[0]!.value = 'draft';
+    if (mode === 'reject') h.updateSpy.mockRejectedValueOnce(new Error('synthetic failure'));
+    else h.updateSpy.mockResolvedValueOnce(null);
+    await saveAnswerModal(h.documentBody);
+    expect(findAllByTag(h.documentBody, 'textarea')[0]!.value).toBe('draft');
+    clickModal(h.documentBody, 'Cancel');
+    expect(findAllByClass(h.documentBody, 'rp-protocol-editor-dirty-confirm')).toHaveLength(1);
+    await saveAnswerModal(h.documentBody);
+    expect(h.documentBody.children).toHaveLength(0);
+    expect(h.updateSpy).toHaveBeenCalledTimes(2);
+  });
+
+  it('blocks duplicate writes/close/delete while saving and retains later edits', async () => {
+    const h = openAnswerModal({});
+    const pending = deferredDocument();
+    h.updateSpy.mockReturnValueOnce(pending.promise);
+    const field = findAllByTag(h.documentBody, 'textarea')[0]!;
+    field.value = 'saving';
+    const run = saveAnswerModal(h.documentBody);
+    await Promise.resolve();
+    await saveAnswerModal(h.documentBody);
+    clickModal(h.documentBody, 'Delete');
+    clickModal(h.documentBody, 'Cancel');
+    expect(h.updateSpy).toHaveBeenCalledTimes(1);
+    expect(findAllByClass(h.documentBody, 'rp-protocol-editor-dirty-confirm')).toHaveLength(0);
+    field.value = 'newer';
+    pending.resolve(h.storedDocument()); await run;
+    expect(field.value).toBe('newer');
+    expect(h.documentBody.children).toHaveLength(1);
+    clickModal(h.documentBody, 'Cancel');
+    expect(findAllByClass(h.documentBody, 'rp-protocol-editor-dirty-confirm')).toHaveLength(1);
+  });
+
+  it.each(['resave', 'discard', 'custom-label'])('keeps the persisted projection and incoming labels coherent after in-flight edits: %s', async (action) => {
+    const h = openAnswerModal({ answerText: 'A' });
+    const original = h.storedDocument();
+    original.nodes.push({ ...original.nodes[0]!, id: 'question', kind: 'question', text: 'Question', fields: { questionText: 'Question' } });
+    original.edges.push({ id: 'incoming', fromNodeId: 'question', toNodeId: 'answer-1', label: action === 'custom-label' ? 'Custom' : 'A' });
+    const render = vi.spyOn(h.view as any, 'renderDocument').mockImplementation(() => {});
+    const write = h.updateSpy.getMockImplementation() as (path: string, mutate: (doc: ProtocolDocumentV1 | null) => ProtocolDocumentV1) => Promise<ProtocolDocumentV1>;
+    const pending = deferredDocument();
+    h.updateSpy.mockImplementationOnce(async (path, mutate) => {
+      const updated = await write(path, mutate);
+      await pending.promise;
+      return updated;
+    });
+    const field = findAllByTag(h.documentBody, 'textarea')[0]!;
+    field.value = 'B';
+    const run = saveAnswerModal(h.documentBody);
+    await Promise.resolve();
+    field.value = 'C';
+    pending.resolve(h.storedDocument());
+    await run;
+    expect(field.value).toBe('C');
+    if (action === 'discard') {
+      clickModal(h.documentBody, 'Cancel');
+      clickModal(h.documentBody, 'Discard');
+      expect((h.view as any).doc.nodes[0].fields.answerText).toBe('B');
+      expect(render).toHaveBeenCalledTimes(1);
+      expect(h.storedDocument().nodes[0]!.fields['answerText']).toBe('B');
+    } else {
+      await saveAnswerModal(h.documentBody);
+      expect(h.storedDocument().nodes[0]!.fields['answerText']).toBe('C');
+      expect(h.storedDocument().edges[0]!.label).toBe(action === 'custom-label' ? 'Custom' : 'C');
+    }
+    expect(h.documentBody.children).toHaveLength(0);
+  });
+
+  it('confirmed deletion bypasses dirty-close and rejects duplicate confirmation callbacks', async () => {
+    const h = openAnswerModal({});
+    findAllByTag(h.documentBody, 'textarea')[0]!.value = 'dirty';
+    clickModal(h.documentBody, 'Delete');
+    const confirm = findAllByTag(h.documentBody, 'button').find(b => b._text === 'Confirm delete')!;
+    expect(confirm).toBeDefined();
+    const handlers = confirm._listeners.get('click') ?? [];
+    await Promise.all(handlers.flatMap(handler => [handler({ target: confirm }), handler({ target: confirm })]));
+    expect(h.updateSpy).toHaveBeenCalledTimes(1);
+    expect(h.storedDocument().nodes).toHaveLength(0);
+    expect(h.documentBody.children).toHaveLength(0);
+    for (const handler of handlers) await handler({ target: confirm });
+    expect(h.updateSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['success', 'failure'])('forced disposal suppresses late save %s effects', async (outcome) => {
+    const h = openAnswerModal({});
+    let resolve!: (doc: ProtocolDocumentV1) => void;
+    let reject!: (error: Error) => void;
+    h.updateSpy.mockReturnValueOnce(new Promise<ProtocolDocumentV1>((done, fail) => { resolve = done; reject = fail; }));
+    const saved = h.storedDocument();
+    const pending = saveAnswerModal(h.documentBody);
+    await Promise.resolve();
+    await h.view.onClose();
+    const notices = menuCapture.notices.length;
+    if (outcome === 'success') resolve(saved); else reject(new Error('late failure'));
+    await pending;
+    expect(menuCapture.notices).toHaveLength(notices);
+    expect((h.view as any).loadProtocol).not.toHaveBeenCalled();
+    expect(h.documentBody.children).toHaveLength(0);
+  });
+
   function deferredDocument() {
     let resolve!: (doc: ProtocolDocumentV1) => void;
     const promise = new Promise<ProtocolDocumentV1>((done) => { resolve = done; });
@@ -1359,6 +1574,32 @@ describe('openEditModal — snippet target picker lifecycle', () => {
     (view as any).openEditModal(node);
     return { documentBody, savedNodes };
   }
+
+  it('protects target selection, and a detached picker cannot change it after closing', () => {
+    const { documentBody, savedNodes } = openSnippetModal();
+    clickText(documentBody, 'Browse');
+    const select = pickerSpies.instances[0]!.options.onSelect;
+    select({ kind: 'folder', relativePath: 'draft/folder' });
+    clickText(documentBody, 'Cancel');
+    expect(findAllByClass(documentBody, 'rp-protocol-editor-dirty-confirm')).toHaveLength(1);
+    clickText(documentBody, 'Discard');
+    select({ kind: 'file', relativePath: 'stale.md' });
+    expect(documentBody.children).toHaveLength(0);
+    expect(savedNodes).toHaveLength(0);
+  });
+
+  it('a delayed picker focus return cannot steal focus from dirty confirmation', () => {
+    const { documentBody } = openSnippetModal();
+    const frames: Array<() => void> = [];
+    (globalThis as any).window.requestAnimationFrame = (callback: () => void) => { frames.push(callback); return 0; };
+    const browse = clickText(documentBody, 'Browse');
+    pickerSpies.instances[0]!.options.onSelect({ kind: 'file', relativePath: 'draft.md' });
+    clickText(documentBody, 'Cancel');
+    for (const callback of frames) callback();
+    expect(browse.focus).not.toHaveBeenCalled();
+    const confirm = findAllByClass(documentBody, 'rp-protocol-editor-dirty-confirm')[0]!;
+    expect(findAllByTag(confirm, 'button').find(b => b._text === 'Cancel')!.focus).toHaveBeenCalledTimes(1);
+  });
 
   it('selecting a folder persists subfolderPath only', async () => {
     const { documentBody, savedNodes } = openSnippetModal();
@@ -1957,6 +2198,30 @@ describe('ProtocolEditorView: optionOrder FR-6 append + FR-5 drag-persist', () =
     const newEdge = doc.edges.find((e) => e.fromNodeId === 'node-q' && e.toNodeId === 'node-a2');
     expect(newEdge).toBeDefined();
     expect(doc.nodes.find((n) => n.id === 'node-q')!.fields['optionOrder']).toEqual(['e-a', newEdge!.id]);
+  });
+
+  it('protects reordered chips and regards a reverse reorder as clean', () => {
+    const { view, documentBody, updateSpy } = createOptionOrderView();
+    const doc = (view as any).doc as ProtocolDocumentV1;
+    doc.nodes.push({ id: 'node-a2', kind: 'answer', x: 0, y: 0, width: 1, height: 1, fields: { answerText: 'A2' } });
+    doc.edges.push({ id: 'e-b', fromNodeId: 'node-q', toNodeId: 'node-a2' });
+    (view as any).openEditModal(doc.nodes[0]);
+    const reorder = () => {
+      const chips = documentBody.querySelectorAll('.rp-option-order-chip');
+      const dt = { store: {} as Record<string, string>, setData(k: string, v: string) { this.store[k] = v; }, getData(k: string) { return this.store[k] ?? ''; } };
+      for (const handler of chips[0]!._listeners.get('dragstart') ?? []) handler({ dataTransfer: dt, preventDefault() {} });
+      for (const handler of chips[1]!._listeners.get('drop') ?? []) handler({ dataTransfer: dt, preventDefault() {}, relatedTarget: null });
+    };
+    const clickCancel = () => {
+      const cancel = findAllByTag(documentBody, 'button').find(b => b._text === 'Cancel')!;
+      for (const handler of cancel._listeners.get('click') ?? []) handler({ target: cancel });
+    };
+    reorder(); clickCancel();
+    expect(findAllByClass(documentBody, 'rp-protocol-editor-dirty-confirm')).toHaveLength(1);
+    clickCancel(); reorder(); clickCancel();
+    expect(documentBody.children).toHaveLength(0);
+    expect(updateSpy).not.toHaveBeenCalled();
+    expect(doc.nodes[0]!.fields['optionOrder']).toEqual(['e-a']);
   });
 
   it('FR-5: dragging a chip and saving rewrites optionOrder; reopening shows the same order', async () => {

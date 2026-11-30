@@ -89,6 +89,8 @@
     "loadFailed": "Could not load protocol file.",
     "chooseNodeType": "Choose node type",
     "editNode": "Edit Node",
+    "unsavedNodeTitle": "Save changes to this node?",
+    "discardNode": "Discard",
     "deleteNodeConfirm": "Delete this node and all connected edges?",
     "save": "Save",
     "cancel": "Cancel",

@@ -336,6 +336,12 @@
   color: var(--text-normal);
 }
 
+.rp-protocol-editor-dirty-confirm {
+  gap: var(--size-4-3);
+  padding: var(--size-4-4);
+  overflow-y: auto;
+}
+
 .rp-protocol-editor-modal-body {
   flex: 1 1 auto;
   overflow-y: auto;
@@ -532,14 +538,6 @@
 .rp-protocol-editor-snippet-target-picker-modal .rp-stp-list {
   min-height: 280px;
   max-height: min(52vh, 520px);
-}
-
-.rp-protocol-editor-confirm {
-  display: flex;
-  align-items: center;
-  gap: var(--size-4-2);
-  color: var(--text-error);
-  font-size: var(--font-ui-small);
 }
 
 
