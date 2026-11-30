@@ -559,6 +559,7 @@
     "submissionDeleteBody": "Removes only the LOCAL record of this submission attempt. The moderation PR on GitHub is not affected.",
     "submissionStatusChanged": "Submission status updated.",
     "submissionCheckFailed": "Status check failed: {reason}",
+    "submissionRecordReadFailed": "Could not read the local submission record. Check vault access and try again.",
     "category.brain": "Brain",
     "category.neck": "Neck",
     "category.cervical-spine": "Cervical spine",

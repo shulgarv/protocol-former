@@ -41,7 +41,7 @@ import { isLibraryManagedPath } from '../library/library-paths';
 import type { CatalogEntry, InstalledRecord } from '../library/library-model';
 import type { CatalogListResult } from '../library/library-service';
 import type { SubmissionRecord } from '../library/submission-model';
-import type { ReconcileResult } from '../library/submission-service';
+import type { ReconcileResult, SubmissionResult } from '../library/submission-service';
 import { LibraryItemDetailModal } from './library-item-detail-modal';
 import { LibraryImportModal } from './library-import-modal';
 import { LibraryInstallProgressModal } from './library-install-progress-modal';
@@ -475,7 +475,8 @@ export class LibraryView extends ItemView {
 
     const metaEl = row.createDiv({ cls: 'radi-library-submission-meta' });
     metaEl.createEl('span', { cls: 'radi-library-submission-version', text: `${t('library.versionLabel')}: ${record.releaseVersion}` });
-    metaEl.createEl('span', { cls: 'radi-library-submission-state', text: t(submissionStateLabelKey(record.state)) });
+    const state = this.plugin.librarySubmissionService.displayState(record);
+    metaEl.createEl('span', { cls: 'radi-library-submission-state', text: t(submissionStateLabelKey(state)) });
     metaEl.createEl('span', { cls: 'radi-library-submission-date', text: `${t('library.updatedLabel')}: ${formatDate(record.updatedAt)}` });
 
     // Last error, when present (safe service-produced text, no raw dumps).
@@ -493,7 +494,7 @@ export class LibraryView extends ItemView {
     }
 
     // Reconcile / check status — for anything not terminal and not in-flight.
-    if (record.state !== 'sending' && record.state !== 'published') {
+    if (state !== 'sending' && state !== 'published') {
       const checkBtn = actionsEl.createEl('button', { cls: 'radi-library-submission-check' });
       checkBtn.setText(t('library.submissionCheckStatus'));
       checkBtn.addEventListener('click', () => { void this.handleReconcile(record.requestId); });
@@ -519,7 +520,16 @@ export class LibraryView extends ItemView {
   /** Reconcile one attempt against the registry (read-only) and refresh. */
   private async handleReconcile(requestId: string): Promise<void> {
     const t = this.plugin.i18n.t.bind(this.plugin.i18n);
-    const result: ReconcileResult = await this.plugin.librarySubmissionService.reconcile(requestId);
+    let result: ReconcileResult;
+    try {
+      result = await this.plugin.librarySubmissionService.reconcile(requestId);
+    } catch {
+      // A local read/schema error is not a remote outcome. Keep the record and
+      // do not expose adapter messages or turn this failure into a retry.
+      new Notice(t('library.submissionCheckFailed', { reason: t('library.submissionRecordReadFailed') }));
+      await this.refresh();
+      return;
+    }
     if (result.status === 'ok' && result.changed) {
       new Notice(t('library.submissionStatusChanged'));
     } else if (result.status === 'check-failed') {
@@ -533,7 +543,14 @@ export class LibraryView extends ItemView {
   /** Retry a frozen attempt with the SAME payload + requestId (§6.2.2). */
   private async handleRetry(requestId: string): Promise<void> {
     const t = this.plugin.i18n.t.bind(this.plugin.i18n);
-    const result = await this.plugin.librarySubmissionService.retry(requestId);
+    let result: SubmissionResult;
+    try {
+      result = await this.plugin.librarySubmissionService.retry(requestId);
+    } catch {
+      new Notice(t('library.submitError', { reason: t('library.submissionRecordReadFailed') }));
+      await this.refresh();
+      return;
+    }
     if (result.status === 'ok') {
       new Notice(t('library.submittedNotice'));
     } else if (result.status === 'failed') {

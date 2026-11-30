@@ -35,6 +35,15 @@ export class LibrarySubmissionService {
   private readonly app: App;
   private readonly store: SubmissionStore;
   private readonly client: SubmissionClient;
+  // Claimed synchronously before any read/hash/write; held through final persist.
+  private readonly operations = new Map<string, 'post' | 'get'>();
+
+  /** Presentation only: keep orphan sending durable until a definitive GET.
+   * A failed/degraded check must not accidentally unlock a retry. */
+  displayState(record: SubmissionRecord): SubmissionTransportState {
+    return record.state === 'sending' && this.operations.get(record.requestId) !== 'post'
+      ? 'outcome_unknown' : record.state;
+  }
   constructor(app: App, transport: SubmitHttpTransport, statusTransport?: StatusHttpTransport) {
     this.app = app;
     this.store = new SubmissionStore(app);
@@ -55,38 +64,41 @@ export class LibrarySubmissionService {
     if (input.meta.title.trim() === '') return { status: 'invalid-input', reason: 'title is required' };
     if (input.meta.categories.length === 0) return { status: 'invalid-input', reason: 'at least one category is required' };
     const requestId = generateRequestId();
-    const payload: SubmissionPayload = {
-      requestId,
-      release: input.bundle,
-      meta: {
-        ...input.meta,
+    this.operations.set(requestId, 'post');
+    try {
+      const payload: SubmissionPayload = {
         requestId,
-        publicSharingConfirmed: true,
-        rightsConfirmed: true,
-      },
-    };
-    const digest = await requestDigest(payload);
-    const nowIso = new Date().toISOString();
-    const record: SubmissionRecord = {
-      schema: 'radiprotocol.submission-record',
-      version: 1,
-      requestId,
-      createdAt: nowIso,
-      updatedAt: nowIso,
-      state: 'draft',
-      digest,
-      registryKey: input.registryKey,
-      sourceDocumentId: input.sourceDocumentId,
-      sourceProtocolPath: input.sourceProtocolPath,
-      packageId: input.bundle.manifest.packageId,
-      releaseVersion: input.bundle.manifest.releaseVersion,
-      payload,
-      receipt: null,
-      lastError: null,
-    };
-    const persisted = await this.persist(record);
-    if (persisted !== null) return { status: 'persist-failed', reason: persisted };
-    return this.send(record);
+        release: input.bundle,
+        meta: {
+          ...input.meta,
+          requestId,
+          publicSharingConfirmed: true,
+          rightsConfirmed: true,
+        },
+      };
+      const digest = await requestDigest(payload);
+      const nowIso = new Date().toISOString();
+      const record: SubmissionRecord = {
+        schema: 'radiprotocol.submission-record',
+        version: 1,
+        requestId,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+        state: 'draft',
+        digest,
+        registryKey: input.registryKey,
+        sourceDocumentId: input.sourceDocumentId,
+        sourceProtocolPath: input.sourceProtocolPath,
+        packageId: input.bundle.manifest.packageId,
+        releaseVersion: input.bundle.manifest.releaseVersion,
+        payload,
+        receipt: null,
+        lastError: null,
+      };
+      const persisted = await this.persist(record);
+      if (persisted !== null) return { status: 'persist-failed', reason: persisted };
+      return await this.send(record);
+    } finally { this.operations.delete(requestId); }
   }
 
   /**
@@ -95,21 +107,25 @@ export class LibrarySubmissionService {
    * states; a pending attempt must be reconciled first (Stage E), not re-POSTed.
    */
   async retry(requestId: string): Promise<SubmissionResult> {
-    const record = await this.store.read(requestId);
-    if (record === null) return { status: 'invalid-input', reason: `unknown submission attempt: ${requestId}` };
-    if (record.state === 'sending') return { status: 'invalid-input', reason: 'attempt is currently in flight' };
-    if (record.state === 'pending') return { status: 'invalid-input', reason: 'attempt already has a PR — reconcile instead of retrying' };
-    // Terminal review states: the moderation decision is final — a changed
-    // protocol needs a NEW attempt (§6.4), never a re-POST of the old one.
-    if (record.state === 'rejected' || record.state === 'approved_pending_publish' || record.state === 'published') {
-      return { status: 'invalid-input', reason: `attempt is already ${record.state} — start a new submission instead` };
-    }
-    // Verify the frozen payload still matches the recorded digest before sending.
-    const digest = await requestDigest(record.payload);
-    if (digest !== record.digest) {
-      return { status: 'invalid-input', reason: 'stored payload no longer matches its digest — refusing to send' };
-    }
-    return this.send(record);
+    if (this.operations.has(requestId)) return { status: 'invalid-input', reason: 'attempt is currently in flight' };
+    this.operations.set(requestId, 'post');
+    try {
+      const record = await this.store.read(requestId);
+      if (record === null) return { status: 'invalid-input', reason: `unknown submission attempt: ${requestId}` };
+      if (record.state === 'sending') return { status: 'invalid-input', reason: 'interrupted attempt — check status before retrying' };
+      if (record.state === 'pending') return { status: 'invalid-input', reason: 'attempt already has a PR — reconcile instead of retrying' };
+      // Terminal review states: the moderation decision is final — a changed
+      // protocol needs a NEW attempt (§6.4), never a re-POST of the old one.
+      if (record.state === 'rejected' || record.state === 'approved_pending_publish' || record.state === 'published') {
+        return { status: 'invalid-input', reason: `attempt is already ${record.state} — start a new submission instead` };
+      }
+      // Verify the frozen payload still matches the recorded digest before sending.
+      const digest = await requestDigest(record.payload);
+      if (digest !== record.digest) {
+        return { status: 'invalid-input', reason: 'stored payload no longer matches its digest — refusing to send' };
+      }
+      return await this.send(record);
+    } finally { this.operations.delete(requestId); }
   }
 
   private async send(record: SubmissionRecord): Promise<SubmissionResult> {
@@ -176,76 +192,84 @@ export class LibrarySubmissionService {
    */
   async reconcile(requestId: string): Promise<ReconcileResult> {
     if (!isRequestUuid(requestId)) return { status: 'invalid-input', reason: 'invalid request id' };
-    const record = await this.store.read(requestId);
-    if (record === null) return { status: 'invalid-input', reason: `unknown submission attempt: ${requestId}` };
-    if (record.state === 'sending') return { status: 'in-flight' };
-    const before: SubmissionTransportState = record.state;
-    const remote: SubmissionStatusResult = await this.client.fetchStatus(record.registryKey, requestId);
-    if (remote.status === 'failed') {
-      // Status check itself failed — keep the record as-is, surface the error.
-      // Never downgrade a pending attempt to failed because a READ failed.
-      return { status: 'check-failed', record, code: remote.code ?? 'unknown_error', message: remote.message ?? 'status check failed' };
-    }
-    record.updatedAt = new Date().toISOString();
-    switch (remote.remote) {
-      case 'pending':
-        // Open PR — the attempt definitely exists and is under review.
-        record.state = 'pending';
-        if (record.receipt === null && remote.prUrl !== undefined) {
-          record.receipt = {
-            prUrl: remote.prUrl,
-            prNumber: remote.prNumber ?? null,
-            branch: `submit/${requestId}`,
-            reused: true,
-            degraded: remote.degraded === true,
-            receivedAt: record.updatedAt,
-          };
-        }
-        break;
-      case 'no_pr':
-        // Branch+commit exist, no PR: a retry of the FROZEN payload reconciles
-        // by creating the PR from the existing branch (backend recovery path).
-        record.state = 'outcome_unknown';
-        break;
-      case 'unverifiable':
-        // Branch facts verified but PR lookup degraded — keep current state,
-        // mark the timestamp so the UI shows staleness instead of a guess.
-        break;
-      case 'closed':
-        // PR closed unmerged: rejected OR superseded — the route cannot
-        // distinguish, so the record shows 'rejected' with the raw facts in
-        // lastError-style fields; a moderator note is the only way to upgrade
-        // this to superseded (plan §6.3). Only an actual PR state change moves
-        // a pending record; outcome_unknown becomes resolved-failed.
-        record.state = 'rejected';
-        break;
-      case 'merged':
-        // Merged → approved_pending_publish; published:true upgrades to
-        // 'published' after the backend confirmed the release blob on HEAD.
-        record.state = remote.published === true ? 'published' : 'approved_pending_publish';
-        break;
-      case 'not_found':
-        // The registry has NOTHING under this requestId. For outcome_unknown
-        // attempts this means the request never landed (persist-before-POST
-        // guarantees it was created locally, so it is safe to retry as the
-        // same frozen attempt). A pending attempt contradicting to not_found
-        // is suspicious — leave it pending, surface the anomaly.
-        if (before === 'outcome_unknown' || before === 'failed' || before === 'draft') {
-          record.state = 'failed';
-          record.lastError = {
-            code: 'network_error',
-            message: 'the registry has no record of this submission — safe to retry',
-            httpStatus: null,
-            occurredAt: record.updatedAt,
-          };
-        }
-        break;
-      default:
-        break;
-    }
-    const persistErr = await this.persist(record);
-    if (persistErr !== null) return { status: 'persist-failed', reason: persistErr };
-    return { status: 'ok', record, before, changed: record.state !== before, remote };
+    if (this.operations.has(requestId)) return { status: 'in-flight' };
+    this.operations.set(requestId, 'get');
+    try {
+      const record = await this.store.read(requestId);
+      if (record === null) return { status: 'invalid-input', reason: `unknown submission attempt: ${requestId}` };
+      const before: SubmissionTransportState = this.displayState(record);
+      const remote: SubmissionStatusResult = await this.client.fetchStatus(record.registryKey, requestId);
+      if (remote.status === 'failed') {
+        // Status check itself failed — keep the record as-is, surface the error.
+        // Never downgrade a pending attempt to failed because a READ failed.
+        return { status: 'check-failed', record, code: remote.code ?? 'unknown_error', message: remote.message ?? 'status check failed' };
+      }
+      // Final moderation decisions cannot become retryable through stale status.
+      if (record.state === 'published' || record.state === 'rejected' ||
+          (record.state === 'approved_pending_publish' && remote.remote !== 'merged')) {
+        return { status: 'ok', record, before, changed: false, remote };
+      }
+      record.updatedAt = new Date().toISOString();
+      switch (remote.remote) {
+        case 'pending':
+          // Open PR — the attempt definitely exists and is under review.
+          record.state = 'pending';
+          if (record.receipt === null && remote.prUrl !== undefined) {
+            record.receipt = {
+              prUrl: remote.prUrl,
+              prNumber: remote.prNumber ?? null,
+              branch: `submit/${requestId}`,
+              reused: true,
+              degraded: remote.degraded === true,
+              receivedAt: record.updatedAt,
+            };
+          }
+          break;
+        case 'no_pr':
+          // Branch+commit exist, no PR: a retry of the FROZEN payload reconciles
+          // by creating the PR from the existing branch (backend recovery path).
+          record.state = 'outcome_unknown';
+          break;
+        case 'unverifiable':
+          // Branch facts verified but PR lookup degraded — keep current state,
+          // mark the timestamp so the UI shows staleness instead of a guess.
+          break;
+        case 'closed':
+          // PR closed unmerged: rejected OR superseded — the route cannot
+          // distinguish, so the record shows 'rejected' with the raw facts in
+          // lastError-style fields; a moderator note is the only way to upgrade
+          // this to superseded (plan §6.3). Only an actual PR state change moves
+          // a pending record; outcome_unknown becomes resolved-failed.
+          record.state = 'rejected';
+          break;
+        case 'merged':
+          // Merged → approved_pending_publish; published:true upgrades to
+          // 'published' after the backend confirmed the release blob on HEAD.
+          record.state = remote.published === true ? 'published' : 'approved_pending_publish';
+          break;
+        case 'not_found':
+          // The registry has NOTHING under this requestId. For outcome_unknown
+          // attempts this means the request never landed (persist-before-POST
+          // guarantees it was created locally, so it is safe to retry as the
+          // same frozen attempt). A pending attempt contradicting to not_found
+          // is suspicious — leave it pending, surface the anomaly.
+          if (before === 'outcome_unknown' || before === 'failed' || before === 'draft') {
+            record.state = 'failed';
+            record.lastError = {
+              code: 'network_error',
+              message: 'the registry has no record of this submission — safe to retry',
+              httpStatus: null,
+              occurredAt: record.updatedAt,
+            };
+          }
+          break;
+        default:
+          break;
+      }
+      const persistErr = await this.persist(record);
+      if (persistErr !== null) return { status: 'persist-failed', reason: persistErr };
+      return { status: 'ok', record, before, changed: this.displayState(record) !== before, remote };
+    } finally { this.operations.delete(requestId); }
   }
 }
 
