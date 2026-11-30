@@ -4,7 +4,7 @@ author: Hermes
 branch: main
 repository: protocol-former
 topic: "UX / Community Plugins readiness — checkpoint after PF-07"
-status: pf07-automated-pass-runtime-acceptance-open
+status: paused-at-user-request-runtime-acceptance-open
 ---
 
 # Protocol Former — handoff после PF-07
@@ -68,3 +68,11 @@ status: pf07-automated-pass-runtime-acceptance-open
 Фраза продолжения:
 
 > Продолжим ProtocolFormer по UX-плану с PF-08. Прочитай последний handoff и сохрани прежние ограничения.
+
+## Завершение сессии по просьбе Романа
+
+30.11.2026 в 18:48 MSK Роман попросил сохранить всё необходимое и завершить сессию. Разработка приостановлена до нового запроса; фонового продолжения нет. PF-08 не начат сверх ранее выполненной foundation PF-03.
+
+Live-сверка перед этим docs-only дополнением: `main`, HEAD `ee61cefac385b02cf42e7d209d28b766b82d65d1`, рабочее дерево чистое. Code после полного PF-07 gate не менялся. Исправление локального ignored `src/library/CLAUDE.md` применено по отдельному прямому запросу, не force-added. Это дополнение оформляется отдельным локальным docs commit; его финальный HEAD смотреть live и в Mnemosyne task progress `radiprotocol-plugin`.
+
+Для новой сессии использовать приведённую выше фразу. Все ограничения этого handoff остаются в силе; checkpoint не разрешает push/release/install/retention/config changes и не закрывает реальную runtime acceptance.
