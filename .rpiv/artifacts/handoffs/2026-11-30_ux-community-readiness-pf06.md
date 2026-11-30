@@ -4,7 +4,7 @@ author: Hermes
 branch: main
 repository: protocol-former
 topic: "UX / Community Plugins readiness — checkpoint after PF-06"
-status: checkpoint-runtime-acceptance-open
+status: paused-at-user-request-runtime-acceptance-open
 ---
 
 # Protocol Former — handoff после PF-06
@@ -62,3 +62,11 @@ Safe full `check:release` exit 0, test run **18:02:41 MSK**: **1803 passed / 2 o
 Фраза продолжения:
 
 > Продолжим ProtocolFormer по UX-плану с PF-07. Прочитай последний handoff и сохрани прежние ограничения.
+
+## Завершение сессии по просьбе Романа
+
+30.11.2026 в 18:07 MSK Роман попросил сохранить точку остановки и завершить сессию, чтобы продолжить с чистым контекстом. Разработка приостановлена; **PF-07 не начат**, фонового продолжения нет.
+
+Финальная live-сверка до этого docs-only дополнения: `main`, HEAD `8691a9cb320d21653d49bf7369fb30dd22534822`, рабочее дерево чистое. Source после полного PF-06 gate не менялся. Это дополнение оформляется отдельным локальным docs commit; его точный HEAD смотреть live.
+
+Точка продолжения сохранена в Mnemosyne task progress `radiprotocol-plugin`. В новой сессии достаточно приведённой выше фразы после live-проверки. Она **не** разрешает push/release/установку/изменение retention и не закрывает runtime acceptance. Источники истины — этот handoff, linked validation/исходный план и свежие status/HEAD.
