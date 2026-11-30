@@ -395,7 +395,8 @@
   margin-bottom: var(--size-4-3);
 }
 
-.rp-protocol-editor-modal-field label {
+.rp-protocol-editor-modal-field label,
+.rp-protocol-editor-modal-field-label {
   display: block;
   margin-bottom: var(--size-4-1);
   font-size: var(--font-ui-small);

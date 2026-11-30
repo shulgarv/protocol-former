@@ -947,13 +947,17 @@ describe('openEditModal — empty multiline field regression (1.22.0 bug)', () =
 
 describe('openEditModal — Answer free-text authoring', () => {
   let savedDocument: unknown;
+  let savedWindow: unknown;
 
   beforeEach(() => {
     savedDocument = (globalThis as any).document;
+    savedWindow = (globalThis as any).window;
+    (globalThis as any).window = { requestAnimationFrame: (callback: () => void) => { callback(); return 0; } };
   });
 
   afterEach(() => {
     (globalThis as any).document = savedDocument;
+    (globalThis as any).window = savedWindow;
   });
 
   interface AnswerModalHarness {
@@ -1054,6 +1058,115 @@ describe('openEditModal — Answer free-text authoring', () => {
     expect(button).toBeDefined();
     for (const handler of button._listeners.get('click') ?? []) handler({ target: button });
   }
+
+  it('associates every standalone node field label with its control', () => {
+    const h = openAnswerModal({});
+    const labels = findAllByTag(h.documentBody, 'label').filter(label => label._text !== '');
+    expect(labels.length).toBeGreaterThan(2);
+    const controls = ['input', 'textarea', 'select'].flatMap(tag => findAllByTag(h.documentBody, tag));
+    for (const label of labels) {
+      expect(label._attrs['for']).toBeTruthy();
+      expect(controls.filter(control => control._attrs['id'] === label._attrs['for'])).toHaveLength(1);
+    }
+  });
+
+  it('wraps local Tab in both directions and skips disabled, negative-tabindex and hidden fields', () => {
+    const h = openAnswerModal({});
+    const backdrop = findAllByClass(h.documentBody, 'rp-protocol-editor-modal-backdrop')[0]!;
+    const dialog = findAllByClass(h.documentBody, 'rp-protocol-editor-modal')[0]!;
+    const first = findAllByClass(dialog, 'rp-protocol-editor-modal-close')[0]!;
+    const last = findAllByTag(dialog, 'button').find(button => button._text === 'Save')!;
+    const disabled = makeEl('button');
+    const negative = makeEl('input');
+    const hidden = makeEl('input');
+    hidden.parent = makeEl('div'); hidden.parent.addClass('is-hidden');
+    for (const control of [first, last, disabled, negative, hidden]) {
+      (control as any).hasAttribute = (name: string) => control === disabled && name === 'disabled';
+      (control as any).tabIndex = control === negative ? -2 : 0;
+    }
+    dialog.querySelectorAll = () => [first, last, disabled, negative, hidden];
+    (globalThis as any).document.activeElement = last;
+    dispatchKeyDown(backdrop, 'Tab');
+    expect(first.focus).toHaveBeenCalledTimes(2); // initial focus + wrap
+    (globalThis as any).document.activeElement = first;
+    for (const handler of backdrop._listeners.get('keydown') ?? []) handler({ key: 'Tab', shiftKey: true, preventDefault() {} });
+    expect(last.focus).toHaveBeenCalledTimes(1);
+    expect(disabled.focus).not.toHaveBeenCalled();
+    expect(hidden.focus).not.toHaveBeenCalled();
+    expect(negative.focus).not.toHaveBeenCalled();
+  });
+
+  it.each(['close', 'save', 'delete'])('restores the surviving node or editor after %s, resolving refreshed DOM late', async route => {
+    const h = openAnswerModal({});
+    const surface = makeEl('div');
+    (h.view as any).surfaceEl = surface;
+    const old = surface.createDiv({ cls: 'rp-protocol-editor-node', attr: { 'data-node-id': 'answer-1' } });
+    let refreshed: MockEl | undefined;
+    let finish!: () => void;
+    (h.view as any).loadProtocol = vi.fn(() => new Promise<void>(resolve => { finish = () => {
+      old.remove();
+      if (route !== 'delete') refreshed = surface.createDiv({ cls: 'rp-protocol-editor-node', attr: { 'data-node-id': 'answer-1' } });
+      resolve();
+    }; }));
+    if (route === 'close') {
+      clickModal(h.documentBody, 'Cancel');
+      expect(old.focus).toHaveBeenCalledOnce();
+    } else {
+      if (route === 'save') await saveAnswerModal(h.documentBody);
+      else {
+        clickModal(h.documentBody, 'Delete');
+        const confirm = findAllByTag(h.documentBody, 'button').find(button => button._text === 'Confirm delete')!;
+        for (const handler of confirm._listeners.get('click') ?? []) await handler({});
+      }
+      expect(old.focus).not.toHaveBeenCalled();
+      finish(); await Promise.resolve();
+      if (route === 'save') expect(refreshed!.focus).toHaveBeenCalledOnce();
+      else expect((h.view as any).viewportEl.focus).toHaveBeenCalledOnce();
+    }
+  });
+
+  it.each(['new-focus', 'other-document', 'closed'])('does not restore focus after %s wins a queued close callback', scenario => {
+    const h = openAnswerModal({});
+    const frames: Array<() => void> = [];
+    (globalThis as any).window.requestAnimationFrame = (callback: () => void) => frames.push(callback);
+    clickModal(h.documentBody, 'Cancel');
+    if (scenario === 'new-focus') (globalThis as any).document.activeElement = makeEl('input');
+    if (scenario === 'other-document') (h.view as any).protocolPath = 'other.rp.json';
+    if (scenario === 'closed') (h.view as any).documentOwner.close();
+    frames.forEach(callback => callback());
+    expect((h.view as any).viewportEl.focus).not.toHaveBeenCalled();
+  });
+
+  it.each(['entry', 'new-focus', 'disposed'])('guards delayed new-node initial focus: %s', scenario => {
+    const h = openAnswerModal({});
+    clickModal(h.documentBody, 'Cancel');
+    const timers: Array<() => void> = [];
+    (globalThis as any).window.setTimeout = (callback: () => void) => timers.push(callback);
+    (h.view as any).openEditModal(h.storedDocument().nodes[0], { autofocusFirstTextField: true });
+    const close = findAllByClass(h.documentBody, 'rp-protocol-editor-modal-close')[0]!;
+    expect(close.focus).toHaveBeenCalledOnce();
+    const first = findAllByTag(h.documentBody, 'input').find(control => control._attrs['type'] === 'text' && !control.closest('.is-hidden'))!;
+    (globalThis as any).document.activeElement = scenario === 'new-focus' ? makeEl('button') : close;
+    if (scenario === 'disposed') (h.view as any).documentOwner.close();
+    timers.forEach(callback => callback());
+    if (scenario === 'entry') {
+      expect(first.focus).toHaveBeenCalledOnce();
+      expect(first.select).toHaveBeenCalledOnce();
+    } else {
+      expect(first.focus).not.toHaveBeenCalled();
+      expect(first.select).not.toHaveBeenCalled();
+    }
+  });
+
+  it('does not override a child-handled Tab event', () => {
+    const h = openAnswerModal({});
+    const backdrop = findAllByClass(h.documentBody, 'rp-protocol-editor-modal-backdrop')[0]!;
+    const preventDefault = vi.fn();
+    for (const handler of backdrop._listeners.get('keydown') ?? []) {
+      handler({ key: 'Tab', defaultPrevented: true, preventDefault, stopPropagation() {} });
+    }
+    expect(preventDefault).not.toHaveBeenCalled();
+  });
 
   it('protects a dirty draft with Cancel by default and Discard without persistence', () => {
     const h = openAnswerModal({});
@@ -1574,6 +1687,38 @@ describe('openEditModal — snippet target picker lifecycle', () => {
     (view as any).openEditModal(node);
     return { documentBody, savedNodes };
   }
+
+  it('names and contains the child picker, respects handled Tab, and gives child Escape priority', () => {
+    const { documentBody } = openSnippetModal();
+    const group = findAllByClass(documentBody, 'rp-protocol-editor-snippet-target-field')[0]!;
+    const label = group.children.find(child => child._text === 'Snippet target')!;
+    expect(group._attrs['role']).toBe('group');
+    expect(group._attrs['aria-labelledby']).toBe(label._attrs['id']);
+    expect(label.classList.has('rp-protocol-editor-modal-field-label')).toBe(true);
+    const browse = clickText(documentBody, 'Browse');
+    const backdrop = findAllByClass(documentBody, 'rp-protocol-editor-snippet-target-picker-backdrop')[0]!;
+    const shell = findAllByClass(documentBody, 'rp-protocol-editor-snippet-target-picker-shell')[0]!;
+    expect(shell._attrs['role']).toBe('dialog');
+    expect(shell._attrs['aria-modal']).toBe('true');
+    expect(shell._attrs['aria-labelledby']).toBe(findAllByTag(shell, 'h3')[0]!._attrs['id']);
+    const close = findAllByTag(shell, 'button')[0]!;
+    expect(close.focus).toHaveBeenCalledOnce();
+    shell.querySelectorAll = () => [close];
+    (close as any).hasAttribute = () => false;
+    (close as any).tabIndex = 0;
+    (globalThis as any).document.activeElement = close;
+    dispatchKeyDown(backdrop, 'Tab');
+    expect(close.focus).toHaveBeenCalledTimes(2);
+    const preventDefault = vi.fn();
+    for (const handler of backdrop._listeners.get('keydown') ?? []) handler({ key: 'Tab', defaultPrevented: true, preventDefault });
+    expect(preventDefault).not.toHaveBeenCalled();
+    dispatchKeyDown(backdrop, 'Escape');
+    expect(pickerSpies.unmount).toHaveBeenCalledOnce();
+    expect(findAllByClass(documentBody, 'rp-protocol-editor-modal')).toHaveLength(1);
+    expect(browse.focus).toHaveBeenCalledOnce();
+    dispatchKeyDown(backdrop, 'Tab'); // detached callback is inert
+    expect(close.focus).toHaveBeenCalledTimes(2);
+  });
 
   it('protects target selection, and a detached picker cannot change it after closing', () => {
     const { documentBody, savedNodes } = openSnippetModal();
