@@ -4,7 +4,7 @@ author: Hermes
 branch: main
 repository: protocol-former
 topic: "UX / Community Plugins readiness — checkpoint after PF-04"
-status: local-milestone-verified-runtime-acceptance-open
+status: paused-at-user-request-runtime-acceptance-open
 ---
 
 # Protocol Former — актуальный handoff после PF-04
@@ -60,6 +60,16 @@ Production сам по себе не отключает dev-vault copy. Не п�
 - Retention отдельно не решён: release workflow удаляет старые releases/tags; его не запускать, политику не менять.
 - Ownership PF-04 — внутри экземпляра сервиса, не multi-process/multi-device lock. Forced shutdown/unload/owner switch и внешний sync остаются отдельными границами.
 - Настоящий Obsidian smoke PF-01—PF-04, screen reader/themes/narrow viewport, minimum/current stable runtime matrix не выполнены. Готовность к каталогу не объявлять.
+
+## Завершение сессии по просьбе Романа
+
+30.11.2026 в 15:15 MSK Роман попросил сохранить точку остановки и продолжить в новой сессии с чистым контекстом. Разработку не продолжать в фоне. При финальной сверке перед этим docs-only дополнением HEAD был `e197990f45a8ac2a963b68e0ca57015bf5fc8ff8`, `main`, рабочее дерево чистое; код с момента последнего полного gate не менялся. Новый docs-only HEAD смотреть live через `git log -2`.
+
+В новой сессии достаточно сообщения:
+
+> Продолжим ProtocolFormer по UX-плану с PF-05. Прочитай последний handoff и сохрани прежние ограничения.
+
+Это продолжение локальной разработки, не разрешение на push/release/установку или изменение retention. Источники истины — этот handoff, linked validation/исходный план и свежая проверка репозитория. Точка продолжения также сохранена в Mnemosyne task progress `radiprotocol-plugin`.
 
 ## Начать следующую сессию
 
