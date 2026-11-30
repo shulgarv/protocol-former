@@ -36,7 +36,7 @@ status: pf07-automated-pass-runtime-acceptance-open
 - Final safe **check:release exit 0**, test start **18:24:18 MSK**: **1832 passed / 2 opt-in skipped**, **108 passed suites / 1 skipped**; build/TypeScript/lint/planning/consistency/agent docs/knip/CSS/i18n green, **526 EN/RU keys**. После gate code не менялся.
 - Initial independent review findings исправлены; final independent re-review без material findings, focused suite повторён успешно.
 - Diff/staged checks чистые; code checkpoint локальный. Только последующие docs/guidance отдельно проверяются docs gates.
-- `src/library/CLAUDE.md` содержит прежний неточный комментарий об uninstall из record paths. Попытка scoped исправления заблокирована protected-file approval timeout, файл не менялся; не повторять/не обходить этот отказ. Истина — реализация identity/current-root verification и tests; reusable skill reference обновлён штатным tool.
+- `src/library/CLAUDE.md` на момент PF-07 checkpoint содержал прежний неточный комментарий об uninstall из record paths. Первая попытка scoped исправления была заблокирована protected-file approval timeout; обхода не было. **Последующим прямым запросом Роман разрешил повторить ту же правку; повтор прошёл успешно.** Комментарий теперь описывает identity/current-root verification, запрет доверять record/journal paths как authority и блокировку orphan pass при unresolved rollback/quarantine. Production code не менялся; reusable skill reference обновлён штатным tool.
 
 ## Предыдущие контракты не регрессировать
 
