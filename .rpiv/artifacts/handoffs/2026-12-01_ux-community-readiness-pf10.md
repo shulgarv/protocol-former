@@ -58,3 +58,9 @@ status: PF01-PF10-source-automated-pass-runtime-acceptance-open
 5. Потом PF-12 local readiness (retention gate отдельно) и PF-13 actual native acceptance. Publication отдельно.
 
 Фраза продолжения: «Продолжим ProtocolFormer по UX-плану с PF-11. Прочитай последний handoff и сохрани прежние ограничения».
+
+## Завершение сессии по просьбе Романа
+
+01.12.2026 в 17:29 MSK Роман попросил сохранить контекст и продолжить в новой сессии. Работа приостановлена; PF-11 не начат, фонового продолжения нет.
+
+Перед closing docs дополнением live-проверка: `main`, HEAD `7abc62645a7eb32f7357181a774dc316c8979dd7`, рабочее дерево чистое. После финального PF-10 gate source не менялся. Этот handoff, validation, API inventory и исходный UX-план остаются точкой входа. Дополнение — отдельный локальный docs commit; final HEAD смотреть live и в Mnemosyne task progress `radiprotocol-plugin`. Все ограничения выше сохраняются; checkpoint не новая авторизация на внешние действия.
