@@ -1,11 +1,10 @@
 {
 	"id": "radiprotocol",
 	"name": "Protocol Former",
-	"minAppVersion": "1.5.7",
+	"minAppVersion": "1.7.2",
 	"description": "Guided structured radiology protocol runner for radiologists.",
-	"author": "vegacepticon",
-	"authorUrl": "https://github.com/vegacepticon",
-	"fundingUrl": "",
+	"author": "shulgarv",
+	"authorUrl": "https://github.com/shulgarv",
 	"isDesktopOnly": true,
 	"version": "3.7.2"
 }

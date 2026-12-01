@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { existsSync, readFileSync } from 'node:fs';
 import { execFileSync, execSync } from 'node:child_process';
+import { validatePluginMetadata } from './plugin-metadata.mjs';
 
 const errors = [];
 const warnings = [];
@@ -25,8 +26,10 @@ else info(`OK: package.json "${pkg.version}" ↔ manifest.json "${manifest.versi
 if (lock.version !== pkg.version || lock.packages?.['']?.version !== pkg.version) fail(`package-lock.json root versions must both equal package.json version "${pkg.version}"`);
 else info(`OK: package-lock.json mirrors package version "${pkg.version}"`);
 
-if (versions[manifest.version] !== manifest.minAppVersion) fail(`versions.json["${manifest.version}"] must equal manifest minAppVersion "${manifest.minAppVersion}"`);
-else info(`OK: versions.json maps ${manifest.version} → ${manifest.minAppVersion}`);
+const metadata = validatePluginMetadata({ pkg, manifest, lock, versions });
+for (const error of metadata.errors) fail(error);
+for (const notice of metadata.notices) info(`NOTE: ${notice}`);
+if (metadata.errors.length === 0) info('OK: source metadata valid; strict publication metadata is checked separately');
 
 console.log('\n▸ Check 2: README split and release text');
 if (!existsSync('README.md')) fail('README.md is missing');

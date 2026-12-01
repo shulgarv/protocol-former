@@ -1,0 +1,1430 @@
+{
+  "scope": "Production src only, compiler-resolved property accesses; manual review required for casts/any/imported functions and semantic changes. File-level coverage appendix; key boundaries have line references in the companion inventory.",
+  "files": 92,
+  "imports": [
+    "AbstractInputSuggest",
+    "App",
+    "Editor",
+    "EventRef",
+    "ItemView",
+    "MarkdownView",
+    "Menu",
+    "Modal",
+    "Notice",
+    "Plugin",
+    "PluginSettingTab",
+    "Setting",
+    "SuggestModal",
+    "TFile",
+    "TFolder",
+    "Vault",
+    "WorkspaceLeaf",
+    "requestUrl",
+    "setIcon"
+  ],
+  "apis": [
+    {
+      "api": "AbstractInputSuggest.selectSuggestion",
+      "since": "1.6.6",
+      "files": [
+        "src/views/folder-suggest.ts"
+      ]
+    },
+    {
+      "api": "AbstractInputSuggest.setValue",
+      "since": "1.4.10",
+      "files": [
+        "src/views/folder-suggest.ts"
+      ]
+    },
+    {
+      "api": "AbstractTextComponent.inputEl",
+      "since": "0.9.7",
+      "files": [
+        "src/settings.ts"
+      ]
+    },
+    {
+      "api": "AbstractTextComponent.onChange",
+      "since": "0.9.7",
+      "files": [
+        "src/settings.ts"
+      ]
+    },
+    {
+      "api": "AbstractTextComponent.setPlaceholder",
+      "since": "0.9.7",
+      "files": [
+        "src/settings.ts"
+      ]
+    },
+    {
+      "api": "AbstractTextComponent.setValue",
+      "since": "0.9.7",
+      "files": [
+        "src/settings.ts"
+      ]
+    },
+    {
+      "api": "App.fileManager",
+      "since": "0.11.0",
+      "files": [
+        "src/protocol/protocol-document-store.ts",
+        "src/snippets/snippet-service.ts"
+      ]
+    },
+    {
+      "api": "App.vault",
+      "since": "0.9.7",
+      "files": [
+        "src/library/installed-record-store.ts",
+        "src/library/library-cache-store.ts",
+        "src/library/library-installer.ts",
+        "src/library/library-service.ts",
+        "src/library/submission-store.ts",
+        "src/library/transaction-journal.ts",
+        "src/main.ts",
+        "src/protocol/demo-protocol.ts",
+        "src/protocol/protocol-document-store.ts",
+        "src/snippets/protocol-ref-sync.ts",
+        "src/snippets/snippet-service.ts",
+        "src/utils/demo-note.ts",
+        "src/views/folder-suggest.ts",
+        "src/views/library-export-modal.ts",
+        "src/views/library-import-modal.ts",
+        "src/views/library-view.ts",
+        "src/views/protocol-editor-view.ts",
+        "src/views/protocol-start-modal.ts",
+        "src/views/runner-session-host.ts",
+        "src/views/sidebar-runner-view.ts",
+        "src/views/snippet-manager-view.ts"
+      ]
+    },
+    {
+      "api": "App.workspace",
+      "since": "0.9.7",
+      "files": [
+        "src/main.ts",
+        "src/views/inline-runner-modal.ts",
+        "src/views/runner-draft-target.ts",
+        "src/views/runner-session-host.ts",
+        "src/views/sidebar-runner-view.ts"
+      ]
+    },
+    {
+      "api": "ButtonComponent.onClick",
+      "since": "0.12.16",
+      "files": [
+        "src/settings.ts"
+      ]
+    },
+    {
+      "api": "ButtonComponent.setButtonText",
+      "since": "0.9.7",
+      "files": [
+        "src/settings.ts"
+      ]
+    },
+    {
+      "api": "ButtonComponent.setCta",
+      "since": "0.9.7",
+      "files": [
+        "src/settings.ts"
+      ]
+    },
+    {
+      "api": "ButtonComponent.setDisabled",
+      "since": "1.2.3",
+      "files": [
+        "src/settings.ts"
+      ]
+    },
+    {
+      "api": "ButtonComponent.setIcon",
+      "since": "1.1.0",
+      "files": [
+        "src/settings.ts"
+      ]
+    },
+    {
+      "api": "Component.registerDomEvent",
+      "since": "0.14.8",
+      "files": [
+        "src/views/library-view.ts",
+        "src/views/plugin-menu-view.ts",
+        "src/views/snippet-manager-view.ts"
+      ]
+    },
+    {
+      "api": "Component.registerEvent",
+      "since": "0.9.7",
+      "files": [
+        "src/main.ts",
+        "src/views/library-view.ts",
+        "src/views/snippet-manager-view.ts"
+      ]
+    },
+    {
+      "api": "DataAdapter.exists",
+      "since": null,
+      "files": [
+        "src/library/installed-record-store.ts",
+        "src/library/library-installer.ts",
+        "src/library/library-json-io.ts",
+        "src/library/submission-store.ts",
+        "src/library/transaction-journal.ts",
+        "src/protocol/protocol-document-store.ts",
+        "src/snippets/snippet-service.ts",
+        "src/utils/vault-utils.ts",
+        "src/views/library-export-modal.ts"
+      ]
+    },
+    {
+      "api": "DataAdapter.list",
+      "since": null,
+      "files": [
+        "src/library/installed-record-store.ts",
+        "src/library/library-installer.ts",
+        "src/library/library-service.ts",
+        "src/library/submission-store.ts",
+        "src/library/transaction-journal.ts",
+        "src/snippets/snippet-service.ts"
+      ]
+    },
+    {
+      "api": "DataAdapter.read",
+      "since": null,
+      "files": [
+        "src/library/installed-record-store.ts",
+        "src/library/library-installer.ts",
+        "src/library/library-json-io.ts",
+        "src/library/library-service.ts",
+        "src/library/submission-store.ts",
+        "src/library/transaction-journal.ts",
+        "src/protocol/protocol-document-store.ts",
+        "src/snippets/snippet-service.ts",
+        "src/views/library-export-modal.ts",
+        "src/views/library-import-modal.ts"
+      ]
+    },
+    {
+      "api": "DataAdapter.remove",
+      "since": null,
+      "files": [
+        "src/library/installed-record-store.ts",
+        "src/library/library-installer.ts",
+        "src/library/submission-store.ts",
+        "src/library/transaction-journal.ts"
+      ]
+    },
+    {
+      "api": "DataAdapter.write",
+      "since": null,
+      "files": [
+        "src/library/library-installer.ts",
+        "src/library/library-json-io.ts",
+        "src/protocol/protocol-document-store.ts",
+        "src/snippets/snippet-service.ts"
+      ]
+    },
+    {
+      "api": "DropdownComponent.addOption",
+      "since": "0.9.7",
+      "files": [
+        "src/settings.ts"
+      ]
+    },
+    {
+      "api": "DropdownComponent.onChange",
+      "since": "0.9.7",
+      "files": [
+        "src/settings.ts"
+      ]
+    },
+    {
+      "api": "DropdownComponent.setValue",
+      "since": "0.9.7",
+      "files": [
+        "src/settings.ts"
+      ]
+    },
+    {
+      "api": "Editor.getCursor",
+      "since": "0.11.11",
+      "files": [
+        "src/expansion/editor.ts",
+        "src/views/runner-session-host.ts"
+      ]
+    },
+    {
+      "api": "Editor.getLine",
+      "since": "0.11.11",
+      "files": [
+        "src/expansion/editor.ts"
+      ]
+    },
+    {
+      "api": "Editor.getSelection",
+      "since": "0.11.11",
+      "files": [
+        "src/expansion/editor.ts",
+        "src/main.ts"
+      ]
+    },
+    {
+      "api": "Editor.getValue",
+      "since": "0.11.11",
+      "files": [
+        "src/views/runner-session-host.ts"
+      ]
+    },
+    {
+      "api": "Editor.hasFocus",
+      "since": "0.11.11",
+      "files": [
+        "src/main.ts"
+      ]
+    },
+    {
+      "api": "Editor.offsetToPos",
+      "since": "0.11.11",
+      "files": [
+        "src/expansion/editor.ts",
+        "src/views/runner-session-host.ts"
+      ]
+    },
+    {
+      "api": "Editor.posToOffset",
+      "since": "0.11.11",
+      "files": [
+        "src/expansion/editor.ts",
+        "src/views/runner-session-host.ts"
+      ]
+    },
+    {
+      "api": "Editor.replaceRange",
+      "since": "0.11.11",
+      "files": [
+        "src/expansion/editor.ts",
+        "src/views/runner-session-host.ts"
+      ]
+    },
+    {
+      "api": "Editor.replaceSelection",
+      "since": "0.11.11",
+      "files": [
+        "src/main.ts"
+      ]
+    },
+    {
+      "api": "Editor.setCursor",
+      "since": "0.11.11",
+      "files": [
+        "src/expansion/editor.ts",
+        "src/views/runner-session-host.ts"
+      ]
+    },
+    {
+      "api": "EditorPosition.ch",
+      "since": null,
+      "files": [
+        "src/expansion/editor.ts"
+      ]
+    },
+    {
+      "api": "EditorPosition.line",
+      "since": null,
+      "files": [
+        "src/expansion/editor.ts"
+      ]
+    },
+    {
+      "api": "Element.addClass",
+      "since": null,
+      "files": [
+        "src/settings.ts",
+        "src/views/inline-runner-layout.ts",
+        "src/views/inline-runner-modal.ts",
+        "src/views/library-export-modal.ts",
+        "src/views/library-import-modal.ts",
+        "src/views/library-install-progress-modal.ts",
+        "src/views/library-item-detail-modal.ts",
+        "src/views/library-submit-modal.ts",
+        "src/views/library-view.ts",
+        "src/views/option-order-chip-editor.ts",
+        "src/views/plugin-menu-view.ts",
+        "src/views/protocol-editor-view.ts",
+        "src/views/runner-session-host.ts",
+        "src/views/sidebar-runner-view.ts",
+        "src/views/snippet-chip-editor.ts",
+        "src/views/snippet-editor-modal.ts",
+        "src/views/snippet-fill-in-modal.ts",
+        "src/views/snippet-manager-view.ts",
+        "src/views/snippet-manager/tree-renderer.ts"
+      ]
+    },
+    {
+      "api": "Element.getAttr",
+      "since": null,
+      "files": [
+        "src/views/protocol-editor-view.ts"
+      ]
+    },
+    {
+      "api": "Element.hasClass",
+      "since": null,
+      "files": [
+        "src/views/inline-runner-layout.ts",
+        "src/views/protocol-editor-view.ts",
+        "src/views/snippet-chip-editor.ts",
+        "src/views/snippet-fill-in-modal.ts"
+      ]
+    },
+    {
+      "api": "Element.removeClass",
+      "since": null,
+      "files": [
+        "src/views/inline-runner-layout.ts",
+        "src/views/inline-runner-modal.ts",
+        "src/views/library-import-modal.ts",
+        "src/views/library-view.ts",
+        "src/views/option-order-chip-editor.ts",
+        "src/views/plugin-menu-view.ts",
+        "src/views/protocol-editor-view.ts",
+        "src/views/runner-session-host.ts",
+        "src/views/sidebar-runner-view.ts",
+        "src/views/snippet-chip-editor.ts",
+        "src/views/snippet-fill-in-modal.ts",
+        "src/views/snippet-manager-view.ts",
+        "src/views/snippet-manager/tree-renderer.ts"
+      ]
+    },
+    {
+      "api": "Element.setAttr",
+      "since": null,
+      "files": [
+        "src/views/library-view.ts",
+        "src/views/protocol-editor-view.ts",
+        "src/views/snippet-manager-view.ts"
+      ]
+    },
+    {
+      "api": "Element.setText",
+      "since": null,
+      "files": [
+        "src/settings.ts",
+        "src/views/confirm-modal.ts",
+        "src/views/insert-snippet-modal.ts",
+        "src/views/library-export-modal.ts",
+        "src/views/library-import-modal.ts",
+        "src/views/library-install-progress-modal.ts",
+        "src/views/library-item-detail-modal.ts",
+        "src/views/library-submit-modal.ts",
+        "src/views/library-view.ts",
+        "src/views/protocol-editor-view.ts",
+        "src/views/protocol-picker-modal.ts",
+        "src/views/protocol-start-modal.ts",
+        "src/views/runner-session-host.ts",
+        "src/views/sidebar-runner-view.ts",
+        "src/views/snippet-editor-modal.ts",
+        "src/views/snippet-fill-in-modal.ts",
+        "src/views/snippet-manager-view.ts",
+        "src/views/snippet-manager/tree-renderer.ts",
+        "src/views/snippet-tree-picker.ts"
+      ]
+    },
+    {
+      "api": "Element.toggleClass",
+      "since": null,
+      "files": [
+        "src/settings.ts",
+        "src/views/inline-runner-layout.ts",
+        "src/views/protocol-editor-view.ts",
+        "src/views/runner-session-host.ts",
+        "src/views/sidebar-runner-view.ts",
+        "src/views/snippet-chip-editor.ts",
+        "src/views/snippet-editor-modal.ts",
+        "src/views/snippet-fill-in-modal.ts",
+        "src/views/snippet-manager/tree-renderer.ts"
+      ]
+    },
+    {
+      "api": "Events.offref",
+      "since": "0.9.7",
+      "files": [
+        "src/views/inline-runner-modal.ts",
+        "src/views/runner-session-host.ts",
+        "src/views/sidebar-runner-view.ts"
+      ]
+    },
+    {
+      "api": "ExtraButtonComponent.onClick",
+      "since": "0.9.7",
+      "files": [
+        "src/settings.ts"
+      ]
+    },
+    {
+      "api": "ExtraButtonComponent.setIcon",
+      "since": "0.9.7",
+      "files": [
+        "src/settings.ts"
+      ]
+    },
+    {
+      "api": "ExtraButtonComponent.setTooltip",
+      "since": "1.1.0",
+      "files": [
+        "src/settings.ts"
+      ]
+    },
+    {
+      "api": "FileManager.trashFile",
+      "since": "1.6.6",
+      "files": [
+        "src/protocol/protocol-document-store.ts",
+        "src/snippets/snippet-service.ts"
+      ]
+    },
+    {
+      "api": "HTMLElement.setCssProps",
+      "since": null,
+      "files": [
+        "src/runner/render/render-question.ts",
+        "src/utils/dom-helpers.ts",
+        "src/views/library-submit-modal.ts",
+        "src/views/protocol-editor-view.ts",
+        "src/views/runner-conclusion-draft.ts"
+      ]
+    },
+    {
+      "api": "HTMLElement.toggle",
+      "since": null,
+      "files": [
+        "src/views/protocol-editor-view.ts"
+      ]
+    },
+    {
+      "api": "ItemView.contentEl",
+      "since": null,
+      "files": [
+        "src/views/library-view.ts",
+        "src/views/plugin-menu-view.ts",
+        "src/views/sidebar-runner-view.ts",
+        "src/views/snippet-manager-view.ts"
+      ]
+    },
+    {
+      "api": "ListedFiles.files",
+      "since": null,
+      "files": [
+        "src/library/library-installer.ts"
+      ]
+    },
+    {
+      "api": "ListedFiles.folders",
+      "since": null,
+      "files": [
+        "src/library/library-installer.ts"
+      ]
+    },
+    {
+      "api": "MarkdownFileInfo.editor",
+      "since": null,
+      "files": [
+        "src/main.ts",
+        "src/views/runner-draft-target.ts"
+      ]
+    },
+    {
+      "api": "MarkdownFileInfo.file",
+      "since": null,
+      "files": [
+        "src/views/runner-draft-target.ts"
+      ]
+    },
+    {
+      "api": "MarkdownView.editor",
+      "since": null,
+      "files": [
+        "src/main.ts"
+      ]
+    },
+    {
+      "api": "Menu.addItem",
+      "since": null,
+      "files": [
+        "src/views/protocol-editor-view.ts",
+        "src/views/snippet-manager/tree-renderer.ts"
+      ]
+    },
+    {
+      "api": "Menu.addSeparator",
+      "since": null,
+      "files": [
+        "src/views/snippet-manager/tree-renderer.ts"
+      ]
+    },
+    {
+      "api": "Menu.showAtMouseEvent",
+      "since": "0.12.6",
+      "files": [
+        "src/views/protocol-editor-view.ts",
+        "src/views/snippet-manager/tree-renderer.ts"
+      ]
+    },
+    {
+      "api": "MenuItem.onClick",
+      "since": null,
+      "files": [
+        "src/views/protocol-editor-view.ts",
+        "src/views/snippet-manager/tree-renderer.ts"
+      ]
+    },
+    {
+      "api": "MenuItem.setIcon",
+      "since": null,
+      "files": [
+        "src/views/protocol-editor-view.ts",
+        "src/views/snippet-manager/tree-renderer.ts"
+      ]
+    },
+    {
+      "api": "MenuItem.setTitle",
+      "since": null,
+      "files": [
+        "src/views/protocol-editor-view.ts",
+        "src/views/snippet-manager/tree-renderer.ts"
+      ]
+    },
+    {
+      "api": "Modal.app",
+      "since": null,
+      "files": [
+        "src/views/insert-snippet-modal.ts",
+        "src/views/library-export-modal.ts",
+        "src/views/library-import-modal.ts",
+        "src/views/protocol-start-modal.ts",
+        "src/views/snippet-editor-modal.ts"
+      ]
+    },
+    {
+      "api": "Modal.close",
+      "since": null,
+      "files": [
+        "src/main.ts",
+        "src/views/confirm-modal.ts",
+        "src/views/insert-snippet-modal.ts",
+        "src/views/library-export-modal.ts",
+        "src/views/library-import-modal.ts",
+        "src/views/library-install-progress-modal.ts",
+        "src/views/library-item-detail-modal.ts",
+        "src/views/library-submit-modal.ts",
+        "src/views/protocol-start-modal.ts",
+        "src/views/runner-session-host.ts",
+        "src/views/snippet-editor-modal.ts",
+        "src/views/snippet-fill-in-modal.ts",
+        "src/views/snippet-manager-view.ts"
+      ]
+    },
+    {
+      "api": "Modal.containerEl",
+      "since": null,
+      "files": [
+        "src/views/snippet-fill-in-modal.ts"
+      ]
+    },
+    {
+      "api": "Modal.contentEl",
+      "since": null,
+      "files": [
+        "src/views/confirm-modal.ts",
+        "src/views/insert-snippet-modal.ts",
+        "src/views/library-export-modal.ts",
+        "src/views/library-import-modal.ts",
+        "src/views/library-install-progress-modal.ts",
+        "src/views/library-item-detail-modal.ts",
+        "src/views/library-submit-modal.ts",
+        "src/views/protocol-start-modal.ts",
+        "src/views/snippet-editor-modal.ts",
+        "src/views/snippet-fill-in-modal.ts",
+        "src/views/snippet-manager-view.ts"
+      ]
+    },
+    {
+      "api": "Modal.onClose",
+      "since": null,
+      "files": [
+        "src/views/snippet-manager-view.ts"
+      ]
+    },
+    {
+      "api": "Modal.onOpen",
+      "since": null,
+      "files": [
+        "src/views/snippet-manager-view.ts"
+      ]
+    },
+    {
+      "api": "Modal.open",
+      "since": null,
+      "files": [
+        "src/main.ts",
+        "src/views/insert-snippet-modal.ts",
+        "src/views/library-export-modal.ts",
+        "src/views/library-view.ts",
+        "src/views/protocol-start-modal.ts",
+        "src/views/runner-session-host.ts",
+        "src/views/snippet-editor-modal.ts",
+        "src/views/snippet-manager-view.ts"
+      ]
+    },
+    {
+      "api": "Modal.scope",
+      "since": null,
+      "files": [
+        "src/views/confirm-modal.ts"
+      ]
+    },
+    {
+      "api": "Modal.setTitle",
+      "since": null,
+      "files": [
+        "src/views/snippet-manager-view.ts"
+      ]
+    },
+    {
+      "api": "Modal.titleEl",
+      "since": null,
+      "files": [
+        "src/views/library-export-modal.ts",
+        "src/views/library-import-modal.ts",
+        "src/views/library-install-progress-modal.ts",
+        "src/views/library-item-detail-modal.ts",
+        "src/views/library-submit-modal.ts",
+        "src/views/protocol-start-modal.ts",
+        "src/views/snippet-fill-in-modal.ts"
+      ]
+    },
+    {
+      "api": "Node.appendText",
+      "since": null,
+      "files": [
+        "src/views/protocol-editor-view.ts",
+        "src/views/snippet-fill-in-modal.ts"
+      ]
+    },
+    {
+      "api": "Node.createDiv",
+      "since": null,
+      "files": [
+        "src/runner/render/render-footer.ts",
+        "src/runner/render/render-loop-picker.ts",
+        "src/runner/render/render-question.ts",
+        "src/runner/render/render-snippet-picker.ts",
+        "src/settings.ts",
+        "src/views/confirm-modal.ts",
+        "src/views/inline-runner-modal.ts",
+        "src/views/insert-snippet-modal.ts",
+        "src/views/library-export-modal.ts",
+        "src/views/library-import-modal.ts",
+        "src/views/library-install-progress-modal.ts",
+        "src/views/library-item-detail-modal.ts",
+        "src/views/library-submit-modal.ts",
+        "src/views/library-view.ts",
+        "src/views/option-order-chip-editor.ts",
+        "src/views/plugin-menu-view.ts",
+        "src/views/protocol-editor-view.ts",
+        "src/views/protocol-start-modal.ts",
+        "src/views/runner-conclusion-draft.ts",
+        "src/views/runner-session-host.ts",
+        "src/views/sidebar-runner-view.ts",
+        "src/views/snippet-chip-editor.ts",
+        "src/views/snippet-editor-modal.ts",
+        "src/views/snippet-fill-in-modal.ts",
+        "src/views/snippet-manager-view.ts",
+        "src/views/snippet-manager/tree-renderer.ts",
+        "src/views/snippet-tree-picker.ts"
+      ]
+    },
+    {
+      "api": "Node.createEl",
+      "since": null,
+      "files": [
+        "src/runner/render/render-complete.ts",
+        "src/runner/render/render-error.ts",
+        "src/runner/render/render-loop-picker.ts",
+        "src/runner/render/render-question.ts",
+        "src/runner/render/render-snippet-fill.ts",
+        "src/runner/render/render-snippet-picker.ts",
+        "src/settings.ts",
+        "src/utils/dom-helpers.ts",
+        "src/views/confirm-modal.ts",
+        "src/views/folder-suggest.ts",
+        "src/views/insert-snippet-modal.ts",
+        "src/views/library-export-modal.ts",
+        "src/views/library-import-modal.ts",
+        "src/views/library-install-progress-modal.ts",
+        "src/views/library-item-detail-modal.ts",
+        "src/views/library-submit-modal.ts",
+        "src/views/library-view.ts",
+        "src/views/node-picker-modal.ts",
+        "src/views/option-order-chip-editor.ts",
+        "src/views/plugin-menu-view.ts",
+        "src/views/protocol-editor-view.ts",
+        "src/views/protocol-picker-modal.ts",
+        "src/views/protocol-start-modal.ts",
+        "src/views/runner-conclusion-draft.ts",
+        "src/views/runner-session-host.ts",
+        "src/views/sidebar-runner-view.ts",
+        "src/views/snippet-chip-editor.ts",
+        "src/views/snippet-editor-modal.ts",
+        "src/views/snippet-fill-in-modal.ts",
+        "src/views/snippet-manager-view.ts",
+        "src/views/snippet-manager/tree-renderer.ts",
+        "src/views/snippet-tree-picker.ts"
+      ]
+    },
+    {
+      "api": "Node.createSpan",
+      "since": null,
+      "files": [
+        "src/runner/render/render-loop-picker.ts",
+        "src/runner/render/render-question.ts",
+        "src/views/option-order-chip-editor.ts",
+        "src/views/protocol-editor-view.ts",
+        "src/views/runner-session-host.ts",
+        "src/views/snippet-chip-editor.ts",
+        "src/views/snippet-fill-in-modal.ts",
+        "src/views/snippet-manager/tree-renderer.ts"
+      ]
+    },
+    {
+      "api": "Node.createSvg",
+      "since": null,
+      "files": [
+        "src/views/protocol-editor-view.ts"
+      ]
+    },
+    {
+      "api": "Node.empty",
+      "since": null,
+      "files": [
+        "src/runner/render/render-snippet-fill.ts",
+        "src/runner/render/render-snippet-picker.ts",
+        "src/settings.ts",
+        "src/views/confirm-modal.ts",
+        "src/views/insert-snippet-modal.ts",
+        "src/views/library-export-modal.ts",
+        "src/views/library-import-modal.ts",
+        "src/views/library-install-progress-modal.ts",
+        "src/views/library-item-detail-modal.ts",
+        "src/views/library-submit-modal.ts",
+        "src/views/library-view.ts",
+        "src/views/option-order-chip-editor.ts",
+        "src/views/plugin-menu-view.ts",
+        "src/views/protocol-editor-view.ts",
+        "src/views/protocol-start-modal.ts",
+        "src/views/runner-conclusion-draft.ts",
+        "src/views/runner-session-host.ts",
+        "src/views/sidebar-runner-view.ts",
+        "src/views/snippet-chip-editor.ts",
+        "src/views/snippet-editor-modal.ts",
+        "src/views/snippet-fill-in-modal.ts",
+        "src/views/snippet-manager-view.ts",
+        "src/views/snippet-manager/tree-renderer.ts",
+        "src/views/snippet-tree-picker.ts"
+      ]
+    },
+    {
+      "api": "Plugin.addCommand",
+      "since": "0.9.7",
+      "files": [
+        "src/main.ts"
+      ]
+    },
+    {
+      "api": "Plugin.addSettingTab",
+      "since": "0.9.7",
+      "files": [
+        "src/main.ts"
+      ]
+    },
+    {
+      "api": "Plugin.app",
+      "since": "0.9.7",
+      "files": [
+        "src/main.ts"
+      ]
+    },
+    {
+      "api": "Plugin.loadData",
+      "since": "0.9.7",
+      "files": [
+        "src/main.ts"
+      ]
+    },
+    {
+      "api": "Plugin.manifest",
+      "since": "0.9.7",
+      "files": [
+        "src/main.ts"
+      ]
+    },
+    {
+      "api": "Plugin.registerEditorExtension",
+      "since": "0.12.8",
+      "files": [
+        "src/main.ts"
+      ]
+    },
+    {
+      "api": "Plugin.registerView",
+      "since": "0.9.7",
+      "files": [
+        "src/main.ts"
+      ]
+    },
+    {
+      "api": "Plugin.saveData",
+      "since": "0.9.7",
+      "files": [
+        "src/main.ts"
+      ]
+    },
+    {
+      "api": "PluginManifest.id",
+      "since": null,
+      "files": [
+        "src/main.ts"
+      ]
+    },
+    {
+      "api": "RequestUrlResponse.json",
+      "since": null,
+      "files": [
+        "src/library/registry-client.ts"
+      ]
+    },
+    {
+      "api": "RequestUrlResponse.status",
+      "since": null,
+      "files": [
+        "src/library/registry-client.ts",
+        "src/library/submission-client.ts"
+      ]
+    },
+    {
+      "api": "RequestUrlResponse.text",
+      "since": null,
+      "files": [
+        "src/library/submission-client.ts"
+      ]
+    },
+    {
+      "api": "Scope.register",
+      "since": null,
+      "files": [
+        "src/views/confirm-modal.ts"
+      ]
+    },
+    {
+      "api": "Setting.addButton",
+      "since": "0.9.7",
+      "files": [
+        "src/settings.ts"
+      ]
+    },
+    {
+      "api": "Setting.addDropdown",
+      "since": null,
+      "files": [
+        "src/settings.ts"
+      ]
+    },
+    {
+      "api": "Setting.addExtraButton",
+      "since": "0.9.16",
+      "files": [
+        "src/settings.ts"
+      ]
+    },
+    {
+      "api": "Setting.addText",
+      "since": "0.9.7",
+      "files": [
+        "src/settings.ts"
+      ]
+    },
+    {
+      "api": "Setting.addToggle",
+      "since": "0.9.7",
+      "files": [
+        "src/settings.ts"
+      ]
+    },
+    {
+      "api": "Setting.descEl",
+      "since": "0.9.7",
+      "files": [
+        "src/settings.ts"
+      ]
+    },
+    {
+      "api": "Setting.setDesc",
+      "since": "0.9.7",
+      "files": [
+        "src/settings.ts"
+      ]
+    },
+    {
+      "api": "Setting.setHeading",
+      "since": "0.9.16",
+      "files": [
+        "src/settings.ts"
+      ]
+    },
+    {
+      "api": "Setting.setName",
+      "since": "0.12.16",
+      "files": [
+        "src/settings.ts"
+      ]
+    },
+    {
+      "api": "Setting.settingEl",
+      "since": "0.9.7",
+      "files": [
+        "src/settings.ts"
+      ]
+    },
+    {
+      "api": "SettingTab.app",
+      "since": null,
+      "files": [
+        "src/settings.ts"
+      ]
+    },
+    {
+      "api": "SettingTab.hide",
+      "since": null,
+      "files": [
+        "src/settings.ts"
+      ]
+    },
+    {
+      "api": "String.endsWith",
+      "since": null,
+      "files": [
+        "src/expansion/engine.ts",
+        "src/library/library-installer.ts",
+        "src/library/library-service.ts",
+        "src/library/submission-store.ts",
+        "src/main.ts",
+        "src/protocol/protocol-document-store.ts",
+        "src/protocol/protocol-file-resolver.ts",
+        "src/runner/runner-output.ts",
+        "src/snippets/md-template.ts",
+        "src/snippets/protocol-ref-sync.ts",
+        "src/snippets/snippet-service.ts",
+        "src/views/protocol-editor-view.ts",
+        "src/views/snippet-tree-picker.ts"
+      ]
+    },
+    {
+      "api": "String.startsWith",
+      "since": null,
+      "files": [
+        "src/expansion/rules.ts",
+        "src/library/library-installer.ts",
+        "src/library/library-paths.ts",
+        "src/protocol/demo-protocol.ts",
+        "src/protocol/protocol-document-migration.ts",
+        "src/protocol/protocol-document-store.ts",
+        "src/protocol/protocol-file-resolver.ts",
+        "src/runner/runner-output.ts",
+        "src/snippets/md-template.ts",
+        "src/snippets/protocol-ref-sync.ts",
+        "src/snippets/snippet-service.ts",
+        "src/utils/demo-note.ts",
+        "src/views/folder-suggest.ts",
+        "src/views/library-view.ts",
+        "src/views/runner-session-host.ts",
+        "src/views/snippet-editor-modal.ts",
+        "src/views/snippet-manager-view.ts",
+        "src/views/snippet-manager/tree-renderer.ts",
+        "src/views/snippet-tree-picker.ts"
+      ]
+    },
+    {
+      "api": "SuggestModal.setPlaceholder",
+      "since": "0.9.20",
+      "files": [
+        "src/views/node-picker-modal.ts",
+        "src/views/protocol-picker-modal.ts",
+        "src/views/protocol-start-modal.ts"
+      ]
+    },
+    {
+      "api": "TAbstractFile.path",
+      "since": "0.9.7",
+      "files": [
+        "src/main.ts",
+        "src/protocol/protocol-document-store.ts",
+        "src/protocol/protocol-file-resolver.ts",
+        "src/snippets/protocol-ref-sync.ts",
+        "src/snippets/snippet-service.ts",
+        "src/views/folder-suggest.ts",
+        "src/views/inline-runner-modal.ts",
+        "src/views/library-view.ts",
+        "src/views/protocol-editor-view.ts",
+        "src/views/protocol-picker-modal.ts",
+        "src/views/protocol-start-modal.ts",
+        "src/views/runner-session-host.ts",
+        "src/views/sidebar-runner-view.ts",
+        "src/views/snippet-manager-view.ts"
+      ]
+    },
+    {
+      "api": "TFile.basename",
+      "since": "0.9.7",
+      "files": [
+        "src/views/protocol-picker-modal.ts"
+      ]
+    },
+    {
+      "api": "TFile.extension",
+      "since": "0.9.7",
+      "files": [
+        "src/main.ts"
+      ]
+    },
+    {
+      "api": "TFolder.children",
+      "since": "0.9.7",
+      "files": [
+        "src/protocol/protocol-document-store.ts",
+        "src/protocol/protocol-file-resolver.ts"
+      ]
+    },
+    {
+      "api": "ToggleComponent.onChange",
+      "since": "0.9.7",
+      "files": [
+        "src/settings.ts"
+      ]
+    },
+    {
+      "api": "ToggleComponent.setValue",
+      "since": "0.9.7",
+      "files": [
+        "src/settings.ts"
+      ]
+    },
+    {
+      "api": "Vault.adapter",
+      "since": "0.9.7",
+      "files": [
+        "src/library/installed-record-store.ts",
+        "src/library/library-installer.ts",
+        "src/library/library-json-io.ts",
+        "src/library/library-service.ts",
+        "src/library/submission-store.ts",
+        "src/library/transaction-journal.ts",
+        "src/protocol/protocol-document-store.ts",
+        "src/snippets/snippet-service.ts",
+        "src/utils/vault-utils.ts",
+        "src/views/library-export-modal.ts",
+        "src/views/library-import-modal.ts"
+      ]
+    },
+    {
+      "api": "Vault.configDir",
+      "since": "0.11.1",
+      "files": [
+        "src/protocol/demo-protocol.ts"
+      ]
+    },
+    {
+      "api": "Vault.create",
+      "since": "0.9.7",
+      "files": [
+        "src/protocol/demo-protocol.ts",
+        "src/snippets/snippet-service.ts",
+        "src/utils/demo-note.ts"
+      ]
+    },
+    {
+      "api": "Vault.createFolder",
+      "since": "1.4.0",
+      "files": [
+        "src/utils/vault-utils.ts"
+      ]
+    },
+    {
+      "api": "Vault.getAbstractFileByPath",
+      "since": "0.11.11",
+      "files": [
+        "src/library/library-service.ts",
+        "src/main.ts",
+        "src/protocol/demo-protocol.ts",
+        "src/protocol/protocol-document-store.ts",
+        "src/protocol/protocol-file-resolver.ts",
+        "src/snippets/snippet-service.ts",
+        "src/utils/demo-note.ts",
+        "src/views/protocol-editor-view.ts",
+        "src/views/runner-session-host.ts"
+      ]
+    },
+    {
+      "api": "Vault.getAllFolders",
+      "since": "1.6.6",
+      "files": [
+        "src/views/folder-suggest.ts"
+      ]
+    },
+    {
+      "api": "Vault.getFiles",
+      "since": "0.9.7",
+      "files": [
+        "src/protocol/protocol-document-store.ts",
+        "src/protocol/protocol-file-resolver.ts",
+        "src/snippets/protocol-ref-sync.ts",
+        "src/snippets/snippet-service.ts"
+      ]
+    },
+    {
+      "api": "Vault.getMarkdownFiles",
+      "since": "0.9.7",
+      "files": [
+        "src/views/protocol-start-modal.ts"
+      ]
+    },
+    {
+      "api": "Vault.modify",
+      "since": "0.9.7",
+      "files": [
+        "src/main.ts",
+        "src/snippets/protocol-ref-sync.ts"
+      ]
+    },
+    {
+      "api": "Vault.on",
+      "since": "0.9.7",
+      "files": [
+        "src/main.ts",
+        "src/views/library-view.ts",
+        "src/views/runner-session-host.ts",
+        "src/views/sidebar-runner-view.ts",
+        "src/views/snippet-manager-view.ts"
+      ]
+    },
+    {
+      "api": "Vault.process",
+      "since": "1.1.0",
+      "files": [
+        "src/views/runner-session-host.ts"
+      ]
+    },
+    {
+      "api": "Vault.read",
+      "since": "0.9.7",
+      "files": [
+        "src/main.ts",
+        "src/protocol/demo-protocol.ts",
+        "src/snippets/protocol-ref-sync.ts",
+        "src/utils/demo-note.ts",
+        "src/views/runner-session-host.ts"
+      ]
+    },
+    {
+      "api": "Vault.rename",
+      "since": "0.9.11",
+      "files": [
+        "src/snippets/snippet-service.ts"
+      ]
+    },
+    {
+      "api": "View.app",
+      "since": "0.9.7",
+      "files": [
+        "src/views/library-view.ts",
+        "src/views/plugin-menu-view.ts",
+        "src/views/protocol-editor-view.ts",
+        "src/views/sidebar-runner-view.ts",
+        "src/views/snippet-manager-view.ts"
+      ]
+    },
+    {
+      "api": "View.containerEl",
+      "since": "0.9.7",
+      "files": [
+        "src/views/protocol-editor-view.ts"
+      ]
+    },
+    {
+      "api": "View.leaf",
+      "since": "0.9.7",
+      "files": [
+        "src/views/sidebar-runner-view.ts"
+      ]
+    },
+    {
+      "api": "Workspace.activeEditor",
+      "since": null,
+      "files": [
+        "src/main.ts",
+        "src/views/runner-draft-target.ts"
+      ]
+    },
+    {
+      "api": "Workspace.detachLeavesOfType",
+      "since": "0.9.7",
+      "files": [
+        "src/main.ts"
+      ]
+    },
+    {
+      "api": "Workspace.getActiveFile",
+      "since": null,
+      "files": [
+        "src/main.ts",
+        "src/views/inline-runner-modal.ts",
+        "src/views/sidebar-runner-view.ts"
+      ]
+    },
+    {
+      "api": "Workspace.getActiveViewOfType",
+      "since": "0.9.16",
+      "files": [
+        "src/main.ts"
+      ]
+    },
+    {
+      "api": "Workspace.getLeaf",
+      "since": "0.16.0",
+      "files": [
+        "src/main.ts",
+        "src/views/sidebar-runner-view.ts"
+      ]
+    },
+    {
+      "api": "Workspace.getLeavesOfType",
+      "since": "0.9.7",
+      "files": [
+        "src/main.ts"
+      ]
+    },
+    {
+      "api": "Workspace.getRightLeaf",
+      "since": "0.9.7",
+      "files": [
+        "src/main.ts"
+      ]
+    },
+    {
+      "api": "Workspace.iterateAllLeaves",
+      "since": "0.9.7",
+      "files": [
+        "src/views/inline-runner-modal.ts",
+        "src/views/runner-draft-target.ts",
+        "src/views/sidebar-runner-view.ts"
+      ]
+    },
+    {
+      "api": "Workspace.on",
+      "since": "0.9.7",
+      "files": [
+        "src/main.ts",
+        "src/views/inline-runner-modal.ts",
+        "src/views/runner-session-host.ts",
+        "src/views/sidebar-runner-view.ts"
+      ]
+    },
+    {
+      "api": "Workspace.onLayoutReady",
+      "since": "0.11.0",
+      "files": [
+        "src/main.ts"
+      ]
+    },
+    {
+      "api": "Workspace.revealLeaf",
+      "since": "1.7.2",
+      "files": [
+        "src/main.ts",
+        "src/views/sidebar-runner-view.ts"
+      ]
+    },
+    {
+      "api": "Workspace.setActiveLeaf",
+      "since": "0.16.3",
+      "files": [
+        "src/views/sidebar-runner-view.ts"
+      ]
+    },
+    {
+      "api": "WorkspaceLeaf.detach",
+      "since": null,
+      "files": [
+        "src/main.ts",
+        "src/views/sidebar-runner-view.ts"
+      ]
+    },
+    {
+      "api": "WorkspaceLeaf.getEphemeralState",
+      "since": null,
+      "files": [
+        "src/views/sidebar-runner-view.ts"
+      ]
+    },
+    {
+      "api": "WorkspaceLeaf.isDeferred",
+      "since": "1.7.2",
+      "files": [
+        "src/main.ts"
+      ]
+    },
+    {
+      "api": "WorkspaceLeaf.loadIfDeferred",
+      "since": "1.7.2",
+      "files": [
+        "src/main.ts"
+      ]
+    },
+    {
+      "api": "WorkspaceLeaf.openFile",
+      "since": null,
+      "files": [
+        "src/main.ts",
+        "src/views/sidebar-runner-view.ts"
+      ]
+    },
+    {
+      "api": "WorkspaceLeaf.setEphemeralState",
+      "since": null,
+      "files": [
+        "src/main.ts",
+        "src/views/sidebar-runner-view.ts"
+      ]
+    },
+    {
+      "api": "WorkspaceLeaf.setViewState",
+      "since": null,
+      "files": [
+        "src/main.ts"
+      ]
+    },
+    {
+      "api": "WorkspaceLeaf.view",
+      "since": null,
+      "files": [
+        "src/main.ts",
+        "src/views/inline-runner-modal.ts",
+        "src/views/runner-draft-target.ts",
+        "src/views/sidebar-runner-view.ts"
+      ]
+    }
+  ],
+  "apiCount": 148
+}

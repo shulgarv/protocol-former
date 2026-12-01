@@ -12,6 +12,8 @@
     "test": "vitest run",
     "knip": "knip",
     "check:planning": "node scripts/check-planning-freshness.mjs",
+    "check:metadata": "node scripts/check-plugin-metadata.mjs",
+    "check:metadata:release": "node scripts/check-plugin-metadata.mjs --release",
     "check:consistency": "node scripts/check-consistency.mjs",
     "check:agent-docs": "node scripts/check-agent-docs.mjs",
     "check:css": "node scripts/check-css-classes.mjs",

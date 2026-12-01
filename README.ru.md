@@ -30,6 +30,8 @@ Protocol Former помогает оформлять документацию. К
 
 Protocol Former работает только в настольной версии Obsidian.
 
+**Совместимость текущих исходников:** Obsidian **1.7.2 или новее**, исходя из используемых публичных API (включая загрузку deferred views). Это минимум по API, а не завершённая runtime-матрица: проверка в синтетическом хранилище на минимальной и текущей стабильной версии ещё не выполнена. См. [реестр API и ограничения](.rpiv/artifacts/research/2026-12-01_pf10-host-api-inventory.md). У опубликованных assets остаются собственный manifest и исторический минимум; это изменение невыпущенного кода не пересматривает старые релизы.
+
 ### Через BRAT (рекомендуется)
 
 1. Установите [Obsidian BRAT plugin](https://github.com/TfTHacker/obsidian42-brat).
@@ -38,7 +40,7 @@ Protocol Former работает только в настольной верси
 
 ### Ручная установка
 
-1. Скачайте `main.js`, `styles.css` и `manifest.json` со страницы [GitHub Releases](https://github.com/vegacepticon/protocol-former/releases).
+1. Скачайте `main.js`, `styles.css` и `manifest.json` со страницы [GitHub Releases](https://github.com/shulgarv/protocol-former/releases).
 2. Скопируйте эти файлы в `<your-vault>/.obsidian/plugins/radiprotocol/`.
 3. Перезагрузите Obsidian.
 4. Включите **Protocol Former** в списке Community plugins.
@@ -230,10 +232,12 @@ Protocol Former поддерживает два формата сниппето�
 
 ```bash
 npm ci
+export OBSIDIAN_DEV_VAULT_COPY=0 PROTOCOL_FORMER_TEST_PROTOCOL_PATH=
 npm run build   # строгая проверка TypeScript, затем production-сборка
 npm test        # тесты Vitest
 npm run check   # сборка, lint, тесты, проверки planning/consistency/agent-docs
-npm run check:release  # check + аудит CSS-классов и i18n UI-текста
+npm run check:release  # автопроверка исходников: check + CSS/i18n, НЕ готовность к публикации
+npm run check:metadata  # офлайн-проверка метаданных исходников
 ```
 
 Для живого dev-хранилища скопируйте `.env.example` в `.env` и укажите `OBSIDIAN_DEV_VAULT_PATH`. `npm run dev` следит за исходниками и копирует `main.js`, `styles.css` и `manifest.json` в папку плагина этого хранилища. Dev-сборка не запускает `tsc`; перед коммитом выполняйте `npm run build`.
@@ -246,7 +250,9 @@ Pre-commit запускает lint для staged TypeScript/CSS и затрон�
 
 Архитектурные заметки лежат в `.rpiv/guidance/`; обновляйте их при изменении границ слоёв. Релизные артефакты — `main.js`, `styles.css` и `manifest.json`.
 
-Для релиза используйте `npm version X.Y.Z`, чтобы `manifest.json` и `versions.json` обновились через lifecycle версии. Git-теги числовые, потому что `.npmrc` задаёт пустой префикс тега. Отправьте тег, чтобы release workflow создал GitHub Release.
+Проверки исходников явно допускают только незавершённый переход версии `3.7.2`: minimum текущего кода `1.7.2`, историческая запись релиза `3.7.2 → 1.5.7`. Не переписывайте эту запись и автоматически управляемые версии вручную. Отдельная **строгая проверка метаданных перед публикацией** — `npm run check:metadata:release`; в текущем состоянии без новой версии она намеренно падает и запускается до существующих проверок tag-workflow. Успешный исходный `check:release` не отменяет этот gate и открытые задачи runtime, notices и release-readiness.
+
+Только для отдельно разрешённого релиза используйте `npm version X.Y.Z`: проверяемый lifecycle переносит current minimum в новую запись истории и запрещает конфликтующее изменение старых записей. Git-теги числовые, потому что `.npmrc` задаёт пустой префикс тега. **Не отправляйте релизный тег до явного решения о retention:** текущий workflow удаляет старые релизы вместе с тегами, оставляя только три. Эта серия не разрешает push, tag, release, установку и подачу в каталог.
 
 ## License
 

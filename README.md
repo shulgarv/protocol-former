@@ -30,6 +30,8 @@ Protocol Former is a documentation aid. The radiologist remains responsible for 
 
 Protocol Former is a desktop-only plugin.
 
+**Current source compatibility:** Obsidian **1.7.2 or newer**, based on the public APIs used by the code (including deferred-view loading). This is an API-based minimum, not a completed runtime test matrix: synthetic-vault testing on the minimum and current stable host is still pending. See the [API inventory and limitations](.rpiv/artifacts/research/2026-12-01_pf10-host-api-inventory.md). Published assets keep their own manifest and historical minimum; this unreleased source change does not revise older releases.
+
 ### BRAT (recommended)
 
 1. Install the [Obsidian BRAT plugin](https://github.com/TfTHacker/obsidian42-brat).
@@ -38,7 +40,7 @@ Protocol Former is a desktop-only plugin.
 
 ### Manual installation
 
-1. Download `main.js`, `styles.css`, and `manifest.json` from the [GitHub Releases](https://github.com/vegacepticon/protocol-former/releases) page.
+1. Download `main.js`, `styles.css`, and `manifest.json` from the [GitHub Releases](https://github.com/shulgarv/protocol-former/releases) page.
 2. Copy those files into `<your-vault>/.obsidian/plugins/radiprotocol/`.
 3. Reload Obsidian.
 4. Enable **Protocol Former** in Obsidian's Community plugins list.
@@ -230,10 +232,12 @@ Requirements: Node.js 22 and npm.
 
 ```bash
 npm ci
+export OBSIDIAN_DEV_VAULT_COPY=0 PROTOCOL_FORMER_TEST_PROTOCOL_PATH=
 npm run build   # strict TypeScript check, then production bundle
 npm test        # Vitest suite
 npm run check   # build, lint, tests, planning/consistency/agent-docs checks
-npm run check:release  # check + CSS-class and i18n UI-text audits
+npm run check:release  # automated source gate: check + CSS/i18n audits, NOT publication readiness
+npm run check:metadata  # offline source metadata validation
 ```
 
 For a live development vault, copy `.env.example` to `.env` and set `OBSIDIAN_DEV_VAULT_PATH`. `npm run dev` watches the source and copies `main.js`, `styles.css`, and `manifest.json` into that vault's plugin folder. The dev build does not run `tsc`; run `npm run build` before committing.
@@ -246,7 +250,9 @@ The pre-commit hook runs staged TypeScript/CSS lint plus affected Vitest tests. 
 
 Architecture notes live in `.rpiv/guidance/`; keep them in sync when a layer boundary changes. Release assets are `main.js`, `styles.css`, and `manifest.json`.
 
-For releases, use `npm version X.Y.Z` so `manifest.json` and `versions.json` are updated by the version lifecycle. Git tags are numeric because `.npmrc` sets an empty tag prefix. Push the tag to let the release workflow create the GitHub Release.
+Source metadata checks explicitly allow only the pending transition for version `3.7.2`: current source minimum `1.7.2`, historical release mapping `3.7.2 → 1.5.7`. Do not rewrite that historical entry or hand-edit automatically managed versions. `npm run check:metadata:release` is the separate **strict publication metadata gate**; it intentionally fails in this unversioned source state and runs before the existing tag-workflow checks. A passing source `check:release` does not waive this gate or the pending runtime, notices, and release-readiness work.
+
+Only for a separately authorized release, use `npm version X.Y.Z` so the validated version lifecycle carries the current minimum into a new history entry and refuses conflicting historical remaps. Git tags are numeric because `.npmrc` sets an empty tag prefix. **Do not push a release tag until the retention policy is explicitly resolved:** the current workflow deletes older releases and tags, keeping only three. This series authorizes no push, tag, release, installation, or catalog submission.
 
 ## License
 

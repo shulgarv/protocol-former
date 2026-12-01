@@ -28,6 +28,9 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Strict publication metadata (no source-only transition)
+        run: npm run check:metadata:release
+
       - name: Release checks
         run: npm run check:release
 
