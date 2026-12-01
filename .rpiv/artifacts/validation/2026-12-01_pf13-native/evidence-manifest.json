@@ -1,0 +1,86 @@
+{
+  "host": "Obsidian1.15.1 arm64 / Electron43.8.9 / Chromium150.0.7871.250",
+  "rows": 39,
+  "resultCounts": {
+    "PASS": 33,
+    "NOT_AVAILABLE": 1,
+    "FAIL": 1,
+    "OPEN_DEFECT": 1,
+    "BLOCKED": 1,
+    "OBSERVATION": 1,
+    "OPEN": 1
+  },
+  "classification": "Scenario observations, not a fully repeated native test suite; earlier FAIL fixed and separately rechecked",
+  "files": [
+    {
+      "path": "native-results.jsonl",
+      "size": 10802,
+      "sha256": "4efcc33112da831c9810d562e535e3920fb269ecf5c98620f6565552401830da"
+    },
+    {
+      "path": "current-release.json",
+      "size": 15382,
+      "sha256": "9014a8f8982d481588521098ba3ba63ffd0276d481b89b82f71bb4a26e55f371"
+    },
+    {
+      "path": "check-release.log",
+      "size": 4694,
+      "sha256": "476134df244619e98e3ddba32d6251be9297c7542f8635d86b975eb33e28992f"
+    },
+    {
+      "path": "check-publication.log",
+      "size": 1300,
+      "sha256": "f64ca18f44a319138c64e6e78c2ccb63e21ebce8d6c025db41c05bdd29b6c074"
+    },
+    {
+      "path": "pf13_host.py",
+      "size": 2189,
+      "sha256": "aa4722d45d48c3ba3657026061c7405824986e7df9a22e1ee9ff1075e9230b57"
+    },
+    {
+      "path": "seed_native.py",
+      "size": 3510,
+      "sha256": "ee5999838832ffad07cb8b68e827921c6731414f815e4602f58fa03a8d9aac08"
+    },
+    {
+      "path": "validate_recovery_native.py",
+      "size": 3967,
+      "sha256": "58e04a13a1a16ac97f7213e8b8be3068c3be78e11e1db22ad099b79686bac96c"
+    },
+    {
+      "path": "current-recovery-hidden-buttons-before.png",
+      "size": 76572,
+      "sha256": "00af3c43d5d3b5971b7e43a6fd406bc5dca8238bb5b7d59dc184abd5ed360e51"
+    },
+    {
+      "path": "current-recovery-visible-buttons-after.png",
+      "size": 80788,
+      "sha256": "b51685627104a8560aa232847953b97fc472b14e28d013c1f91e2cfacad1466a"
+    },
+    {
+      "path": "current-completed-draft-recovery-after.png",
+      "size": 83617,
+      "sha256": "39f965261e7673a57572ea81d2a5dbea9f63fdf04ceb69742af19606bebf8ee8"
+    },
+    {
+      "path": "current-first-output.png",
+      "size": 52136,
+      "sha256": "2e8ac935ddc61c81cb090594a4f29c0cae0e3313c6e24a63e99915ad87732f56"
+    },
+    {
+      "path": "current-narrow-ru-dark.png",
+      "size": 73522,
+      "sha256": "972f82be434fe28b7ec8b3e41a8a3b246c3809c3711242898cb23f6ac6e6f11b"
+    },
+    {
+      "path": "current-narrow-ru-light.png",
+      "size": 74333,
+      "sha256": "1eb29c2ca20b8200cb1fdce7d5e1d56d47f7b3143c6a72df3062f375b8a63119"
+    },
+    {
+      "path": "current-popout-folder-suggest.png",
+      "size": 86109,
+      "sha256": "70b035da056db0bab5a3a9f6c4ee799734c8e4422424c7306d6bcc95a0410559"
+    }
+  ]
+}
