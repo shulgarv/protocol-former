@@ -17,4 +17,6 @@ On 2026-12-01 Роман explicitly selected **Obsidian 1.7.2 as the source/API-
 
 ## Verification boundaries
 
+Status: API/metadata implementation committed locally as `2c42fdc98b317f62c7ff1c72a5877d0e9be3a6a2`; source automated gates pass, runtime acceptance remains OPEN. Independent review remediation added a frozen baseline protecting all 150 pre-PF10 history entries and corrected the scanner count to 92 TS files (excluding two imported JSON locales). See [validation](../validation/2026-12-01_api-minimum-metadata-pf10.md) and [handoff](../handoffs/2026-12-01_ux-community-readiness-pf10.md).
+
 Every build/test: `OBSIDIAN_DEV_VAULT_COPY=0 PROTOCOL_FORMER_TEST_PROTOCOL_PATH=`. No `.env` reads. Metadata/CLI/version-bump tests use only synthetic scratch fixtures; no network in gates. Strict release gate is EXPECTED to fail in this intentionally unversioned source state; verify both that failure and its success on a synthetic future release. Full source checks must pass. Real minimum/current Obsidian, keyboard/focus/SuggestModal ordering/screen-reader/multi-editor/sync acceptance remains open and requires separate scoped runtime authorization. No catalogue-ready claim.
