@@ -1,4 +1,19 @@
 {
+  "firstRun": {
+    "title": "Get started",
+    "noTarget": "Open a Markdown note for protocol output. Choose an existing note or explicitly create/open the synthetic demo note.",
+    "noFolder": "Choose a protocol folder in Settings → Protocol Former → Protocol folder, then Apply paths. Return here and select Try again. Changing folders does not move files.",
+    "emptyFolder": "No protocols found. Create one, try the offline demo, choose another folder in Settings → Protocol Former → Protocol folder, or explicitly open the Community library.",
+    "demoHelp": "The synthetic demo is created or reused in your configured protocol folder. It is not clinical advice. Choose an answer in the runner to insert example text into the bound note.",
+    "chooseNote": "Choose Markdown note",
+    "demoNote": "Create/open demo note",
+    "demo": "Try demo protocol",
+    "settings": "Open settings",
+    "retry": "Try again",
+    "createProtocol": "Create protocol",
+    "library": "Open Community library",
+    "failed": "Could not complete this action. Check the target note and configured folder, then try again. Existing files are not overwritten."
+  },
   "runnerDraft": {
     "insertUncertain": "The previous insertion may already have been applied. It will not be inserted again; check the note or copy the draft.",
     "inputLabel": "New conclusion item",

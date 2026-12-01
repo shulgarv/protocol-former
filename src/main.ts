@@ -48,6 +48,10 @@ import {
   type LibraryPickerContext,
 } from './views/protocol-picker-modal';
 
+import { ProtocolStartModal, type ProtocolStartAction } from './views/protocol-start-modal';
+import { ensureDemoProtocol } from './protocol/demo-protocol';
+import { ensureDemoNote } from './utils/demo-note';
+
 export interface OpenRunnerSessionOptions {
   protocolPath: string;
   targetNote: TFile;
@@ -71,6 +75,7 @@ export default class RadiProtocolPlugin extends Plugin {
   librarySubmissionService!: LibrarySubmissionService;
   private readonly insertMutex = new WriteMutex();
   private readonly settingsWriteMutex = new WriteMutex();
+  private protocolStartModal: ProtocolStartModal | null = null;
   private pickerModal: SuggestModal<ProtocolPickerSuggestion | ProtocolEditorPickerSuggestion> | null = null;
   // Phase 85 INLINE-MULTI-01: registry of open inline runners keyed by `${protocolPath}#${notePath}`.
   private inlineRunners = new Map<string, InlineRunnerModal>();
@@ -223,6 +228,12 @@ export default class RadiProtocolPlugin extends Plugin {
     });
 
     this.addCommand({
+      id: 'try-demo-protocol',
+      name: 'Try demo protocol',
+      callback: () => { this.showProtocolStart(true); },
+    });
+
+    this.addCommand({
       id: 'insert-snippet',
       name: 'Insert snippet',
       callback: () => { void this.handleInsertSnippet(); },
@@ -263,6 +274,8 @@ export default class RadiProtocolPlugin extends Plugin {
 
   // eslint-disable-next-line obsidianmd/detach-leaves -- runner leaves are intentionally transient and must not survive plugin unload
   async onunload(): Promise<void> {
+    this.protocolStartModal?.close();
+    this.protocolStartModal = null;
     if (this.pickerModal !== null) {
       this.pickerModal.close();
       this.pickerModal = null;
@@ -483,7 +496,8 @@ export default class RadiProtocolPlugin extends Plugin {
     }
   }
 
-  private async handleOpenProtocolEditor(): Promise<void> {
+  private async handleOpenProtocolEditor(canOpen: () => boolean = () => true): Promise<void> {
+    if (!canOpen()) return;
     const folderPath = normalizeProtocolFolderPath(this.settings.protocolFolderPath);
     if (folderPath === '') {
       new Notice(this.i18n.t('protocolEditor.setProtocolFolderFirst'));
@@ -493,6 +507,7 @@ export default class RadiProtocolPlugin extends Plugin {
 
     const protocolFiles = resolveProtocolDocumentFiles(this.app.vault, folderPath);
     const libraryContext = await this.buildLibraryPickerContext(folderPath);
+    if (!canOpen()) return;
     const modal = new ProtocolEditorPickerModal(
       this.app,
       protocolFiles,
@@ -746,17 +761,21 @@ export default class RadiProtocolPlugin extends Plugin {
    *   4. Instantiate InlineRunnerModal + open().
    */
   private async handleRunProtocolInline(): Promise<void> {
+    await this.runProtocolForTarget();
+  }
+
+  private async runProtocolForTarget(target?: TFile): Promise<void> {
     // D9 guard: active file must be a markdown note
-    const activeFile = this.app.workspace.getActiveFile();
+    const activeFile = target ?? this.app.workspace.getActiveFile();
     if (activeFile === null || activeFile.extension !== 'md') {
-      new Notice(this.i18n.t('command.openMarkdownFirst'));
+      this.showProtocolStart(false);
       return;
     }
 
     // Protocol folder enumeration
     const folderPath = normalizeProtocolFolderPath(this.settings.protocolFolderPath);
     if (folderPath === '') {
-      new Notice(this.i18n.t('command.setProtocolFolder'));
+      this.showProtocolStart(false, activeFile);
       return;
     }
 
@@ -766,7 +785,7 @@ export default class RadiProtocolPlugin extends Plugin {
 
     // D8 guard: empty list
     if (protocolFiles.length === 0) {
-      new Notice(this.i18n.t('command.noProtocolFiles', { folderPath }));
+      this.showProtocolStart(false, activeFile);
       return;
     }
 
@@ -788,6 +807,66 @@ export default class RadiProtocolPlugin extends Plugin {
     );
 
     this.pickerModal.open();
+  }
+
+  private showProtocolStart(demo: boolean, target = this.app.workspace.getActiveFile()): void {
+    const t = this.i18n.t.bind(this.i18n);
+    const folder = normalizeProtocolFolderPath(this.settings.protocolFolderPath);
+    const hasTarget = target !== null && target.extension === 'md';
+    const actions: ProtocolStartAction[] = [];
+    const validTarget = (file: TFile): boolean => this.app.vault.getAbstractFileByPath(file.path) === file && file.extension === 'md';
+    const resume = async (file: TFile): Promise<void> => {
+      if (!validTarget(file)) throw new Error('Target unavailable');
+      modal.close();
+      if (demo) this.showProtocolStart(true, file);
+      else await this.runProtocolForTarget(file);
+    };
+    if (!hasTarget) {
+      actions.push({ label: 'firstRun.chooseNote', run: async live => {
+        await modal.chooseTarget(async file => {
+          if (!live()) return;
+          if (!validTarget(file)) throw new Error('Target unavailable');
+          await this.app.workspace.getLeaf(false).openFile(file);
+          if (live()) await resume(file);
+        });
+      } });
+      actions.push({ label: 'firstRun.demoNote', run: async live => {
+        const note = await ensureDemoNote(this.app);
+        if (!live()) return;
+        await this.app.workspace.getLeaf(false).openFile(note);
+        if (live()) await resume(note);
+      } });
+    } else if (folder === '') {
+      actions.push({ label: 'firstRun.settings', run: async () => { this.openProtocolSettings(); } });
+      actions.push({ label: 'firstRun.retry', run: async () => { await resume(target); } });
+    } else {
+      actions.push({ label: 'firstRun.demo', run: async live => {
+        if (!validTarget(target) || normalizeProtocolFolderPath(this.settings.protocolFolderPath) !== folder) throw new Error('Target or folder unavailable');
+        const file = await ensureDemoProtocol(this.app, folder, this.i18n.getLocale());
+        if (!live()) return;
+        if (!validTarget(target) || normalizeProtocolFolderPath(this.settings.protocolFolderPath) !== folder) throw new Error('Target or folder unavailable');
+        await this.openRunnerSession({ protocolPath: file.path, targetNote: target });
+        if (live()) modal.close();
+      } });
+      actions.push({ label: 'firstRun.retry', run: async () => { await resume(target); } });
+      actions.push({ label: 'firstRun.createProtocol', run: async live => { await this.handleOpenProtocolEditor(live); if (live()) modal.close(); } });
+      actions.push({ label: 'firstRun.settings', run: async () => { this.openProtocolSettings(); } });
+      actions.push({ label: 'firstRun.library', run: async live => { await this.activateLibraryView(); if (live()) modal.close(); } });
+    }
+    const modal = new ProtocolStartModal(this.app, t, !hasTarget ? 'firstRun.noTarget' : folder === '' ? 'firstRun.noFolder' : demo ? 'firstRun.demoHelp' : 'firstRun.emptyFolder', actions, () => {
+      if (this.protocolStartModal === modal) this.protocolStartModal = null;
+    });
+    this.protocolStartModal?.close();
+    this.protocolStartModal = modal;
+    modal.open();
+  }
+
+  private openProtocolSettings(): void {
+    // Convenience only: App.setting is not public API. The dialog also gives
+    // the manual Settings route, which remains usable without this capability.
+    const setting = (this.app as unknown as { setting?: { open?: () => void; openTabById?: (id: string) => void } }).setting;
+    if (typeof setting?.open === 'function') setting.open();
+    if (typeof setting?.openTabById === 'function') setting.openTabById(this.manifest.id);
   }
 
   /** Open one transient runner session using the configured presentation. */

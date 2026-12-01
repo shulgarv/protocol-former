@@ -26,6 +26,7 @@ interface PluginMenuAction {
 
 const PLUGIN_MENU_ACTIONS: PluginMenuAction[] = [
   { commandId: 'radiprotocol:run-protocol-inline', icon: 'play', labelKey: 'pluginMenu.runProtocol' },
+  { commandId: 'radiprotocol:try-demo-protocol', icon: 'sparkles', labelKey: 'firstRun.demo' },
   { commandId: 'radiprotocol:start-from-node', icon: 'list-start', labelKey: 'pluginMenu.startFromNode' },
   { commandId: 'radiprotocol:open-protocol-editor', icon: 'workflow', labelKey: 'pluginMenu.openProtocolEditor' },
   { commandId: 'radiprotocol:insert-snippet', icon: 'text-cursor-input', labelKey: 'pluginMenu.insertSnippet' },

@@ -45,6 +45,16 @@ Protocol Former is a desktop-only plugin.
 
 > **Rebrand status.** The visible name is **Protocol Former**. The plugin id, install folder (`radiprotocol`), settings path, view types, command ids, and the `.rp.json` schema keep the old identifier for compatibility, so existing installs and protocols keep working. Renaming the id is planned as a separate, explicitly migrated release.
 
+## First result: offline demo
+
+1. Install and enable the desktop plugin using the steps above.
+2. Open or create a Markdown note for synthetic output. Without a note, **Run protocol** offers **Choose Markdown note** or **Create/open demo note**.
+3. Set **Protocol folder** in Protocol Former settings and select **Apply paths** (for example `Protocols`).
+4. Run **Try demo protocol** from the command palette or plugin menu, then select **Try demo protocol** in the dialog.
+5. Choose an answer in the runner and see example text inserted into the bound note. This is a synthetic demonstration, not clinical advice.
+
+The demo works offline. Files are created only after an explicit action; repeated demo actions reuse the same files without overwriting edits, and unrelated filename collisions fail safely. Re-running a protocol may append its output again. No demo action contacts the network; opening **Open Community library** is a separate, optional network-backed action. Existing configured users still reach the picker directly with **Run protocol**.
+
 ## Setup
 
 1. Open Protocol Former settings.
@@ -61,6 +71,7 @@ Protocol Former adds the following commands. No command has a default global hot
 | Command | What it does |
 |---|---|
 | **Run protocol** | Choose a `.rp.json` file and start a session bound to the active Markdown note. The session opens in the floating panel or the right sidebar, depending on the setting. |
+| **Try demo protocol** | Explicitly create or reuse the local synthetic demo and run it in a Markdown note; guide setup if a note or folder is missing. |
 | **Start from specific node** | Choose a protocol and a start node, then start a session from that node. Useful for testing one branch. Requires an active Markdown note. |
 | **Open protocol editor** | Choose or create a `.rp.json` file and open the visual editor. |
 | **Insert snippet** | Pick a snippet and insert it at the cursor of the active Markdown note, or append it when no editor is available. |
