@@ -41,7 +41,7 @@ Production protocol selection is `.rp.json`; `.canvas` is test-only compatibilit
 | `npm run check` | build, lint, tests, planning, consistency, and guidance checks |
 | `npm run check:release` | `check` plus CSS/i18n/notices and local readiness prerequisites; NOT publication readiness |
 | `npm run check:readiness` | read-only local assets/metadata/notices/docs checks; reports unresolved publication blockers |
-| `npm run check:publication` | strict local preflight; blocked until new authorized version and reviewed retention; not a remote trigger interlock |
+| `npm run check:publication` | strict local preflight; current source version/minimum blocks it; approved keep-all-stable/no-overwrite fingerprint enforced in both modes |
 | `npm run check:notices` | read-only check of main.js notices, reviewed dependency sources and matching local esbuild report |
 | `npm run notices:generate` | regenerate THIRD-PARTY-NOTICES.md only after source/version/license-hash review |
 | `npm run knip` | dead-code advisory |

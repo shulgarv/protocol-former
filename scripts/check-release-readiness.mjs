@@ -4,10 +4,10 @@ import { lstatSync, readFileSync } from 'node:fs';
 import { validatePluginMetadata } from './plugin-metadata.mjs';
 import { checkThirdPartyNotices } from './third-party-notices.mjs';
 
-// PF-12 reviewed policy is UNSAFE, not approved retention. Unknown workflow
-// bytes must not silently become approval. Replace this contract only in a
-// separately authorized/reviewed retention task, never to make checks green.
-const UNRESOLVED_WORKFLOW_SHA256 = 'a588307f72e5b5b6092dd37d35487a11b12cf8312a379c4db343045f81fd60dd';
+// Owner-approved keep-all-stable policy: no pruning, no asset replacement.
+// Pin reviewed workflow bytes; unknown changes fail both source and strict
+// modes. Review actual semantics before updating this hash, never just rehash.
+const RETAIN_ALL_WORKFLOW_SHA256 = '71e4409088baa38d36e61d35b6b16d8152b550ab49938f2dc85a2dfa5e867574';
 const API_INVENTORY = '.rpiv/artifacts/research/2026-12-01_pf10-host-api-inventory.md';
 const CHECKLIST = 'RELEASE_READINESS.md';
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
@@ -91,10 +91,12 @@ try {
   }
 
   const workflow = read('.github/workflows/release.yml');
-  if (workflow && hash(workflow) === UNRESOLVED_WORKFLOW_SHA256) {
-    blockers.push('Unresolved retention: reviewed workflow deletes older releases AND tags, keeping three; no release trigger is authorized.');
+  if (workflow && hash(workflow) === RETAIN_ALL_WORKFLOW_SHA256) {
+    console.log('Release retention verified: keep all stable releases, exact tags and assets; no pruning; overwrite_files=false.');
   } else {
-    blockers.push('Unresolved retention: missing or unreviewed workflow bytes; explicit policy decision and implementation review required.');
+    const message = 'Release retention contract drift: missing or unreviewed workflow bytes; review keep-all-stable/no-overwrite policy before updating the fingerprint.';
+    errors.push(message);
+    blockers.push(message);
   }
 
   for (const error of errors) console.error(`FAIL: ${error}`);

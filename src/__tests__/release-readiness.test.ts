@@ -116,23 +116,27 @@ describe('PF-12 real read-only local prerequisites and publication preflight', {
     expect(f.snapshot()).toEqual(before);
   });
 
-  it('fails strict publication preflight for both the unversioned minimum transition and retention', () => {
+  it('still fails strict publication preflight for the unversioned minimum, not approved retention', () => {
     const f = fixture();
     const before = f.snapshot();
     const result = f.run(['--publication']);
     expect(result.status).toBe(1);
     expect(result.output).toContain('versions.json');
-    expect(result.output).toContain('retention');
+    expect(result.output).toContain('Release retention verified');
+    expect(result.output).not.toContain('Publication BLOCKED: Release retention');
     expect(result.output).toContain('not a remote trigger interlock');
     expect(f.snapshot()).toEqual(before);
   });
 
-  it('does not waive unresolved retention after valid future version metadata', () => {
+  it('passes technical preflight with aligned future metadata while keeping native acceptance separate', () => {
     const f = fixture();
     futureVersion(f);
     const result = f.run(['--publication']);
-    expect(result.status).toBe(1);
-    expect(result.output).toContain('retention');
+    expect(result.status, result.output).toBe(0);
+    expect(result.output).toContain('Release retention verified');
+    expect(result.output).toContain('Native acceptance: OPEN');
+    expect(result.output).toContain('Owner authorization');
+    expect(result.output).not.toContain('Publication BLOCKED');
     expect(result.output).not.toContain('source-only transition is not publishable');
     expect(f.run().status).toBe(0);
   });
@@ -144,7 +148,7 @@ describe('PF-12 real read-only local prerequisites and publication preflight', {
     expect(f.run(['--publication']).output).toContain('stable x.y.z');
   });
 
-  it('does not auto-approve changed workflow bytes as a retention decision', () => {
+  it('rejects unreviewed workflow bytes in source and publication mode, without writing', () => {
     const f = fixture();
     futureVersion(f);
     f.write('.github/workflows/release.yml', 'name: synthetic changed workflow\n');
@@ -152,6 +156,26 @@ describe('PF-12 real read-only local prerequisites and publication preflight', {
     expect(result.status).toBe(1);
     expect(result.output).toContain('unreviewed workflow');
     expect(result.output).toContain('retention');
+    const before = f.snapshot();
+    expect(f.run().status).toBe(1);
+    expect(f.snapshot()).toEqual(before);
+  });
+
+  it.each(['prune', 'tag-delete', 'overwrite', 'comment-drift'])('rejects retention contract regression: %s', action => {
+    const f = fixture();
+    futureVersion(f);
+    const workflow = f.read('.github/workflows/release.yml');
+    f.write('.github/workflows/release.yml', action === 'overwrite'
+      ? workflow.replace('overwrite_files: false', 'overwrite_files: true')
+      : workflow + (action === 'prune' ? '\n      - run: gh release delete 3.7.0 --yes --cleanup-tag\n'
+        : action === 'tag-delete' ? '\n      - run: git push origin :refs/tags/3.7.0\n' : '\n# unreviewed edit\n'));
+    const before = f.snapshot();
+    for (const args of [[], ['--publication']]) {
+      const result = f.run(args);
+      expect(result.status).toBe(1);
+      expect(result.output).toContain('Release retention contract drift');
+    }
+    expect(f.snapshot()).toEqual(before);
   });
 
   for (const file of ['main.js', 'styles.css', 'manifest.json']) {
@@ -235,12 +259,16 @@ describe('PF-12 real read-only local prerequisites and publication preflight', {
     expect(f.snapshot()).toEqual(before);
   });
 
-  it('wires local prerequisites only after the actual build/notices source gate, without changing publication workflow', () => {
+  it('wires local prerequisites and preserves every stable release/tag/asset without pruning or replacement', () => {
     const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
     expect(pkg.scripts['check:readiness']).toBe('node scripts/check-release-readiness.mjs');
     expect(pkg.scripts['check:publication']).toBe('node scripts/check-release-readiness.mjs --publication');
     expect(pkg.scripts['check:release']).toContain('npm run check:notices && npm run check:readiness');
-    expect(createHash('sha256').update(readFileSync('.github/workflows/release.yml')).digest('hex'))
-      .toBe('a588307f72e5b5b6092dd37d35487a11b12cf8312a379c4db343045f81fd60dd');
+    const workflow = readFileSync('.github/workflows/release.yml', 'utf8');
+    expect(workflow).not.toMatch(/Prune old|KEEP=|gh release delete|--cleanup-tag|git push origin/);
+    expect(workflow).toMatch(/^\s+overwrite_files: false$/m);
+    for (const asset of ['main.js', 'styles.css', 'manifest.json']) expect(workflow).toContain(asset);
+    expect(workflow.indexOf('npm run check:metadata:release')).toBeLessThan(workflow.indexOf('uses: softprops/action-gh-release@'));
+    expect(workflow.indexOf('npm run check:release')).toBeLessThan(workflow.indexOf('uses: softprops/action-gh-release@'));
   });
 });

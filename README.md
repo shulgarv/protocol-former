@@ -246,7 +246,7 @@ npm test        # Vitest suite
 npm run check   # build, lint, tests, planning/consistency/agent-docs checks
 npm run check:release  # automated source gate, including local readiness prerequisites; NOT publication readiness
 npm run check:readiness  # read-only local prerequisites; reports publication blockers without approving them
-npm run check:publication  # strict local preflight; intentionally exit 1 until version/retention are resolved
+npm run check:publication  # strict local preflight; current version/minimum transition intentionally exits 1
 npm run check:notices  # inspect the built main.js and matching local esbuild report
 npm run check:metadata  # offline source metadata validation
 ```
@@ -271,11 +271,11 @@ After an intentional dependency change, inspect its actual bundled inputs and or
 
 Source metadata checks explicitly allow only the pending transition for version `3.7.2`: current source minimum `1.7.2`, historical release mapping `3.7.2 → 1.5.7`. Do not rewrite that historical entry or hand-edit automatically managed versions. `npm run check:metadata:release` is the separate **strict publication metadata gate**; it intentionally fails in this unversioned source state and runs before the existing tag-workflow checks. A passing source `check:release` does not waive this gate or the pending runtime and release-readiness work.
 
-Only for a separately authorized release, use `npm version X.Y.Z` so the validated version lifecycle carries the current minimum into a new history entry and refuses conflicting historical remaps. Git tags are numeric because `.npmrc` sets an empty tag prefix. **Do not push a release tag until the retention policy is explicitly resolved:** the current workflow deletes older releases and tags, keeping only three. This series authorizes no push, tag, release, installation, or catalog submission.
+Only for a separately authorized release, use `npm version X.Y.Z` so the validated version lifecycle carries the current minimum into a new history entry and refuses conflicting historical remaps. Git tags are numeric because `.npmrc` sets an empty tag prefix. **Approved retention: preserve all stable releases, exact tags and assets indefinitely.** The locally edited workflow has no pruning step and sets `overwrite_files: false` to preserve existing assets on reruns. This decision authorizes no push, tag, release, installation or catalog submission; the remote workflow remains unchanged until an authorized push.
 
 ## Release and directory preparation
 
-Use the [release-readiness and submission checklist](RELEASE_READINESS.md) and [unsubmitted listing draft](COMMUNITY_LISTING_DRAFT.md). Local `check:readiness` verifies bounded technical/documentation prerequisites and explicitly reports unresolved publication blockers. `check:publication` fails closed for the source-only version/minimum transition and unresolved or unreviewed retention workflow. It is a **local preflight, not a remote trigger interlock**; the unchanged tag workflow still contains pruning. Native acceptance, explicit authorization, final public-artifact readback and directory review remain separate. The [dated public-history audit](.rpiv/artifacts/research/2026-12-01_pf12-release-history.md) proposes keeping all stable releases; no retention change has been applied.
+Use the [release-readiness and submission checklist](RELEASE_READINESS.md) and [unsubmitted listing draft](COMMUNITY_LISTING_DRAFT.md). Local `check:readiness` verifies bounded technical/documentation prerequisites and reports publication blockers. Both source readiness and strict preflight reject unreviewed changes to the approved keep-all-stable/no-overwrite workflow fingerprint; existing `check:release` runs this check before the publisher. `check:publication` still rejects the source-only version/minimum transition. It is a **local preflight, not a remote trigger interlock or authorization**. Native acceptance, explicit authorization, final public-asset readback and directory review remain separate. The [dated public-history audit](.rpiv/artifacts/research/2026-12-01_pf12-release-history.md) records the pre-change availability gap; it does not prove why older artifacts are absent or authorize their restoration. Skipping an existing asset on a rerun is not proof that its bytes match a new build.
 
 ## License
 
