@@ -4,6 +4,7 @@ node_modules/
 # Build output
 main.js
 main.js.map
+.bundle-notices.json
 styles.css
 src/styles.css
 

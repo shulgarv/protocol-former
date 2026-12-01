@@ -236,7 +236,8 @@ export OBSIDIAN_DEV_VAULT_COPY=0 PROTOCOL_FORMER_TEST_PROTOCOL_PATH=
 npm run build   # strict TypeScript check, then production bundle
 npm test        # Vitest suite
 npm run check   # build, lint, tests, planning/consistency/agent-docs checks
-npm run check:release  # automated source gate: check + CSS/i18n audits, NOT publication readiness
+npm run check:release  # automated source gate: check + CSS/i18n/notices, NOT publication readiness
+npm run check:notices  # inspect the built main.js and matching local esbuild report
 npm run check:metadata  # offline source metadata validation
 ```
 
@@ -250,7 +251,15 @@ The pre-commit hook runs staged TypeScript/CSS lint plus affected Vitest tests. 
 
 Architecture notes live in `.rpiv/guidance/`; keep them in sync when a layer boundary changes. Release assets are `main.js`, `styles.css`, and `manifest.json`.
 
-Source metadata checks explicitly allow only the pending transition for version `3.7.2`: current source minimum `1.7.2`, historical release mapping `3.7.2 → 1.5.7`. Do not rewrite that historical entry or hand-edit automatically managed versions. `npm run check:metadata:release` is the separate **strict publication metadata gate**; it intentionally fails in this unversioned source state and runs before the existing tag-workflow checks. A passing source `check:release` does not waive this gate or the pending runtime, notices, and release-readiness work.
+### Bundled third-party code
+
+[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) records the original notices for dagre, graphlib (including its BSD-3-Clause entry-point header), lodash (including Underscore attribution), async-mutex, and Microsoft's TypeScript helper embedded in async-mutex. The same complete text is embedded at the start of **main.js**, so it is delivered through the standard three installed assets; users do not need a fourth file.
+
+Builds check their actual esbuild input inventory before optional dev-vault copying. `npm run check:notices` checks the **on-disk bundle**, readable notices, reviewed package versions/license-source hashes, and the matching generated `.bundle-notices.json` report. The report is local build evidence, not an installed asset, a source-history record or a cryptographic signature. Missing/altered notices, unreviewed packages (including nested copies), or stale reports fail closed. Both production minification and development watch builds retain notices; restart watch after changing reviewed notice sources.
+
+After an intentional dependency change, inspect its actual bundled inputs and original license headers/files, then update `scripts/third-party-notices.json` with reviewed versions and source SHA-256 values before running `npm run notices:generate`, build, and `npm run check:release`. Generation does not approve unknown license changes. Do not copy every development dependency into the runtime notices inventory or edit generated main.js by hand.
+
+Source metadata checks explicitly allow only the pending transition for version `3.7.2`: current source minimum `1.7.2`, historical release mapping `3.7.2 → 1.5.7`. Do not rewrite that historical entry or hand-edit automatically managed versions. `npm run check:metadata:release` is the separate **strict publication metadata gate**; it intentionally fails in this unversioned source state and runs before the existing tag-workflow checks. A passing source `check:release` does not waive this gate or the pending runtime and release-readiness work.
 
 Only for a separately authorized release, use `npm version X.Y.Z` so the validated version lifecycle carries the current minimum into a new history entry and refuses conflicting historical remaps. Git tags are numeric because `.npmrc` sets an empty tag prefix. **Do not push a release tag until the retention policy is explicitly resolved:** the current workflow deletes older releases and tags, keeping only three. This series authorizes no push, tag, release, installation, or catalog submission.
 

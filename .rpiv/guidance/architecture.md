@@ -39,7 +39,9 @@ Production protocol selection is `.rp.json`; `.canvas` is test-only compatibilit
 | `npm test` | Vitest suite in Node |
 | `npm run lint` | ESLint plus Stylelint, read-only |
 | `npm run check` | build, lint, tests, planning, consistency, and guidance checks |
-| `npm run check:release` | `check` plus CSS-class and i18n UI-text audits |
+| `npm run check:release` | `check` plus CSS-class, i18n UI-text and built-bundle notices audits |
+| `npm run check:notices` | read-only check of main.js notices, reviewed dependency sources and matching local esbuild report |
+| `npm run notices:generate` | regenerate THIRD-PARTY-NOTICES.md only after source/version/license-hash review |
 | `npm run knip` | dead-code advisory |
 | `npx eslint . --fix` | repo-wide ESLint auto-fix |
 | `npx eslint path/to/file.ts --fix` | path-scoped ESLint auto-fix |

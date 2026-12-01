@@ -12,23 +12,41 @@ function resolvePath(env: Record<string, string>): string | null {
 }
 
 describe('build dev-vault copy safety', () => {
-  it.each(['production', 'development'])('loads the %s build without dotenv or vault writes in no-copy mode', async mode => {
+  it.each([
+    { mode: 'production', failNotice: false },
+    { mode: 'development', failNotice: false },
+    { mode: 'production', failNotice: true },
+    { mode: 'development', failNotice: true },
+  ])('protects the $mode build from vault copying (notice failure: $failNotice)', async ({ mode, failNotice }) => {
     const copied: string[] = [];
     let dotenvLoads = 0;
     let builds = 0;
-    const onEnd: Array<(result: { errors: unknown[] }) => void> = [];
+    const onEnd: Array<(result: { errors: unknown[] }) => { errors: unknown[] } | void> = [];
     // Inject only module bindings; execute the actual configuration control flow.
     const source = readFileSync('esbuild.config.mjs', 'utf8')
       .replace(/^import .+;\n/gm, '')
       .replace("import('dotenv')", 'loadDotenv()');
     const runBuild = async () => {
       builds++;
-      for (const finish of onEnd) finish({ errors: [] });
+      const result = { errors: [] as unknown[] };
+      for (const finish of onEnd) {
+        const returned = finish(result);
+        if (returned) result.errors.push(...returned.errors);
+      }
+      expect(result.errors.length).toBe(failNotice ? 1 : 0);
     };
     const context = createContext({
-      process: { env: { OBSIDIAN_DEV_VAULT_COPY: '0', OBSIDIAN_DEV_VAULT_PATH: 'synthetic-vault' }, argv: ['', '', mode], exit: () => {} },
-      loadDotenv: async () => { dotenvLoads++; throw new Error('dotenv must not load'); },
+      process: { env: { OBSIDIAN_DEV_VAULT_COPY: failNotice ? '1' : '0', OBSIDIAN_DEV_VAULT_PATH: 'synthetic-vault' }, argv: ['', '', mode], exit: () => {} },
+      loadDotenv: async () => {
+        dotenvLoads++;
+        if (!failNotice) throw new Error('dotenv must not load');
+        return { config: () => ({}) };
+      },
       resolveDevVaultPath: () => 'synthetic-vault',
+      // Notices have their own real-build tests; this seam tests only copy control flow.
+      loadNotices: () => ({ banner: '/* synthetic notices */\n' }),
+      checkReadableNotices: () => {},
+      recordBundleNotices: () => { if (failNotice) throw new Error('synthetic notice failure'); },
       builtins: [],
       console,
       path: { join: (...parts: string[]) => parts.join('/') },
@@ -39,14 +57,14 @@ describe('build dev-vault copy safety', () => {
         mkdirSync: (target: string) => { copied.push(target); },
         copyFileSync: (_from: string, target: string) => { copied.push(target); },
       },
-      esbuild: { context: async (config: { plugins: Array<{ setup(build: { onEnd(callback: (result: { errors: unknown[] }) => void): void }): void }> }) => {
+      esbuild: { context: async (config: { plugins: Array<{ setup(build: { onEnd(callback: (result: { errors: unknown[] }) => { errors: unknown[] } | void): void }): void }> }) => {
         for (const plugin of config.plugins) plugin.setup({ onEnd: callback => { onEnd.push(callback); } });
         return { rebuild: runBuild, watch: runBuild };
       } },
     });
     await (new Script(`(async () => { ${source}\n })()`).runInContext(context) as Promise<void>);
     expect(builds).toBe(1);
-    expect(dotenvLoads).toBe(0);
+    expect(dotenvLoads).toBe(failNotice ? 1 : 0);
     expect(copied).toEqual([]);
   });
 

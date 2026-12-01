@@ -1,0 +1,58 @@
+{
+  "schemaVersion": 1,
+  "packages": [
+    {
+      "root": "node_modules/async-mutex",
+      "name": "async-mutex",
+      "version": "0.5.0",
+      "packageLicense": "MIT",
+      "noticesLicense": "MIT",
+      "bundled": true,
+      "provenance": "Direct esbuild input",
+      "sources": [{ "file": "LICENSE", "sha256": "afdf40d8e1d2478ab7ee49dfa0e75847033d59ed70c4368ddd4846f1eab2ff9e" }]
+    },
+    {
+      "root": "node_modules/dagre",
+      "name": "dagre",
+      "version": "0.8.5",
+      "packageLicense": "MIT",
+      "noticesLicense": "MIT",
+      "bundled": true,
+      "provenance": "Direct esbuild input",
+      "sources": [{ "file": "LICENSE", "sha256": "6a349742a6cb219d5a2fc8d0844f6d89a6efc62e20c664450d884fc7ff2d6015" }]
+    },
+    {
+      "root": "node_modules/graphlib",
+      "name": "graphlib",
+      "version": "2.1.8",
+      "packageLicense": "MIT",
+      "noticesLicense": "MIT AND BSD-3-Clause",
+      "bundled": true,
+      "provenance": "Direct esbuild input",
+      "sources": [
+        { "file": "LICENSE", "sha256": "6a349742a6cb219d5a2fc8d0844f6d89a6efc62e20c664450d884fc7ff2d6015" },
+        { "file": "index.js", "sha256": "107d1ad79744518779d70f536742c3e82cf767c086257b9c67d2d5c23af52138", "leadingComment": true }
+      ]
+    },
+    {
+      "root": "node_modules/lodash",
+      "name": "lodash",
+      "version": "4.18.1",
+      "packageLicense": "MIT",
+      "noticesLicense": "MIT",
+      "bundled": true,
+      "provenance": "Direct esbuild input",
+      "sources": [{ "file": "LICENSE", "sha256": "f71e8ed126b46346494aad5486874cd8f0aafe95092ed67d2e3cb6110f939abc" }]
+    },
+    {
+      "root": "node_modules/tslib",
+      "name": "tslib",
+      "version": "2.4.0",
+      "packageLicense": "0BSD",
+      "noticesLicense": "0BSD",
+      "bundled": false,
+      "provenance": "TypeScript __awaiter helper embedded in async-mutex/index.mjs; not a separate esbuild input",
+      "sources": [{ "file": "LICENSE.txt", "sha256": "210b19e543130388c68654b7497e967119ce17145f66ab7d85688fbd70f08751" }]
+    }
+  ]
+}
