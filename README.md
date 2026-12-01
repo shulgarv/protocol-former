@@ -217,6 +217,14 @@ A snippet node can point to a specific snippet file or to a directory. When it p
 
 > **Legacy JSON snippets.** Older versions stored snippets as `.json` files. These legacy files are **not converted or deleted** — they are left untouched on disk but are no longer listed, searchable, or insertable. To keep using their content, recreate them as frontmatter-backed Markdown templates and update the protocol's snippet references.
 
+## Network and privacy
+
+Local protocol authoring/execution and the opt-in synthetic demo work offline, without a plugin account. The optional Community Library uses `https://library.radiprotocol.pro` and the mirror `https://radiprotocol.pages.dev` (or your explicit HTTPS registry override) to retrieve the catalog and package contents. Library views/actions can refresh these remote resources; core note output does not require the library.
+
+**Send to the Community Library** sends the selected package, metadata and request ID by `POST /api/submit` to the chosen registry for moderation through a public GitHub pull request. **Check status** uses `GET /api/submissions/<requestId>`; opening the PR link contacts GitHub. Interrupted submissions are reconciled by GET, not automatically posted again. Public submission requires explicit consent: never include patient data or real case identifiers. Saving an export to this vault is a separate local action.
+
+Clinical note output and session drafts are not submission payloads. Review the selected package before consenting; the plugin cannot establish that user-authored protocol/snippet content is anonymized. Session answers/conclusion drafts are not saved to plugin settings or workspace recovery and do not survive restart. This client documentation does not attest to an external registry's retention, logs or privacy policy. The Community Library is not the official Obsidian Community Plugins directory.
+
 ## Where data lives
 
 - Protocol files live in the configured **Protocol folder**; snippets live in the configured **Snippet folder**.
@@ -236,7 +244,9 @@ export OBSIDIAN_DEV_VAULT_COPY=0 PROTOCOL_FORMER_TEST_PROTOCOL_PATH=
 npm run build   # strict TypeScript check, then production bundle
 npm test        # Vitest suite
 npm run check   # build, lint, tests, planning/consistency/agent-docs checks
-npm run check:release  # automated source gate: check + CSS/i18n/notices, NOT publication readiness
+npm run check:release  # automated source gate, including local readiness prerequisites; NOT publication readiness
+npm run check:readiness  # read-only local prerequisites; reports publication blockers without approving them
+npm run check:publication  # strict local preflight; intentionally exit 1 until version/retention are resolved
 npm run check:notices  # inspect the built main.js and matching local esbuild report
 npm run check:metadata  # offline source metadata validation
 ```
@@ -262,6 +272,10 @@ After an intentional dependency change, inspect its actual bundled inputs and or
 Source metadata checks explicitly allow only the pending transition for version `3.7.2`: current source minimum `1.7.2`, historical release mapping `3.7.2 → 1.5.7`. Do not rewrite that historical entry or hand-edit automatically managed versions. `npm run check:metadata:release` is the separate **strict publication metadata gate**; it intentionally fails in this unversioned source state and runs before the existing tag-workflow checks. A passing source `check:release` does not waive this gate or the pending runtime and release-readiness work.
 
 Only for a separately authorized release, use `npm version X.Y.Z` so the validated version lifecycle carries the current minimum into a new history entry and refuses conflicting historical remaps. Git tags are numeric because `.npmrc` sets an empty tag prefix. **Do not push a release tag until the retention policy is explicitly resolved:** the current workflow deletes older releases and tags, keeping only three. This series authorizes no push, tag, release, installation, or catalog submission.
+
+## Release and directory preparation
+
+Use the [release-readiness and submission checklist](RELEASE_READINESS.md) and [unsubmitted listing draft](COMMUNITY_LISTING_DRAFT.md). Local `check:readiness` verifies bounded technical/documentation prerequisites and explicitly reports unresolved publication blockers. `check:publication` fails closed for the source-only version/minimum transition and unresolved or unreviewed retention workflow. It is a **local preflight, not a remote trigger interlock**; the unchanged tag workflow still contains pruning. Native acceptance, explicit authorization, final public-artifact readback and directory review remain separate. The [dated public-history audit](.rpiv/artifacts/research/2026-12-01_pf12-release-history.md) proposes keeping all stable releases; no retention change has been applied.
 
 ## License
 

@@ -21,7 +21,9 @@
     "check": "npm run build && npm run lint && npm test && npm run check:planning && npm run check:consistency && npm run check:agent-docs",
     "notices:generate": "node scripts/check-third-party-notices.mjs --write",
     "check:notices": "node scripts/check-third-party-notices.mjs",
-    "check:release": "npm run check && npm run check:css && npm run audit:i18n && npm run check:notices"
+    "check:release": "npm run check && npm run check:css && npm run audit:i18n && npm run check:notices && npm run check:readiness",
+    "check:readiness": "node scripts/check-release-readiness.mjs",
+    "check:publication": "node scripts/check-release-readiness.mjs --publication"
   },
   "keywords": [],
   "author": "",

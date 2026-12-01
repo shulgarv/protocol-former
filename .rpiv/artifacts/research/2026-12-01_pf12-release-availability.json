@@ -1,0 +1,4894 @@
+{
+  "schema_version": 1,
+  "audit": "PF-12 release-history availability and retention proposal",
+  "repository": "shulgarv/protocol-former",
+  "baseline_commit": "9a41e489d49280d34a465acde4eca03eaed3c044",
+  "fetch": {
+    "started_at_utc": "2026-12-01T15:27:50.159938+00:00",
+    "endpoints": {
+      "releases": [
+        {
+          "url": "https://api.github.com/repos/shulgarv/protocol-former/releases?per_page=100&page=1",
+          "raw_file": "/home/hermes/.hermes/cache/scratch/pf12-2026-12-01/releases-page-1.json",
+          "status": 200,
+          "count": 3,
+          "fetched_at_utc": "2026-12-01T15:27:50.777057+00:00",
+          "link": ""
+        }
+      ],
+      "tags": [
+        {
+          "url": "https://api.github.com/repos/shulgarv/protocol-former/tags?per_page=100&page=1",
+          "raw_file": "/home/hermes/.hermes/cache/scratch/pf12-2026-12-01/tags-page-1.json",
+          "status": 200,
+          "count": 3,
+          "fetched_at_utc": "2026-12-01T15:27:51.431145+00:00",
+          "link": ""
+        }
+      ]
+    },
+    "completed_at_utc": "2026-12-01T15:27:51.431167+00:00"
+  },
+  "coverage": {
+    "releases": {
+      "pages": 1,
+      "raw_count": 3,
+      "unique_count": 3,
+      "duplicates": 0,
+      "complete": true,
+      "pagination": "Follow Link rel=next until absent; per_page=100 is a page size, not a total limit."
+    },
+    "tags": {
+      "pages": 1,
+      "raw_count": 3,
+      "unique_count": 3,
+      "duplicates": 0,
+      "complete": true,
+      "pagination": "Follow Link rel=next until absent; per_page=100 is a page size, not a total limit."
+    }
+  },
+  "versions_json_sha256": "0723bc5556d1efa18fea22b69df91b21179fd47348ad2bb272fc97afc815388b",
+  "counts": {
+    "version_mappings": 150,
+    "exact_tags_present": 3,
+    "public_releases_present": 3,
+    "stable_releases_present": 3,
+    "stable_with_required_nonempty_assets": 3,
+    "missing_exact_tags": 147,
+    "missing_public_releases": 147
+  },
+  "required_assets": [
+    "main.js",
+    "styles.css",
+    "manifest.json"
+  ],
+  "methodology": [
+    "Unauthenticated public GitHub REST GET only.",
+    "Aggregate all saved page arrays and deduplicate releases by id, tags by name.",
+    "Exact mapping/tag match; no implicit v-prefix substitution.",
+    "Stable means draft=false and prerelease=false. Asset completeness uses API metadata size>0 and state=uploaded; asset contents/download reachability not tested.",
+    "Public absence is snapshot evidence only, not proof of cause or prior existence.",
+    "No builds, runtime tests, asset downloads, catalog, vault or backend access."
+  ],
+  "compatibility_thresholds": [
+    {
+      "minAppVersion_threshold": "1.5.7",
+      "eligible_stable_version_mappings": 136,
+      "newest_declared_mapping": "3.7.2",
+      "newest_public_stable_complete_mapping": "3.7.2",
+      "native_runtime_compatibility": "Not established; historical declarations are not runtime evidence."
+    }
+  ],
+  "mappings": [
+    {
+      "version": "1.0.0",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "1.1.0",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "1.2.0",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "1.3.0",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "1.4.0",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "1.5.0",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "1.6.0",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "1.7.0",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "1.8.0",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "1.9.0",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "1.10.0",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "1.11.0",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "1.12.0",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "1.13.0",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "1.14.0",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "1.15.0-beta.1",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "1.15.0-beta.2",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "1.15.0",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "1.16.0-beta.1",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "1.16.0-beta.2",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "1.16.0-beta.3",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "1.16.0-beta.4",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "1.16.0-beta.5",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "1.16.0-beta.6",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "1.16.0-beta.7",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "1.16.0-beta.8",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "1.16.0-beta.9",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "1.16.0",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "1.17.0",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "1.17.1",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "1.17.2",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "1.17.3-beta.0",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "1.17.3",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "1.17.4",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "1.17.5",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "1.17.6",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "1.17.7",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "1.17.8",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "1.17.9",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "1.17.10",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "1.17.11",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "1.17.12",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "1.17.13",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "1.17.14",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "1.17.15",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "1.18.0",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "1.18.1",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "1.18.2",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "1.18.3",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "1.18.4",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "1.18.5",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "1.19.0",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "1.19.1",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "1.19.2",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "1.19.3",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "1.19.4",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "1.19.5",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "1.19.6",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "1.19.7",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "1.19.8",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "1.19.9",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "1.19.10",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "1.19.11",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "1.19.12",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "1.19.13",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "1.19.14",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "1.19.15",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "1.19.16",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "1.20.0",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "1.21.0",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "1.22.0-beta.0",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "1.22.0",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "1.22.1",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "1.22.2",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "1.22.3",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "1.22.4",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "1.22.5",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "1.22.6",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "1.22.7-beta.0",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "1.22.8",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "1.22.9",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "1.22.10",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "1.22.11",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "1.22.12",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "1.22.13",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "1.22.14",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "1.22.15",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "1.23.0",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "1.23.1",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "1.23.2",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "1.23.3",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "1.23.4",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "2.0.0",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "2.0.1",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "2.0.2",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "2.0.3",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "2.0.4",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "2.0.5",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "2.1.0",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "2.2.0",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "2.3.0",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "2.4.0",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "2.5.0",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "2.6.0",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "3.0.0",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "3.1.0",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "3.2.0",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "3.2.1",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "3.2.2",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "3.2.3",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "3.3.0",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "3.3.1",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "3.4.0",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "3.5.0",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "3.5.1",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "3.5.2",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "3.5.3",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "3.5.4",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "3.5.5",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "3.5.6",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "3.5.7",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "3.5.8",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "3.6.0",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "3.6.1",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "3.6.2",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "3.6.3",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "3.6.4",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "3.6.5",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "3.6.6",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "3.6.7",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "3.6.8",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "3.6.9",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "3.6.10",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "3.6.11",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "3.6.12",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "3.6.13",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "3.6.14",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "3.6.15",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "3.6.16",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "3.6.17",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "3.6.18",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "3.6.19",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "3.6.20",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "3.6.21",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "3.6.22",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "3.6.23",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "3.6.24",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": false,
+      "public_release_exists": false,
+      "stable_release_exists": false,
+      "release_url": null,
+      "required_assets": {
+        "main.js": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "styles.css": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        },
+        "manifest.json": {
+          "present": false,
+          "size_bytes": null,
+          "state": null,
+          "nonempty_uploaded": false,
+          "url": null
+        }
+      },
+      "stable_with_required_nonempty_assets": false
+    },
+    {
+      "version": "3.7.0",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": true,
+      "public_release_exists": true,
+      "stable_release_exists": true,
+      "release_url": "https://github.com/shulgarv/protocol-former/releases/tag/3.7.0",
+      "required_assets": {
+        "main.js": {
+          "present": true,
+          "size_bytes": 581584,
+          "state": "uploaded",
+          "nonempty_uploaded": true,
+          "url": "https://github.com/shulgarv/protocol-former/releases/download/3.7.0/main.js"
+        },
+        "styles.css": {
+          "present": true,
+          "size_bytes": 93743,
+          "state": "uploaded",
+          "nonempty_uploaded": true,
+          "url": "https://github.com/shulgarv/protocol-former/releases/download/3.7.0/styles.css"
+        },
+        "manifest.json": {
+          "present": true,
+          "size_bytes": 301,
+          "state": "uploaded",
+          "nonempty_uploaded": true,
+          "url": "https://github.com/shulgarv/protocol-former/releases/download/3.7.0/manifest.json"
+        }
+      },
+      "stable_with_required_nonempty_assets": true
+    },
+    {
+      "version": "3.7.1",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": true,
+      "public_release_exists": true,
+      "stable_release_exists": true,
+      "release_url": "https://github.com/shulgarv/protocol-former/releases/tag/3.7.1",
+      "required_assets": {
+        "main.js": {
+          "present": true,
+          "size_bytes": 582486,
+          "state": "uploaded",
+          "nonempty_uploaded": true,
+          "url": "https://github.com/shulgarv/protocol-former/releases/download/3.7.1/main.js"
+        },
+        "styles.css": {
+          "present": true,
+          "size_bytes": 95643,
+          "state": "uploaded",
+          "nonempty_uploaded": true,
+          "url": "https://github.com/shulgarv/protocol-former/releases/download/3.7.1/styles.css"
+        },
+        "manifest.json": {
+          "present": true,
+          "size_bytes": 301,
+          "state": "uploaded",
+          "nonempty_uploaded": true,
+          "url": "https://github.com/shulgarv/protocol-former/releases/download/3.7.1/manifest.json"
+        }
+      },
+      "stable_with_required_nonempty_assets": true
+    },
+    {
+      "version": "3.7.2",
+      "declared_minAppVersion": "1.5.7",
+      "exact_tag_exists": true,
+      "public_release_exists": true,
+      "stable_release_exists": true,
+      "release_url": "https://github.com/shulgarv/protocol-former/releases/tag/3.7.2",
+      "required_assets": {
+        "main.js": {
+          "present": true,
+          "size_bytes": 582598,
+          "state": "uploaded",
+          "nonempty_uploaded": true,
+          "url": "https://github.com/shulgarv/protocol-former/releases/download/3.7.2/main.js"
+        },
+        "styles.css": {
+          "present": true,
+          "size_bytes": 96436,
+          "state": "uploaded",
+          "nonempty_uploaded": true,
+          "url": "https://github.com/shulgarv/protocol-former/releases/download/3.7.2/styles.css"
+        },
+        "manifest.json": {
+          "present": true,
+          "size_bytes": 301,
+          "state": "uploaded",
+          "nonempty_uploaded": true,
+          "url": "https://github.com/shulgarv/protocol-former/releases/download/3.7.2/manifest.json"
+        }
+      },
+      "stable_with_required_nonempty_assets": true
+    }
+  ],
+  "unmapped_release_tags": [],
+  "unmapped_tags": [],
+  "retention_proposal": {
+    "status": "PROPOSAL ONLY; NOT IMPLEMENTED",
+    "keep": "All stable releases, exact tags and required assets indefinitely.",
+    "automatic_deletion": "None. Remove/disable prune only under separate implementation authorization.",
+    "versions_json": "Append-only; preserve all 150 historical mappings without retroactive compatibility edits.",
+    "future_publication": "Add new mappings only with verified matching stable release and nonempty required assets; set truthful supported minAppVersion after compatibility validation."
+  },
+  "blockers": []
+}
