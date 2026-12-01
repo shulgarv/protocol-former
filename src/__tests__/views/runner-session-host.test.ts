@@ -701,6 +701,62 @@ describe('RunnerSessionHost conclusion draft', () => {
     h.host.dispose();
   });
 
+  it('switches from writing-only content to visible output recovery actions', async () => {
+    const h = harness(answerGraph(), '{}', false);
+    const bound = bindEditor(h);
+    await h.host.mount(h.root as unknown as HTMLElement);
+    const saving = deferred<void>();
+    bound.save.mockImplementationOnce(() => saving.promise);
+    const warning = vi.spyOn(console, 'error').mockImplementation(() => {});
+    h.root.querySelector('.rp-answer-btn')!.dispatchEvent({ type: 'click' });
+    await flushMicrotasks();
+    expect(h.root.hasClass('rp-state-content-only')).toBe(true);
+    expect(h.root.hasClass('rp-state-actions')).toBe(false);
+    saving.reject(new Error('save failed after editor mutation'));
+    await flushMicrotasks();
+    warning.mockRestore();
+    expect(h.root.hasClass('rp-state-actions')).toBe(true);
+    expect(h.root.hasClass('rp-state-content-only')).toBe(false);
+    expect(h.root.querySelectorAll('.rp-answer-btn').map(button => button._text)).toEqual([
+      h.plugin.i18n.t('inlineRunner.retryNoteWrite'),
+      h.plugin.i18n.t('selfCheck.copyResult'),
+    ]);
+    h.root.querySelector('.rp-answer-btn')!.dispatchEvent({ type: 'click' });
+    await flushMicrotasks();
+    expect(bound.save).toHaveBeenCalledTimes(2);
+    expect(bound.editor.replaceRange).toHaveBeenCalledTimes(1);
+    expect(h.root.hasClass('rp-state-actions')).toBe(false);
+    expect(h.root.hasClass('rp-state-content-only')).toBe(true);
+    h.host.dispose();
+  });
+
+  it('shows draft recovery actions even after content-only completion', async () => {
+    const h = harness(answerGraph(), '{}', true);
+    const bound = bindEditor(h);
+    await h.host.mount(h.root as unknown as HTMLElement);
+    h.root.querySelector('.rp-answer-btn')!.dispatchEvent({ type: 'click' });
+    await flushMicrotasks();
+    expect(h.root.hasClass('rp-state-content-only')).toBe(true);
+    typeDraft(h, 'Conclusion after completion');
+    bound.save.mockRejectedValueOnce(new Error('draft save failed'));
+    const warning = vi.spyOn(console, 'error').mockImplementation(() => {});
+    await insert(h);
+    warning.mockRestore();
+    expect(h.root.hasClass('rp-state-actions')).toBe(true);
+    expect(h.root.hasClass('rp-state-content-only')).toBe(false);
+    expect(h.root.querySelectorAll('.rp-answer-btn').map(button => button._text)).toEqual([
+      h.plugin.i18n.t('runnerDraft.insert'),
+      h.plugin.i18n.t('selfCheck.copyResult'),
+    ]);
+    h.root.querySelector('.rp-answer-btn')!.dispatchEvent({ type: 'click' });
+    await flushMicrotasks();
+    expect(bound.save).toHaveBeenCalledTimes(3);
+    expect(bound.editor.replaceRange).toHaveBeenCalledTimes(2);
+    expect(h.root.hasClass('rp-state-actions')).toBe(false);
+    expect(h.root.hasClass('rp-state-content-only')).toBe(true);
+    h.host.dispose();
+  });
+
   it('retries only editor save after append rejection and later buffer edits', async () => {
     const h = harness(answerGraph(), '{}', false);
     const bound = bindEditor(h);

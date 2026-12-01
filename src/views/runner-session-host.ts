@@ -655,6 +655,7 @@ export class RunnerSessionHost {
           void this.copyRecoveryText(this.output?.getPendingText() ?? '');
         });
         this.rootEl?.toggleClass('rp-state-actions', true);
+        this.rootEl?.toggleClass('rp-state-content-only', false);
       }
       return;
     }
@@ -668,6 +669,7 @@ export class RunnerSessionHost {
         void this.copyRecoveryText(this.draftInsertionAttempt?.text ?? '');
       });
       this.rootEl?.toggleClass('rp-state-actions', true);
+      this.rootEl?.toggleClass('rp-state-content-only', false);
       return;
     }
 
