@@ -1,0 +1,82 @@
+{
+  "title": "Protocol editor - vault - Obsidian 1.15.1",
+  "versions": {
+    "node": "24.22.1",
+    "acorn": "8.18.0",
+    "ada": "4.0.0",
+    "amaro": "1.1.11",
+    "ares": "1.34.9",
+    "brotli": "1.2.0",
+    "cldr": "48.0",
+    "icu": "78.2",
+    "llhttp": "9.4.3",
+    "merve": "1.2.2",
+    "modules": "148",
+    "napi": "10",
+    "nbytes": "0.1.4",
+    "ncrypto": "0.0.1",
+    "nghttp2": "1.70.0",
+    "nghttp3": "",
+    "ngtcp2": "",
+    "openssl": "0.0.0",
+    "simdjson": "4.6.11",
+    "simdutf": "7.7.0",
+    "sqlite": "3.53.4",
+    "tz": "2026e",
+    "undici": "7.30.1",
+    "unicode": "17.0",
+    "uv": "1.52.1",
+    "uvwasi": "0.0.23",
+    "v8": "15.0.245.31-electron.0",
+    "zlib": "1.3.2.1-motley",
+    "zstd": "1.6.0",
+    "electron": "43.8.9",
+    "chrome": "150.0.7871.250"
+  },
+  "plugins": [
+    "radiprotocol"
+  ],
+  "vault": "/home/hermes/.hermes/cache/scratch/pf13-editor-20261202/vault",
+  "protocol": "Protocols/Editor-fixed3.rp.json",
+  "modalCount": 0,
+  "fault": "undefined",
+  "storeUpdate": "async update(t,e){return ht(this.app.vault,t,async()=>{let r=await this.readUnlocked(t),n=e(r);return await this.writeUnlocked(t,n),n})}",
+  "adapterWrite": "write(t,e,i){return this.queue(async()=>{let r=this.getFullPath(t);try{await this.fsPromises.writeFile(r,e,\"utf8\"),await this.applyWriteOptions(r,i)}finally{await this.reconcileInternalFile(t)}})}",
+  "assets": {
+    "main.js": {
+      "sha256": "d1ec77ec4fd8658c0a0348946c2aa3cb011c49790851c968e4915fde534b0429",
+      "bytes": 624669
+    },
+    "styles.css": {
+      "sha256": "274e0dc26b92f74204b36895c0469c729e7c62b5c5bed49a97073671d55cad37",
+      "bytes": 96426
+    },
+    "manifest.json": {
+      "sha256": "1ed10771a98db178a29054633054288437a4b8475a1f05a87188c10adba4d2ac",
+      "bytes": 274
+    }
+  },
+  "finalProtocolSha256": "6236ab159c4400bf52e400df4cf28cbbf03a8845894af91688bd0c2a62875686",
+  "managedProtocolSha256": "281c385f1fb76a69b3901f8b3a3a2c7d2d27a44b2eed6d2378a9c9bce499dafe",
+  "boundedUnsavedSentinelScan": {
+    "files": [
+      ".obsidian/app.json",
+      ".obsidian/appearance.json",
+      ".obsidian/community-plugins.json",
+      ".obsidian/core-plugins.json",
+      ".obsidian/plugins/radiprotocol/data.json",
+      ".obsidian/plugins/radiprotocol/manifest.json",
+      ".obsidian/workspace.json"
+    ],
+    "markers": [
+      "SYNTHETIC_QUESTION_DIRTY_CANCEL",
+      "SYNTHETIC_QUESTION_BACKDROP_DIRTY",
+      "SYNTHETIC_QUESTION_NEWER_C",
+      "SYNTHETIC_QUESTION_NEWER_E",
+      "SYNTHETIC_MANAGED_MUST_NOT_SAVE",
+      "SYNTHETIC_BACKDROP_CANCEL_FOCUS_DRAFT"
+    ],
+    "hits": {},
+    "scope": "Only enumerated synthetic settings/workspace JSON, not exhaustive persistence or app-shutdown guarantee"
+  }
+}

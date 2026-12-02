@@ -1,0 +1,117 @@
+
+> protocol-former@3.7.2 check:release
+> npm run check && npm run check:css && npm run audit:i18n && npm run check:notices && npm run check:readiness
+
+
+> protocol-former@3.7.2 check
+> npm run build && npm run lint && npm test && npm run check:planning && npm run check:consistency && npm run check:agent-docs
+
+
+> protocol-former@3.7.2 build
+> tsc -noEmit -skipLibCheck && node esbuild.config.mjs production
+
+
+> protocol-former@3.7.2 lint
+> eslint . --max-warnings 0 && stylelint src/styles/**/*.css
+
+
+> protocol-former@3.7.2 test
+> vitest run
+
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+ RUN  v4.1.12 /home/hermes/projects/protocol-former
+
+
+ Test Files  114 passed | 1 skipped (115)
+      Tests  2016 passed | 2 skipped (2018)
+   Start at  10:57:14
+   Duration  35.90s (transform 3.52s, setup 0ms, import 10.23s, tests 75.43s, environment 18ms)
+
+
+> protocol-former@3.7.2 check:planning
+> node scripts/check-planning-freshness.mjs
+
+Planning freshness check passed.
+
+> protocol-former@3.7.2 check:consistency
+> node scripts/check-consistency.mjs
+
+
+▸ Check 1: version surfaces
+  OK: package.json "3.7.2" ↔ manifest.json "3.7.2"
+  OK: package-lock.json mirrors package version "3.7.2"
+  NOTE: unreleased source minimum 1.7.2; published 3.7.2 history remains 1.5.7. A new authorized version is required before publication.
+  OK: source metadata valid; strict publication metadata is checked separately
+
+▸ Check 2: README split and release text
+  OK: README split invariants hold
+
+▸ Check 3: stale .planning/ references in tracked files
+  OK: no stale tracked .planning/ references (6 total reference file(s))
+
+▸ Check 4: phantom source references
+  OK: no phantom references in source
+
+▸ Check 5: stale phase anchors in TODO/FIXME
+  OK: no stale phase references in TODO/FIXME
+
+▸ Check 6: unused exports advisory
+  OK: knip reports no unused exports/files/dependencies
+
+▸ Check 7: en/ru i18n key parity
+  OK: en/ru i18n key sets match (539 keys)
+
+▸ Check 8: documented commands
+  OK: 11 commands are mentioned in both README files
+
+═══════════════════════════════════════════════
+✅ All checks passed
+
+> protocol-former@3.7.2 check:agent-docs
+> node scripts/check-agent-docs.mjs
+
+Agent guidance audit
+package.json: 3.7.2
+manifest.json: 3.7.2
+
+Agent guidance audit passed.
+
+> protocol-former@3.7.2 check:css
+> node scripts/check-css-classes.mjs
+
+CSS class drift audit (advisory)
+CSS classes: 259
+Source class tokens: 263
+Generated class prefixes: 1
+
+No potential orphaned CSS classes found.
+
+No potential missing CSS classes found.
+
+> protocol-former@3.7.2 audit:i18n
+> node scripts/audit-i18n-ui-text.mjs
+
+i18n UI text audit: PASS — no unlocalised user-facing strings detected.
+
+> protocol-former@3.7.2 check:notices
+> node scripts/check-third-party-notices.mjs
+
+Third-party notices verified in main.js: node_modules/async-mutex, node_modules/dagre, node_modules/graphlib, node_modules/lodash; SHA-256 d1ec77ec4fd8658c0a0348946c2aa3cb011c49790851c968e4915fde534b0429
+
+> protocol-former@3.7.2 check:readiness
+> node scripts/check-release-readiness.mjs
+
+NOTE: unreleased source minimum 1.7.2; published 3.7.2 history remains 1.5.7. A new authorized version is required before publication.
+Asset main.js: 624669 bytes; SHA-256 d1ec77ec4fd8658c0a0348946c2aa3cb011c49790851c968e4915fde534b0429
+Asset styles.css: 96426 bytes; SHA-256 274e0dc26b92f74204b36895c0469c729e7c62b5c5bed49a97073671d55cad37
+Asset manifest.json: 274 bytes; SHA-256 1ed10771a98db178a29054633054288437a4b8475a1f05a87188c10adba4d2ac
+Built-bundle notices: verified with matching local esbuild report.
+Release retention verified: keep all stable releases, exact tags and assets; no pruning; overwrite_files=false.
+Local prerequisites passed — NOT publication readiness.
+Publication BLOCKED: versions.json[3.7.2] must equal manifest minAppVersion 1.7.2; source-only transition is not publishable
+Native acceptance: OPEN / not evaluated here (minimum/current host, keyboard/focus, screen reader, multi-editor/sync).
+Owner authorization, native acceptance, fresh public asset/history verification and catalogue review remain separate; see RELEASE_READINESS.md.
+Read-only local preflight; not a remote trigger interlock. No build, copy, network, version, tag, release or workflow mutation.

@@ -1,0 +1,22 @@
+
+> protocol-former@3.7.2 check:release
+> npm run check && npm run check:css && npm run audit:i18n && npm run check:notices && npm run check:readiness
+
+
+> protocol-former@3.7.2 check
+> npm run build && npm run lint && npm test && npm run check:planning && npm run check:consistency && npm run check:agent-docs
+
+
+> protocol-former@3.7.2 build
+> tsc -noEmit -skipLibCheck && node esbuild.config.mjs production
+
+
+> protocol-former@3.7.2 lint
+> eslint . --max-warnings 0 && stylelint src/styles/**/*.css
+
+
+/home/hermes/projects/protocol-former/.rpiv/artifacts/validation/2026-12-02_pf13-toggle-state-isolation/fixture/main.js
+  0:0  error  Parsing error: /home/hermes/projects/protocol-former/.rpiv/artifacts/validation/2026-12-02_pf13-toggle-state-isolation/fixture/main.js was not found by the project service. Consider either including it in the tsconfig.json or including it in allowDefaultProject
+
+✖ 1 problem (1 error, 0 warnings)
+

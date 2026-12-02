@@ -1,0 +1,38 @@
+check_editor_lifecycle.py exit 0
+check_editor_rejection_only.py exit 0
+check_editor_gated_recheck.py exit 0
+check_editor_child.py exit 0
+check_editor_readonly.py exit 0
+{
+  "run": "accepted",
+  "protocol": "Protocols/Editor-final.rp.json",
+  "steps": [
+    {
+      "script": "check_editor_lifecycle.py",
+      "exit": 0
+    },
+    {
+      "script": "check_editor_rejection_only.py",
+      "exit": 0
+    },
+    {
+      "script": "check_editor_gated_recheck.py",
+      "exit": 0
+    },
+    {
+      "script": "check_editor_child.py",
+      "exit": 0
+    },
+    {
+      "script": "check_editor_readonly.py",
+      "exit": 0
+    }
+  ],
+  "uniquePassObservations": 28,
+  "byArea": {
+    "question": 16,
+    "snippet": 8,
+    "managed": 4
+  },
+  "limits": "Bounded EN node-editor checks, not full PF13, real screen reader, physical sync or minimum-host compatibility"
+}

@@ -1,0 +1,72 @@
+"""Native child snippet picker keyboard, pointer-origin, selection/focus."""
+from editor_host import *
+with host() as p:
+    m=open_node(p,'s')
+    p.wait_for_timeout(650)
+    before=sha()
+    browse=m.get_by_role('button',name='Browse…',exact=True)
+    browse.click()
+    child=p.locator(CHILD)
+    search=child.locator('.rp-stp-search-input')
+    search.wait_for()
+    p.wait_for_function('document.activeElement?.classList.contains("rp-stp-search-input")')
+    assert search.evaluate('e=>e.isActiveElement()')
+    child.locator('.rp-stp-folder-row,.rp-stp-file-row').first.wait_for()
+    nodes=ax(p,'snippet-child-initial')
+    assert any(n['role']=='dialog' and n['name']=='Choose snippet target' for n in nodes)
+    assert any(n['role']=='group' and n['name']=='Snippet target' for n in nodes)
+    assert any(n['role'] in ['textbox','searchbox'] and n['name'] for n in nodes)
+    record('snippet/child-named-dialog-and-target-group-initial-search-focus',{'focus':focus(p),'hash':sha()})
+    p.keyboard.press('Tab')
+    assert child.locator('.rp-stp-row-highlighted').evaluate('e=>e===document.activeElement')
+    p.keyboard.press('Shift+Tab')
+    assert search.evaluate('e=>e===document.activeElement')
+    record('snippet/child-tab-search-row-reverse-handoff',{'focus':focus(p)})
+    p.keyboard.press('Escape')
+    child.wait_for(state='detached')
+    p.wait_for_function('''() => document.activeElement?.textContent==='Browse…' ''')
+    assert browse.evaluate('e=>e.isActiveElement()')
+    assert m.count()==1 and p.locator(CONFIRM).count()==0 and sha()==before
+    record('snippet/child-escape-before-parent-and-browse-focus-return',{'focus':focus(p),'hash':sha()})
+
+    browse.click()
+    search.wait_for()
+    p.wait_for_function('document.activeElement?.classList.contains("rp-stp-search-input")')
+    box=search.bounding_box()
+    p.mouse.move(box['x']+15,box['y']+12)
+    p.mouse.down()
+    p.mouse.move(8,8,steps=8)
+    p.mouse.up()
+    assert child.count()==1 and m.count()==1 and p.locator(CONFIRM).count()==0
+    record('snippet/child-inside-pointer-release-backdrop-does-not-close',{'hash':sha(),'focus':focus(p)})
+    p.mouse.click(8,8)
+    child.wait_for(state='detached')
+    p.wait_for_function('''() => document.activeElement?.textContent==='Browse…' ''')
+    assert m.count()==1 and p.locator(CONFIRM).count()==0 and sha()==before
+    record('snippet/child-genuine-backdrop-closes-only-child-browse-focus',{'focus':focus(p),'hash':sha()})
+
+    browse.click()
+    search.wait_for()
+    search.fill('Beta')
+    p.wait_for_function('''() => {let rows=[...document.querySelectorAll('.rp-stp-file-row')];return rows.length===1&&rows[0].textContent.includes('Beta');}''')
+    assert search.evaluate('e=>e.isActiveElement()')
+    p.keyboard.press('ArrowDown')
+    assert 'Beta' in child.locator('.rp-stp-row-highlighted').inner_text()
+    p.keyboard.press('Enter')
+    child.wait_for(state='detached')
+    p.wait_for_function('''() => document.activeElement?.textContent==='Browse…' ''')
+    assert m.locator('.rp-protocol-editor-snippet-target-path').inner_text()=='Beta.md'
+    assert value('s','snippetPath')=='Alpha.md' and sha()==before
+    record('snippet/native-search-arrow-enter-selection-is-draft-only',{'summary':'Beta.md','saved':value('s','snippetPath'),'focus':focus(p),'hash':sha()})
+    p.keyboard.press('Escape')
+    p.locator(CONFIRM).wait_for()
+    p.locator(CONFIRM).get_by_role('button',name='Cancel',exact=True).click()
+    assert m.locator('.rp-protocol-editor-snippet-target-path').inner_text()=='Beta.md'
+    assert browse.evaluate('e=>e===document.activeElement')
+    assert sha()==before
+    record('snippet/selected-target-dirty-confirm-cancel-preserves-selection',{'hash':sha(),'focus':focus(p)})
+    m.get_by_role('button',name='Save',exact=True).click()
+    m.wait_for(state='detached')
+    f=assert_node_focus(p,'s')
+    assert value('s','snippetPath')=='Beta.md' and value('s','subfolderPath') is None
+    record('snippet/selected-file-save-and-node-focus-return',{'hash':sha(),'saved':value('s','snippetPath'),'focus':f})

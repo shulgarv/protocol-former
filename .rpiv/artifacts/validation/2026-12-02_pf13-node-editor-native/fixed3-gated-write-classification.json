@@ -1,0 +1,10 @@
+{
+  "attempts": 1,
+  "successful": 1,
+  "operations": [
+    {
+      "kind": "node-edit",
+      "q": "SYNTHETIC_QUESTION_GATED_D"
+    }
+  ]
+}

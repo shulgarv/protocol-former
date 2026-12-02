@@ -1,0 +1,6 @@
+{
+  "path": "Protocols/library/synthetic/1-0-0/Managed.rp.json",
+  "hash": "281c385f1fb76a69b3901f8b3a3a2c7d2d27a44b2eed6d2378a9c9bce499dafe",
+  "matchesOriginalSeed": true,
+  "fixtureSetup": "Recreated via public vault APIs after startup recovery; no installed marker, managed-path guard only"
+}

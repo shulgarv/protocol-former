@@ -1,0 +1,23 @@
+{
+  "assets": {
+    "main.js": "60fc639f1fb9017c042ade1380c1c7b1c32743aadd3030a99707de50fefaab9f",
+    "styles.css": "274e0dc26b92f74204b36895c0469c729e7c62b5c5bed49a97073671d55cad37",
+    "manifest.json": "1ed10771a98db178a29054633054288437a4b8475a1f05a87188c10adba4d2ac"
+  },
+  "files": {
+    "Protocols/Editor.rp.json": "1e13892f4a26227589c0aee2089c0b5deffcd4f276f5b5fccebe33358deeb6c3",
+    "Protocols/library/synthetic/1-0-0/Managed.rp.json": "281c385f1fb76a69b3901f8b3a3a2c7d2d27a44b2eed6d2378a9c9bce499dafe",
+    "Snippets/Alpha.md": "f181ddbd9140268c55052217d856b358f844ff79821aa6e44b22871a65b17056",
+    "Snippets/Beta.md": "592e00b5d5e03c9042359d1af466fbd8daae768e936a28eb58293f9827c54240",
+    "Snippets/Group/Gamma.md": "d5969d45515505d14c377693c6b0976787b2b2d4c06b657a92596f8b233be468"
+  },
+  "settings": {
+    "snippetFolderPath": "Snippets",
+    "protocolFolderPath": "Protocols",
+    "locale": "en",
+    "textSeparator": "newline",
+    "libraryRegistryUrl": "",
+    "textExpansionEnabled": false,
+    "textExpansionPhrases": []
+  }
+}

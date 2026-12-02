@@ -1,0 +1,72 @@
+{
+  "phase": "after",
+  "result": "PASS",
+  "focusAfterCancel": {
+    "tag": "BUTTON",
+    "id": "",
+    "cls": "rp-protocol-editor-modal-close",
+    "text": "✕",
+    "nodeId": null,
+    "hostActive": true,
+    "inParent": true,
+    "html": "<button class=\"rp-protocol-editor-modal-close\" aria-label=\"Close\">✕</button>"
+  },
+  "fileHashUnchanged": "c35f98d3f67d1f75aac0ca6d3e8f5b681e1d58af88efa3b3c9d20ae82fa91cdd",
+  "draftRetained": true,
+  "focusedAX": [
+    {
+      "role": "RootWebArea",
+      "name": "Protocol editor - vault - Obsidian 1.15.1",
+      "properties": [
+        {
+          "name": "focusable",
+          "value": {
+            "type": "booleanOrUndefined",
+            "value": true
+          }
+        },
+        {
+          "name": "focused",
+          "value": {
+            "type": "booleanOrUndefined",
+            "value": true
+          }
+        },
+        {
+          "name": "url",
+          "value": {
+            "type": "string",
+            "value": "app://obsidian.md/index.html"
+          }
+        }
+      ]
+    },
+    {
+      "role": "button",
+      "name": "Close",
+      "properties": [
+        {
+          "name": "invalid",
+          "value": {
+            "type": "token",
+            "value": "false"
+          }
+        },
+        {
+          "name": "focusable",
+          "value": {
+            "type": "booleanOrUndefined",
+            "value": true
+          }
+        },
+        {
+          "name": "focused",
+          "value": {
+            "type": "booleanOrUndefined",
+            "value": true
+          }
+        }
+      ]
+    }
+  ]
+}

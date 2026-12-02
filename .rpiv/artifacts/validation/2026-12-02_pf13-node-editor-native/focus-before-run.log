@@ -1,0 +1,65 @@
+{
+  "phase": "before",
+  "result": "OBSERVED_DEFECT",
+  "focusAfterCancel": {
+    "tag": "DIV",
+    "id": "",
+    "cls": "rp-protocol-editor-modal-backdrop",
+    "text": "Edit Node✕Question textLoopDisplay orderDrag chips to reorder this question's options as they appear",
+    "nodeId": null,
+    "hostActive": true,
+    "inParent": false,
+    "html": "<div class=\"rp-protocol-editor-modal-backdrop\" tabindex=\"-1\"><div class=\"rp-protocol-editor-modal\" role=\"dialog\" aria-modal=\"true\" aria-labelledby=\"rp-node-editor-title-52\" tabindex=\"-1\"><div class=\"rp-protocol-editor-modal-header\"><h3 id=\"rp-node-editor-title-52\">Edit Node</h3><button class=\"rp-protocol-editor-modal-close\" aria-label=\"Close\">✕</button></div><div class=\"rp-protocol-editor-modal-bo"
+  },
+  "fileHashUnchanged": "0994d5225db8b8008fbca5daf12ae47669cd4e14d02f317226fe3544db7155f8",
+  "draftRetained": true,
+  "focusedAX": [
+    {
+      "role": "RootWebArea",
+      "name": "Protocol editor - vault - Obsidian 1.15.1",
+      "properties": [
+        {
+          "name": "focusable",
+          "value": {
+            "type": "booleanOrUndefined",
+            "value": true
+          }
+        },
+        {
+          "name": "focused",
+          "value": {
+            "type": "booleanOrUndefined",
+            "value": true
+          }
+        },
+        {
+          "name": "url",
+          "value": {
+            "type": "string",
+            "value": "app://obsidian.md/index.html"
+          }
+        }
+      ]
+    },
+    {
+      "role": "generic",
+      "name": "Edit Node",
+      "properties": [
+        {
+          "name": "focusable",
+          "value": {
+            "type": "booleanOrUndefined",
+            "value": true
+          }
+        },
+        {
+          "name": "focused",
+          "value": {
+            "type": "booleanOrUndefined",
+            "value": true
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "root": "/home/hermes/.hermes/cache/scratch/pf13-editor-20261202",
+  "pid": 303094,
+  "xvfbPid": 303090,
+  "display": "1",
+  "archiveSha256": "acc219e57e2630c4936e7655126572b62167ea02c2e66f8c25c948ad072b4e70",
+  "args": [
+    "/home/hermes/.hermes/cache/scratch/pf13-native-20261201/host-current/obsidian-1.15.1-arm64/obsidian",
+    "--user-data-dir=/home/hermes/.hermes/cache/scratch/pf13-editor-20261202/config/obsidian",
+    "--remote-debugging-address=127.0.0.1",
+    "--remote-debugging-port=9233",
+    "--disable-gpu",
+    "--no-first-run",
+    "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost"
+  ]
+}

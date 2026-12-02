@@ -1,0 +1,161 @@
+{
+  "before": {
+    "schema": "radiprotocol.protocol",
+    "version": 1,
+    "id": "pf13-editor-final-synthetic",
+    "title": "Synthetic editor matrix",
+    "createdAt": "2026-12-02T07:38:09.299265+00:00",
+    "updatedAt": "2026-12-02T08:02:48.577Z",
+    "nodes": [
+      {
+        "id": "start",
+        "kind": "start",
+        "x": 0,
+        "y": 0,
+        "width": 240,
+        "height": 100,
+        "fields": {}
+      },
+      {
+        "id": "q",
+        "kind": "question",
+        "x": 300,
+        "y": 0,
+        "width": 240,
+        "height": 100,
+        "fields": {
+          "questionText": "SYNTHETIC_QUESTION_FOOTER_SAVE"
+        },
+        "color": "rgba(33, 150, 243, 0.24)",
+        "text": "SYNTHETIC_QUESTION_FOOTER_SAVE"
+      },
+      {
+        "id": "a",
+        "kind": "answer",
+        "x": 300,
+        "y": 200,
+        "width": 240,
+        "height": 100,
+        "fields": {
+          "displayLabel": "Synthetic answer",
+          "answerText": "SYNTHETIC_ANSWER_BASE",
+          "freeText": false
+        }
+      },
+      {
+        "id": "s",
+        "kind": "snippet",
+        "x": 600,
+        "y": 0,
+        "width": 240,
+        "height": 100,
+        "fields": {
+          "snippetLabel": "SYNTHETIC_SNIPPET_BASE",
+          "snippetPath": "Alpha.md"
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "e0",
+        "fromNodeId": "start",
+        "toNodeId": "q"
+      },
+      {
+        "id": "e1",
+        "fromNodeId": "q",
+        "toNodeId": "a"
+      },
+      {
+        "id": "e2",
+        "fromNodeId": "a",
+        "toNodeId": "s"
+      }
+    ],
+    "viewport": {
+      "x": 0,
+      "y": 0,
+      "zoom": 1
+    }
+  },
+  "after": {
+    "schema": "radiprotocol.protocol",
+    "version": 1,
+    "id": "pf13-editor-final-synthetic",
+    "title": "Synthetic editor matrix",
+    "createdAt": "2026-12-02T07:38:09.299265+00:00",
+    "updatedAt": "2026-12-02T08:02:48.577Z",
+    "nodes": [
+      {
+        "id": "start",
+        "kind": "start",
+        "x": 0,
+        "y": 0,
+        "width": 240,
+        "height": 100,
+        "fields": {}
+      },
+      {
+        "id": "q",
+        "kind": "question",
+        "x": 300,
+        "y": 0,
+        "width": 240,
+        "height": 100,
+        "fields": {
+          "questionText": "SYNTHETIC_QUESTION_FOOTER_SAVE"
+        },
+        "color": "rgba(33, 150, 243, 0.24)",
+        "text": "SYNTHETIC_QUESTION_FOOTER_SAVE"
+      },
+      {
+        "id": "a",
+        "kind": "answer",
+        "x": 300,
+        "y": 200,
+        "width": 240,
+        "height": 100,
+        "fields": {
+          "displayLabel": "Synthetic answer",
+          "answerText": "SYNTHETIC_ANSWER_BASE",
+          "freeText": false
+        }
+      },
+      {
+        "id": "s",
+        "kind": "snippet",
+        "x": 600,
+        "y": 0,
+        "width": 240,
+        "height": 100,
+        "fields": {
+          "snippetLabel": "SYNTHETIC_SNIPPET_BASE",
+          "snippetPath": "Alpha.md"
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "e0",
+        "fromNodeId": "start",
+        "toNodeId": "q"
+      },
+      {
+        "id": "e1",
+        "fromNodeId": "q",
+        "toNodeId": "a"
+      },
+      {
+        "id": "e2",
+        "fromNodeId": "a",
+        "toNodeId": "s"
+      }
+    ],
+    "viewport": {
+      "x": 0,
+      "y": 0,
+      "zoom": 1
+    }
+  },
+  "changedKeys": []
+}

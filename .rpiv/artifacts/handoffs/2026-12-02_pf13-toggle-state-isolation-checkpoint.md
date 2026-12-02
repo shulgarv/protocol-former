@@ -9,7 +9,7 @@ status: PF13-partial-stock-host-state-cause-isolated-no-workaround
 
 # Protocol Former — stock ToggleComponent isolation checkpoint
 
-**Latest entry point.** [Validation](../validation/2026-12-02_pf13-toggle-state-isolation.md), [durable evidence/reproduction notes](../validation/2026-12-02_pf13-toggle-state-isolation/README.md), [plan](../plans/2026-12-02_pf13-toggle-state-isolation.md), [previous name milestone](2026-12-02_pf13-settings-accessible-names-checkpoint.md), [readiness](../../../RELEASE_READINESS.md).
+**Historical checkpoint; next step completed in [node-editor native checkpoint](2026-12-02_pf13-node-editor-native-checkpoint.md).** [Validation](../validation/2026-12-02_pf13-toggle-state-isolation.md), [durable evidence/reproduction notes](../validation/2026-12-02_pf13-toggle-state-isolation/README.md), [plan](../plans/2026-12-02_pf13-toggle-state-isolation.md), [previous name milestone](2026-12-02_pf13-settings-accessible-names-checkpoint.md), [readiness](../../../RELEASE_READINESS.md).
 
 ## Completed requested next step
 

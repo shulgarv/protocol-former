@@ -1,0 +1,35 @@
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+ RUN  v4.1.12 /home/hermes/projects/protocol-former
+
+ ❯ src/__tests__/views/protocol-editor-keyboard.test.ts (107 tests | 4 failed) 330ms
+     × returns focus inside the node dialog after backdrop-origin confirmation cancel 16ms
+     × returns focus inside the node dialog after backdrop-origin confirmation escape 3ms
+     × returns focus inside the node dialog after detached-origin confirmation cancel 2ms
+     × returns focus inside the node dialog after detached-origin confirmation escape 13ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/__tests__/views/protocol-editor-keyboard.test.ts > openEditModal — Answer free-text authoring > returns focus inside the node dialog after backdrop-origin confirmation cancel
+ FAIL  src/__tests__/views/protocol-editor-keyboard.test.ts > openEditModal — Answer free-text authoring > returns focus inside the node dialog after backdrop-origin confirmation escape
+ FAIL  src/__tests__/views/protocol-editor-keyboard.test.ts > openEditModal — Answer free-text authoring > returns focus inside the node dialog after detached-origin confirmation cancel
+ FAIL  src/__tests__/views/protocol-editor-keyboard.test.ts > openEditModal — Answer free-text authoring > returns focus inside the node dialog after detached-origin confirmation escape
+AssertionError: expected "vi.fn()" to be called 2 times, but got 1 times
+ ❯ src/__tests__/views/protocol-editor-keyboard.test.ts:1219:27
+    1217|       expect(close.focus).toHaveBeenCalledOnce(); // initial focus only
+    1218|     } else {
+    1219|       expect(close.focus).toHaveBeenCalledTimes(2); // initial + safe …
+       |                           ^
+    1220|       expect(field.focus).not.toHaveBeenCalled();
+    1221|     }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯
+
+
+ Test Files  1 failed | 2 passed (3)
+      Tests  4 failed | 122 passed (126)
+   Start at  10:53:48
+   Duration  1.22s (transform 1.40s, setup 0ms, import 1.83s, tests 363ms, environment 0ms)
+

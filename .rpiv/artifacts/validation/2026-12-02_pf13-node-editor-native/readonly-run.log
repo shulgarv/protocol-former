@@ -1,0 +1,14 @@
+Traceback (most recent call last):
+  File "/home/hermes/.hermes/cache/scratch/pf13-editor-20261202/check_editor_readonly.py", line 4, in <module>
+    original=sha(MANAGED)
+             ^^^^^^^^^^^^
+  File "/home/hermes/.hermes/cache/scratch/pf13-editor-20261202/editor_host.py", line 34, in sha
+    return hashlib.sha256((VAULT/path).read_bytes()).hexdigest()
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hermes/.local/share/uv/python/cpython-3.11.15-linux-aarch64-gnu/lib/python3.11/pathlib.py", line 1050, in read_bytes
+    with self.open(mode='rb') as f:
+         ^^^^^^^^^^^^^^^^^^^^
+  File "/home/hermes/.local/share/uv/python/cpython-3.11.15-linux-aarch64-gnu/lib/python3.11/pathlib.py", line 1044, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/home/hermes/.hermes/cache/scratch/pf13-editor-20261202/vault/Protocols/library/synthetic/1-0-0/Managed.rp.json'
