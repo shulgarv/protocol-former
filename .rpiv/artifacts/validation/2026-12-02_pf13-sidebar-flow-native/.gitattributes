@@ -1,0 +1,2 @@
+# Preserve verbatim captured stdout/stderr in this evidence bundle.
+*.log -whitespace

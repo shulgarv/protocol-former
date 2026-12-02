@@ -1,0 +1,19 @@
+{
+  "run": "pf13-sidebar-flow.8ZUh7A",
+  "source": "78fd41307b04c91c4ce837091996217b23789e5a",
+  "archiveSha": "acc219e57e2630c4936e7655126572b62167ea02c2e66f8c25c948ad072b4e70",
+  "assets": {
+    "main.js": "1dd79ccfa8e0b469561811f551ac22a030d00ae2687676e215eda3a3f6af618b",
+    "manifest.json": "1ed10771a98db178a29054633054288437a4b8475a1f05a87188c10adba4d2ac",
+    "styles.css": "274e0dc26b92f74204b36895c0469c729e7c62b5c5bed49a97073671d55cad37"
+  },
+  "planned": [
+    "ordinary-launch",
+    "clean-completion",
+    "explicit-start",
+    "entry-and-history",
+    "loop-empty-and-multiline",
+    "file-snippet-fill",
+    "dirty-completion"
+  ]
+}

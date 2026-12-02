@@ -1,0 +1,29 @@
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+ RUN  v4.1.12 /home/hermes/projects/protocol-former
+
+ ❯ src/__tests__/views/runner-session-host.test.ts (78 tests | 1 failed | 77 skipped) 31ms
+     × offers clickable Redo after Back returns to an explicit free-text start without rewriting the note 28ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/__tests__/views/runner-session-host.test.ts > RunnerSessionHost note deltas and snippets > offers clickable Redo after Back returns to an explicit free-text start without rewriting the note
+AssertionError: expected null not to be null
+ ❯ src/__tests__/views/runner-session-host.test.ts:939:22
+    937|     expect(h.root.querySelector('.rp-skip-btn')).toBeNull();
+    938|     const redo = h.root.querySelector('.rp-step-redo-btn');
+    939|     expect(redo).not.toBeNull();
+       |                      ^
+    940|     redo!.dispatchEvent({ type: 'click' });
+    941|     await flushMicrotasks();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 77 skipped (78)
+   Start at  21:18:58
+   Duration  798ms (transform 503ms, setup 0ms, import 597ms, tests 31ms, environment 0ms)
+

@@ -1,0 +1,7 @@
+# PF-13 native sidebar Runner flow — frozen evidence
+
+See the [validation report](../2026-12-02_pf13-sidebar-flow-native.md). These are genuine outputs from the bounded run on Obsidian 1.15.1 with synthetic data. `identity.json` pins the plugin source and all three asset hashes. `results.jsonl` and `native-run.log` must agree exactly; failed/exploratory runs are separate under `diagnostics/`.
+
+Run `python3 verify_evidence.py` here for hash, ZIP CRC, count, ledger, selected raw AX and byte-level note checks. `python3 verify_evidence.py --git-commit HEAD` also compares every frozen file with its Git blob. The verifier is standard-library, offline and read-only; it does not rerun native acceptance.
+
+`native_sidebar_flow.py` is the recorded native driver. It needs the official ARM64 archive/extraction and scratch Playwright venv from the [original isolated setup](../2026-12-01_pf13-native-acceptance.md), the sibling [close milestone launcher](../2026-12-02_pf13-runner-close-native/native_close.py), a safe local `npm run build`, an unused loopback CDP port and a fresh `$TMPDIR/pf13-sidebar-flow.*` directory argument. Set `PYTHONDONTWRITEBYTECODE=1` to avoid writing a Python import cache to the evidence tree. Do not execute it against a user vault. The only copied plugin files are `main.js`, `styles.css`, and `manifest.json`, only into that fresh synthetic vault. In the archived run, commands/actions were driven by native mouse/key input; app API calls prepared the test note and inspected runtime/buffer state. AX is not a screen reader.

@@ -1,0 +1,19 @@
+{
+  "notes": {
+    "ordinary": "Sidebar ordinary.md",
+    "fromNode": "Sidebar explicit node.md"
+  },
+  "base": {
+    "ordinary": "SYNTHETIC_BASE_ordinary_pf13-sidebar-flow.OaNKKN\n",
+    "fromNode": "SYNTHETIC_BASE_fromNode_pf13-sidebar-flow.OaNKKN\n"
+  },
+  "expected": {
+    "ordinary": "SYNTHETIC_BASE_ordinary_pf13-sidebar-flow.OaNKKN\nSYNTHETIC_ORDINARY_END",
+    "fromNode": "SYNTHETIC_BASE_fromNode_pf13-sidebar-flow.OaNKKN\nSYNTHETIC_ENTRY_LINE_1\nSYNTHETIC_ENTRY_LINE_2\nSYNTHETIC_LOOP_LINE_1\nSYNTHETIC_LOOP_LINE_2\nSNIPPET SYNTHETIC_FIELD_VALUE END\nSYNTHETIC_FINAL_END"
+  },
+  "inputs": {
+    "Protocols/PF13 Synthetic Sidebar Flow.rp.json": "6bb8eefd9171557c55657166cd29307c2ed7c08409cafb3cf0951cdf1371088e",
+    "Snippets/PF13 sidebar.md": "7ad2261e96cda1ed22bfa386ac803ea8a74cddf5d691f58954f605bf903dfd4e"
+  },
+  "run": "pf13-sidebar-flow.OaNKKN"
+}
