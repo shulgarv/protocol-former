@@ -1,0 +1,2 @@
+# Preserve raw driver/check/host log bytes, including terminal whitespace.
+*.log -whitespace

@@ -1,0 +1,15 @@
+{
+  "tree": {
+    "Collision Protocols wegfqb/Protocol Former demo.rp.json": "391c2325b3139af479e6176115367a5aac0773b1d5d437d76ef3828e8c45560c",
+    "Offline Protocols wegfqb/Protocol Former demo.rp.json": "6e0d2cd4d69689bfacf9d757241ee0c963929468dc5d9afcae5d3fddcdc9bf09",
+    "PF13 Onboarding Other wegfqb.md": "2b17cb3a62f46bae33abf97d96639b5dc8e8906828d12d6047605a14af232c35",
+    "PF13 Onboarding Target wegfqb.md": "17ce02f44fb055c85acf78e4c20f5e8eb2f8adb4fc8d0961d7bd48d027eddb75",
+    "Protocol Former demo.md": "39edb268fe6c8ccc95f5836b130bc561cb550fbf2ad6d2319a99f711ff212344"
+  },
+  "settingsSha256": "6de6ffe21750ea8320e16c8bddd4993a7506d3badf3647c51731859098c56b6a",
+  "installedAssets": {
+    "main.js": "ba1ee5fe7e48e0aff4244d316cd563c471e546686555276b1b399263506300b1",
+    "manifest.json": "1ed10771a98db178a29054633054288437a4b8475a1f05a87188c10adba4d2ac",
+    "styles.css": "274e0dc26b92f74204b36895c0469c729e7c62b5c5bed49a97073671d55cad37"
+  }
+}

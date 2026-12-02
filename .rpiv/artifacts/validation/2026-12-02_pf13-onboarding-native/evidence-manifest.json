@@ -1,0 +1,138 @@
+{
+  "run": "wegfqb",
+  "testedCommit": "2be40a2d23fb8adb61638e084d8ec79a1f888b88",
+  "files": {
+    ".gitattributes": {
+      "bytes": 93,
+      "sha256": "8756a5608f24c868f6de7d3b88a8e76b126d23708fb4025883ae6888b2dc3022"
+    },
+    "README.md": {
+      "bytes": 2371,
+      "sha256": "bcc2582eb536fd948c1b240bc79de66887135369479c022f6991e5336f6637af"
+    },
+    "check-publication.log": {
+      "bytes": 1300,
+      "sha256": "554cd8b25bd2340cfa262bc5c2f833cc41bd8b19b5c676ee259982f063baad94"
+    },
+    "check-release.log": {
+      "bytes": 4695,
+      "sha256": "efadc71c0fcb205fa31c529fbfe13540e42e310cda46ed795d042821fa5f6c8c"
+    },
+    "child-picker.png": {
+      "bytes": 58372,
+      "sha256": "566b610c1804b92152c01e73858509f0c33d2ec2b58402d1f19fde32cc50a446"
+    },
+    "collision-original.json": {
+      "bytes": 1238,
+      "sha256": "391c2325b3139af479e6176115367a5aac0773b1d5d437d76ef3828e8c45560c"
+    },
+    "configured-direct-picker.png": {
+      "bytes": 46444,
+      "sha256": "a77197e7d1b261e82ed1e0b2133759e20706cf5ef3214e3e2163a1ff731be3dc"
+    },
+    "created-demo.json": {
+      "bytes": 1224,
+      "sha256": "6e0d2cd4d69689bfacf9d757241ee0c963929468dc5d9afcae5d3fddcdc9bf09"
+    },
+    "diagnostics.zip": {
+      "bytes": 243732,
+      "sha256": "3089dcea88f382b449809a84d387a8f8619f247bfc4b10b03eb237412b198fa2"
+    },
+    "empty-folder-before-opt-in.png": {
+      "bytes": 71581,
+      "sha256": "2bb259f08046a7f039bc4fec45340448da1ef339f2ae31cd6f94d055c9d0a0df"
+    },
+    "final-settings.json": {
+      "bytes": 542,
+      "sha256": "6de6ffe21750ea8320e16c8bddd4993a7506d3badf3647c51731859098c56b6a"
+    },
+    "final-tree.json": {
+      "bytes": 567,
+      "sha256": "dd4b2da6ad8c15331d50fc24399c926141df340423058fd46d3b1ff958505a92"
+    },
+    "first-output.md": {
+      "bytes": 84,
+      "sha256": "17ce02f44fb055c85acf78e4c20f5e8eb2f8adb4fc8d0961d7bd48d027eddb75"
+    },
+    "fixture.json": {
+      "bytes": 617,
+      "sha256": "a4bfeb7cfeb83f597e54ca3dad42d6432e0e689d14743116a14cd966b24b9eab"
+    },
+    "focused.log": {
+      "bytes": 598,
+      "sha256": "a10c02b9eb543881ae8eb1d345e23af701a3ac0ae84a852c63179c2cc4ab18c6"
+    },
+    "fresh-exit.json": {
+      "bytes": 134,
+      "sha256": "383e6df82291b3230cedbe344f199a964ace069f0e0fbb37541305a38ce22fa1"
+    },
+    "fresh-host.json": {
+      "bytes": 735,
+      "sha256": "f4e16b307987003d1c59a26dbca427e800506723bd4f4f56875a6229a99c6117"
+    },
+    "fresh-launch.json": {
+      "bytes": 882,
+      "sha256": "f8af957e9cf8cb55385de5f0bfc7c1396b61bb78fd0398b55fba76a73d5d79be"
+    },
+    "fresh-obsidian.log": {
+      "bytes": 443,
+      "sha256": "dc58d44f1ea45cef08c029b853e0c75a279e34d91c202321010db43c8c051568"
+    },
+    "fresh-xvfb.log": {
+      "bytes": 132,
+      "sha256": "09af44186174436345e3e1e8877555c5d6aaa892a7414425cd9c2d8bfea148e7"
+    },
+    "identity.json": {
+      "bytes": 787,
+      "sha256": "43600f0ad1e43271648b035db7aafbb4b467a3a3341a66e80dc3d7f00de33fb1"
+    },
+    "initial-tree.json": {
+      "bytes": 311,
+      "sha256": "1816c93456ff5282ab8bd99c619b0b4cfff736f7cc94870d43a19cbc94a54de7"
+    },
+    "native-run.log": {
+      "bytes": 5992,
+      "sha256": "7e4a34e389063478d987a67addfa2ecfa1648477260ce4310f4e3a50c6005d67"
+    },
+    "native_onboarding.py": {
+      "bytes": 18501,
+      "sha256": "e13723da82837a80402b5bc555fdd0e3b9d0fdf94dfbd4a625e7d85f0ee24489"
+    },
+    "note-collision.png": {
+      "bytes": 63044,
+      "sha256": "09619a5f0f09afb11a09624b536561aa7c2432dfb5f804217a147c0646a0df61"
+    },
+    "offline-demo-answer.png": {
+      "bytes": 64639,
+      "sha256": "ba16730793c9aab0cd3219ce6d77f962c4623344fed55fee6dd67a829e2bc49a"
+    },
+    "offline-first-output.png": {
+      "bytes": 54432,
+      "sha256": "4e3108e6998697140aee9f6e57797838660d0ac56dbc1b355362ab4dcb789875"
+    },
+    "post-quit.json": {
+      "bytes": 966,
+      "sha256": "188d29f730f9a27c67c89cb59118b1f6a91f7158c9e5fe0c0b78e0421994b574"
+    },
+    "protocol-collision.png": {
+      "bytes": 80488,
+      "sha256": "fac078f6401cef6310c7d206ec5367add19a337e453146a71acffb65c63323ea"
+    },
+    "raw-ax.zip": {
+      "bytes": 42733,
+      "sha256": "d498e9e41829801a6ad548de3fe595d58dad380cc4b3599fdce37d0523df252e"
+    },
+    "results.jsonl": {
+      "bytes": 5992,
+      "sha256": "7e4a34e389063478d987a67addfa2ecfa1648477260ce4310f4e3a50c6005d67"
+    },
+    "transport.json": {
+      "bytes": 174,
+      "sha256": "f1b9a814ddabacacb62cccaefb32441754b43f02431db789e00cdbe8e498073c"
+    },
+    "verify_evidence.py": {
+      "bytes": 6950,
+      "sha256": "ff981c7d32a793b3865fce68d53c7102c79f61eed70c7d99ae5bef5b0b11dba9"
+    }
+  }
+}

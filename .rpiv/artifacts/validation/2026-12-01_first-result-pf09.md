@@ -40,6 +40,8 @@ All build/test commands used `OBSIDIAN_DEV_VAULT_COPY=0 PROTOCOL_FORMER_TEST_PRO
 
 ## Evidence boundaries / open acceptance
 
+**2026-12-02 follow-up:** the [bounded native onboarding validation](2026-12-02_pf13-onboarding-native.md) verifies the missing current-host PF-09 transitions, including native child selection order and offline output, on Obsidian 1.15.1. The remainder below describes the original automated-only checkpoint; exact-minimum and overall PF-13 limits remain open.
+
 The tests use in-memory vault and DOM doubles. Demo document → actual parser → actual runner → actual RunnerOutput → synthetic bound-note map is exercised; this is not actual Obsidian insertion or disk/sync validation.
 
 Actual Obsidian keyboard/render/focus/native close behavior, child SuggestModal close-before-selection ordering, screen reader, themes/narrow viewport, first-run disk-vault UX and minimum/current version matrix remain open. Picker tests impose synchronous host close/selection plus microtasks; they do not prove host ordering. The `App.setting` shortcut is a capability-checked nonpublic convenience with visible manual Settings instructions as fallback.

@@ -1,0 +1,13 @@
+{
+  "target": "PF13 Onboarding Target wegfqb.md",
+  "decoy": "PF13 Onboarding Other wegfqb.md",
+  "demoNote": "Protocol Former demo.md",
+  "initialContents": {
+    "PF13 Onboarding Target wegfqb.md": "SYNTHETIC ONBOARDING TARGET wegfqb\n",
+    "PF13 Onboarding Other wegfqb.md": "SYNTHETIC ONBOARDING OTHER wegfqb\n",
+    "Protocol Former demo.md": "SYNTHETIC UNRELATED DEMO-NAMED NOTE wegfqb\n"
+  },
+  "protocol": "Offline Protocols wegfqb/Protocol Former demo.rp.json",
+  "collision": "Collision Protocols wegfqb/Protocol Former demo.rp.json",
+  "firstOutput": "Demo text inserted. This is not a medical report."
+}

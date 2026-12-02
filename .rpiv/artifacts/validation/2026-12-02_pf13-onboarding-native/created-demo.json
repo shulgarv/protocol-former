@@ -1,0 +1,57 @@
+{
+  "schema": "radiprotocol.protocol",
+  "version": 1,
+  "id": "protocol-former-synthetic-demo-v1",
+  "title": "Protocol Former demo",
+  "createdAt": "2026-12-02T18:36:03.858Z",
+  "updatedAt": "2026-12-02T18:36:03.858Z",
+  "nodes": [
+    {
+      "id": "demo-start",
+      "kind": "start",
+      "x": 0,
+      "y": 0,
+      "width": 200,
+      "height": 80,
+      "color": "rgba(76, 175, 80, 0.28)",
+      "fields": {}
+    },
+    {
+      "id": "demo-question",
+      "kind": "question",
+      "x": 280,
+      "y": 0,
+      "width": 280,
+      "height": 100,
+      "fields": {
+        "questionText": "Add demo text to the note?"
+      }
+    },
+    {
+      "id": "demo-answer",
+      "kind": "answer",
+      "x": 640,
+      "y": 0,
+      "width": 280,
+      "height": 100,
+      "fields": {
+        "displayLabel": "Insert example",
+        "answerText": "Demo text inserted. This is not a medical report."
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "demo-edge-start",
+      "fromNodeId": "demo-start",
+      "toNodeId": "demo-question"
+    },
+    {
+      "id": "demo-edge-answer",
+      "fromNodeId": "demo-question",
+      "toNodeId": "demo-answer"
+    }
+  ],
+  "layoutDirection": "LR",
+  "selfCheckEnabled": false
+}
