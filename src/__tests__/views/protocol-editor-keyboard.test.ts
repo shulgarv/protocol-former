@@ -144,7 +144,14 @@ function makeEl(tag = 'div'): MockEl {
       for (const c of children) visit(c);
       return out;
     },
-    contains(_node: Node | null): boolean { return false; },
+    contains(node: Node | null): boolean {
+      let current = node as unknown as MockEl | null;
+      while (current !== null) {
+        if (current === el) return true;
+        current = current.parent ?? null;
+      }
+      return false;
+    },
     addEventListener(type: string, handler: (ev: unknown) => void): void {
       const arr = listeners.get(type) ?? [];
       arr.push(handler);
@@ -1179,6 +1186,41 @@ describe('openEditModal — Answer free-text authoring', () => {
     clickModal(h.documentBody, 'Cancel');
     clickModal(h.documentBody, 'Discard');
     expect(h.documentBody.children).toHaveLength(0);
+    expect(h.updateSpy).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['backdrop', 'cancel'], ['backdrop', 'escape'],
+    ['field', 'cancel'], ['field', 'escape'],
+    ['detached', 'cancel'], ['detached', 'escape'],
+  ] as const)('returns focus inside the node dialog after %s-origin confirmation %s', (origin, route) => {
+    const h = openAnswerModal({});
+    const field = findAllByTag(h.documentBody, 'textarea')[0]!;
+    field.value = 'draft';
+    const backdrop = findAllByClass(h.documentBody, 'rp-protocol-editor-modal-backdrop')[0]!;
+    const close = findAllByClass(h.documentBody, 'rp-protocol-editor-modal-close')[0]!;
+    (globalThis as any).document.activeElement = origin === 'backdrop' ? backdrop : field;
+    if (origin === 'backdrop') {
+      for (const type of ['pointerdown', 'click']) {
+        for (const handler of backdrop._listeners.get(type) ?? []) handler({ target: backdrop });
+      }
+    } else dispatchKeyDown(backdrop, 'Escape');
+    const confirm = findAllByClass(h.documentBody, 'rp-protocol-editor-dirty-confirm')[0]!;
+    expect(confirm).toBeDefined();
+    if (origin === 'detached') field.remove();
+    if (route === 'cancel') clickModal(confirm, 'Cancel');
+    else dispatchKeyDown(confirm.parent!, 'Escape');
+    expect(findAllByClass(h.documentBody, 'rp-protocol-editor-dirty-confirm')).toHaveLength(0);
+    expect(findAllByClass(h.documentBody, 'rp-protocol-editor-modal')).toHaveLength(1);
+    if (origin === 'field') {
+      expect(field.focus).toHaveBeenCalledWith({ preventScroll: true });
+      expect(close.focus).toHaveBeenCalledOnce(); // initial focus only
+    } else {
+      expect(close.focus).toHaveBeenCalledTimes(2); // initial + safe fallback
+      expect(field.focus).not.toHaveBeenCalled();
+    }
+    expect(backdrop.focus).not.toHaveBeenCalled();
+    expect(field.value).toBe('draft');
     expect(h.updateSpy).not.toHaveBeenCalled();
   });
 

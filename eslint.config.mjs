@@ -103,6 +103,8 @@ export default tseslint.config(
     ignores: [
       'node_modules/**',
       'main.js',
+      // Frozen synthetic-host evidence, not a TypeScript-project source file.
+      '.rpiv/artifacts/validation/2026-12-02_pf13-toggle-state-isolation/fixture/main.js',
       'eslint.config.mjs',
       'esbuild.config.mjs',
       'version-bump.mjs',

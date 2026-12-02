@@ -3094,7 +3094,9 @@ export class ProtocolEditorView extends ItemView {
       const dismiss = () => {
         if (!alive() || busy || confirmation !== wrap) return;
         wrap.remove(); confirmation = null; cancelConfirmation = null;
-        if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true });
+        // A backdrop-origin close request must not restore focus outside the dialog.
+        if (previousFocus?.isConnected && modal.contains(previousFocus)) previousFocus.focus({ preventScroll: true });
+        else closeBtn.focus({ preventScroll: true });
       };
       cancelConfirmation = dismiss;
       const cancel = dialog.createEl('button', { text: t('protocolEditor.cancel') });
