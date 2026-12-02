@@ -755,10 +755,12 @@ export class RunnerSessionHost {
           });
         }
 
-        const node = this.graph?.nodes.get(state.currentNodeId);
-        if (node?.kind === 'question') {
-          const hasAnswers = (this.graph?.adjacency.get(state.currentNodeId) ?? [])
-            .some((nodeId) => this.graph?.nodes.get(nodeId)?.kind === 'answer');
+        if (result === 'rendered') {
+          // History also applies to a standalone free-text start; Skip only applies to questions.
+          const node = this.graph?.nodes.get(state.currentNodeId);
+          const hasAnswers = node?.kind === 'question'
+            && (this.graph?.adjacency.get(state.currentNodeId) ?? [])
+              .some((nodeId) => this.graph?.nodes.get(nodeId)?.kind === 'answer');
           this.renderFooterIcons(
             state.canStepBack,
             hasAnswers && typeof this.runner.skip === 'function',

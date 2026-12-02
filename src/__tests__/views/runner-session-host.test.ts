@@ -905,6 +905,48 @@ describe('RunnerSessionHost note deltas and snippets', () => {
     expect(h.app.vault.modify).not.toHaveBeenCalled();
   });
 
+  it('offers clickable Redo after Back returns to an explicit free-text start without rewriting the note', async () => {
+    const h = harness(graph([
+      { ...base, id: 'start', kind: 'start' },
+      { ...base, id: 'entry', kind: 'answer', answerText: 'Entry prompt', freeText: true },
+      { ...base, id: 'loop', kind: 'question', questionText: 'Repeat?', loop: true },
+      { ...base, id: 'body', kind: 'answer', answerText: 'Body' },
+      { ...base, id: 'exit', kind: 'text-block', content: 'End' },
+    ], [
+      { id: 'start-entry', fromNodeId: 'start', toNodeId: 'entry' },
+      { id: 'entry-loop', fromNodeId: 'entry', toNodeId: 'loop' },
+      { id: 'loop-body', fromNodeId: 'loop', toNodeId: 'body' },
+      { id: 'body-loop', fromNodeId: 'body', toNodeId: 'loop' },
+      { id: 'loop-exit', fromNodeId: 'loop', toNodeId: 'exit', isLoopExit: true },
+    ]), '{}', false, { startNodeId: 'entry' });
+    expect(await h.host.mount(h.root as unknown as HTMLElement)).toBe(true);
+    expect(h.root.querySelector('.rp-step-redo-btn')).toBeNull();
+    const answer = h.root.querySelector('.rp-free-text-answer-textarea')!;
+    answer.value = 'Synthetic answer';
+    answer.dispatchEvent({ type: 'input' });
+    h.root.querySelector('.rp-free-text-answer-submit')!.dispatchEvent({ type: 'click' });
+    await flushMicrotasks();
+    expect(h.app.vault.modify).toHaveBeenCalledExactlyOnceWith(h.targetNote, 'Seed\nSynthetic answer');
+
+    // The loop-entry boundary and the submitted answer have separate snapshots.
+    for (let i = 0; i < 2; i++) {
+      h.root.querySelector('.rp-step-back-btn')!.dispatchEvent({ type: 'click' });
+      await flushMicrotasks();
+    }
+    expect(h.root.querySelector('.rp-free-text-answer-prompt')?._text).toBe('Entry prompt');
+    expect(h.root.querySelector('.rp-skip-btn')).toBeNull();
+    const redo = h.root.querySelector('.rp-step-redo-btn');
+    expect(redo).not.toBeNull();
+    redo!.dispatchEvent({ type: 'click' });
+    await flushMicrotasks();
+    expect(h.root.querySelector('.rp-loop-picker-list')).not.toBeNull();
+    h.root.querySelector('.rp-step-redo-btn')!.dispatchEvent({ type: 'click' });
+    expect(h.root.querySelector('.rp-loop-picker-list')).not.toBeNull();
+    expect(h.root.querySelector('.rp-step-redo-btn')).toBeNull();
+    expect(h.app.vault.modify).toHaveBeenCalledTimes(1);
+    h.host.dispose();
+  });
+
   it('writes an append-only accumulator delta to the fixed note through the path mutex', async () => {
     const h = harness(answerGraph(), JSON.stringify({ selfCheckEnabled: true, selfCheckItems: ['Review'] }));
     expect(await h.host.mount(h.root as unknown as HTMLElement)).toBe(true);
