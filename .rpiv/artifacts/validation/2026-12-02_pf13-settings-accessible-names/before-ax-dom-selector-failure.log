@@ -1,0 +1,5 @@
+Traceback (most recent call last):
+  File "/home/hermes/.hermes/cache/scratch/pf13-a11y-20261202/ax_matrix.py", line 72, in <module>
+    assert len(dom)==7, dom
+           ^^^^^^^^^^^
+AssertionError: [{'label': 'Language / Язык', 'name': None, 'role': 'combobox'}, {'label': 'Language / Язык', 'name': None, 'role': 'combobox'}, {'label': 'Text separator', 'name': None, 'role': 'combobox'}, {'label': 'Text separator', 'name': None, 'role': 'combobox'}]

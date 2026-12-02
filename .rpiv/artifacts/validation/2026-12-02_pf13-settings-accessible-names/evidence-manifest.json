@@ -1,0 +1,192 @@
+{
+  "baseline": "e7799f0fb8f08c2ada3532a00a5b13aaf8e09b3b",
+  "codeCommit": "7743ff199b9b55e50fba9156969394b082c23e54",
+  "nativeBeforeCombinations": 4,
+  "nativeAfterNameCombinations": 4,
+  "keyboardPassObservations": 29,
+  "finalNativePassObservations": 33,
+  "classification": "Bounded native name/keyboard observations; not complete PF13 or screen-reader/checked-state acceptance. Partial failed runs are not additive coverage.",
+  "artifactNormalization": "Removed one trailing blank line from red.log, green.log, build.log and before-ax-startup-failure.log for git whitespace hygiene; all substantive output preserved. Manifest hashes describe normalized durable copies; original scratch logs unchanged.",
+  "exitCodes": {
+    "red": 1,
+    "focusedGreen": 0,
+    "build": 0,
+    "nativeBeforeFinal": 0,
+    "nativeAfter": 0,
+    "nativeKeyboardFinal": 0,
+    "baselineCheckedComparison": 0,
+    "checkRelease": 0,
+    "checkPublication": 1,
+    "startupHarnessAttempt": 1,
+    "domSelectorHarnessAttempt": 1,
+    "nativeCheckedAssertionAttempt": 1,
+    "hostTabWrapAttempt": 1
+  },
+  "files": [
+    {
+      "path": "red.log",
+      "bytes": 4546,
+      "sha256": "10e426d31e6ee877507786e6b47e08f6af17289185c429a7f9f3fdc1cb3466a2"
+    },
+    {
+      "path": "green.log",
+      "bytes": 598,
+      "sha256": "224301b09b88e03367904cb6a7d90919b6979472e8c21078c4a237def74c339a"
+    },
+    {
+      "path": "build.log",
+      "bytes": 97,
+      "sha256": "f265e938ab3215f6824b4847e49168d471ff99683d14ddbceb78bfb1af730eef"
+    },
+    {
+      "path": "check-release.log",
+      "bytes": 4694,
+      "sha256": "0c63feb071f838df378be4b618f768fe1fb43f54573f5edd9090a5956b86f157"
+    },
+    {
+      "path": "check-publication.log",
+      "bytes": 1300,
+      "sha256": "287a84df27a62fe4dd5a3e979038b047924bceb2a7d58d9959635fe80a7eb23f"
+    },
+    {
+      "path": "ax_matrix.py",
+      "bytes": 5537,
+      "sha256": "3397f2ff5137277cd4d372950ed7aaccfda3a183988b6c1f3a2f680837149b65"
+    },
+    {
+      "path": "install_fixed.py",
+      "bytes": 1423,
+      "sha256": "a8ea1ac57cbb38b3517db078bf205f6c3099ac4c073109c8e9a2d673b99f8c24"
+    },
+    {
+      "path": "fixed-install.json",
+      "bytes": 419,
+      "sha256": "5f892decaef35f120e2060406b09b852a6bfe0d5cee43c49170fc38bd9a4dc96"
+    },
+    {
+      "path": "fixed-install.log",
+      "bytes": 419,
+      "sha256": "5f892decaef35f120e2060406b09b852a6bfe0d5cee43c49170fc38bd9a4dc96"
+    },
+    {
+      "path": "before-ax-run.log",
+      "bytes": 666,
+      "sha256": "d1eb1924b8dfc5194d1168199317609e8ebacd5554f286279ca2d11cabfa77b7"
+    },
+    {
+      "path": "before-ax-startup-failure.log",
+      "bytes": 1855,
+      "sha256": "9a8e6a12d1790115e5deb4ec8b7aa185b506b1dd7ed4bf9ba1583c956a118cf1"
+    },
+    {
+      "path": "before-ax-dom-selector-failure.log",
+      "bytes": 463,
+      "sha256": "906891c6f4c51ca294b0ff18df17aa4a70e65a8d949eae0dee286f0c9ea2a591"
+    },
+    {
+      "path": "after-ax-run.log",
+      "bytes": 1696,
+      "sha256": "3db2e3b2e6dede74bd53ad0fe0f62242acba5d365dee8d622dc1afe7854dd116"
+    },
+    {
+      "path": "before-ax-results.jsonl",
+      "bytes": 666,
+      "sha256": "d1eb1924b8dfc5194d1168199317609e8ebacd5554f286279ca2d11cabfa77b7"
+    },
+    {
+      "path": "after-ax-results.jsonl",
+      "bytes": 1696,
+      "sha256": "3db2e3b2e6dede74bd53ad0fe0f62242acba5d365dee8d622dc1afe7854dd116"
+    },
+    {
+      "path": "keyboard_check.py",
+      "bytes": 8764,
+      "sha256": "2104b21b394040d01fcc846f62e0d60a3813806f198531e0d42f97e6d76a3cf5"
+    },
+    {
+      "path": "keyboard-native-state-failure.log",
+      "bytes": 241,
+      "sha256": "60564f427932b768b245785b412255371bd5be44e522fcfa524c7ea241ef483b"
+    },
+    {
+      "path": "keyboard-run.log",
+      "bytes": 1927,
+      "sha256": "24277579c352d19a67b04afa8237cbaea4dc0470965589c5e8016e1a1f20280d"
+    },
+    {
+      "path": "keyboard-results.jsonl",
+      "bytes": 1509,
+      "sha256": "9954fdfd4e07f5d75e830e5cdc7289f29860ec563b6b7f5fccd4bc393c692f39"
+    },
+    {
+      "path": "keyboard-final-run.log",
+      "bytes": 10489,
+      "sha256": "1643a9193546d8f5eb2e97edaf49bd8c405f1b937a72c31b930dea05ea4c3c91"
+    },
+    {
+      "path": "keyboard-final-results.jsonl",
+      "bytes": 10489,
+      "sha256": "1643a9193546d8f5eb2e97edaf49bd8c405f1b937a72c31b930dea05ea4c3c91"
+    },
+    {
+      "path": "compare_checkbox_state.py",
+      "bytes": 3828,
+      "sha256": "6e3943a247d0d2da2964f150b5a374e570bc6547c56e0c4060fc75d77c3bfda8"
+    },
+    {
+      "path": "checkbox-state-baseline-comparison.json",
+      "bytes": 13233,
+      "sha256": "5753fcaf8105ea541904907a59e0c4a79ec7d2715f500dc7e4f970b764b17b47"
+    },
+    {
+      "path": "checkbox-state-comparison.log",
+      "bytes": 3029,
+      "sha256": "f9468a30c2a128a652111916da9eed70e1cebe240c4aa047d28c871cae02fd6a"
+    },
+    {
+      "path": "host-final.json",
+      "bytes": 628,
+      "sha256": "c1f6c0c7196dac791101ed7c4b648f256502852509f1f06678fb13a38dd10c9e"
+    },
+    {
+      "path": "before-popout-en-ax.json",
+      "bytes": 1780,
+      "sha256": "c6d76de9514895d851d54c852019e929c629c9b2b7715886c0096b89356adf66"
+    },
+    {
+      "path": "before-popout-ru-ax.json",
+      "bytes": 1984,
+      "sha256": "efebff5c26b19c8ab556ef8f81ce04637120011c8904b09d7eb62a6b5594626a"
+    },
+    {
+      "path": "before-same-window-en-ax.json",
+      "bytes": 1792,
+      "sha256": "3527233d4cf7b983361ac7ad77fdcbd5dfa1c7d0b07eb1c2e238b501309e3cfc"
+    },
+    {
+      "path": "before-same-window-ru-ax.json",
+      "bytes": 1989,
+      "sha256": "93931a7b6624e93131a96ed57b78a8e75ca64502c06f64ebde992864d0905062"
+    },
+    {
+      "path": "after-popout-en-ax.json",
+      "bytes": 2116,
+      "sha256": "6b0ab6f53494a4a8980aca617bce403f9d40b6851ddfd4f7ca90932d2d28c5dd"
+    },
+    {
+      "path": "after-popout-ru-ax.json",
+      "bytes": 2707,
+      "sha256": "ff8a296244a24b45c1f8830e1d0648c06f876ee2994b8ef3465d8db409707e10"
+    },
+    {
+      "path": "after-same-window-en-ax.json",
+      "bytes": 2121,
+      "sha256": "2e8b7c54b33128c382b86172e0409d751c770696fc5c4384e04eed38794bf2d4"
+    },
+    {
+      "path": "after-same-window-ru-ax.json",
+      "bytes": 2712,
+      "sha256": "83ea554324ee597fa8913b4cd460dd15543e58805a453d599f7858cbb3e5cee4"
+    }
+  ]
+}

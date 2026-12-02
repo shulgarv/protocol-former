@@ -2,6 +2,8 @@
 
 Date: 2026-12-02 MSK. Baseline **`b96f0edfdac24b72c8e852cdb78a6b43b4c47f1f`**, main, clean at entry. **No production source change. PF-13 remains OPEN.**
 
+**Later 2026-12-02 milestone:** the unnamed Settings control labels were implemented and verified in both modes/languages; see [accessible-names validation](2026-12-02_pf13-settings-accessible-names.md). A separate pre-existing native checkbox checked-state discrepancy remains open. Historical observations below are retained.
+
 ## Result
 
 The previous Settings-popout `OPEN_DEFECT` is **not established as a plugin defect**. The unchanged installed build displays and selects folder suggestions in both native Settings modes when the host focus precondition is satisfied. Do not patch global host behavior or the folder picker based on the earlier missing popup.

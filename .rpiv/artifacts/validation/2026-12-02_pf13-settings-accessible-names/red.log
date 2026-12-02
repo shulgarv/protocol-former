@@ -1,0 +1,108 @@
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+ RUN  v4.1.12 /home/hermes/projects/protocol-former
+
+ ❯ src/__tests__/settings-tab.test.ts (59 tests | 3 failed) 122ms
+     × names all seven controls using existing en labels without saving 20ms
+     × names all seven controls using existing ru labels without saving 8ms
+     × refreshes all names when the language dropdown changes, preserving existing save behavior 6ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/__tests__/settings-tab.test.ts > Settings accessible control names > names all seven controls using existing en labels without saving
+AssertionError: expected [ null, null, null, null, null ] to deeply equal [ …(5) ]
+
+- Expected
++ Received
+
+  [
+-   "Run protocols in the right sidebar",
+-   "Conclusion draft in runner",
+-   "Show keyboard hints in the runner",
+-   "Enable text expansion",
+-   "Expand in the note editor",
++   null,
++   null,
++   null,
++   null,
++   null,
+  ]
+
+ ❯ expectNames src/__tests__/settings-tab.test.ts:152:8
+    150|     const settings = messages[locale].settings;
+    151|     expect(__getMockToggleComponents().map(toggle => toggle.toggleEl.g…
+    152|       .toEqual(toggleKeys.map(key => settings[key]));
+       |        ^
+    153|     expect(__getMockDropdownComponents().map(drop => drop.selectEl.get…
+    154|       .toEqual([settings.languageLabel, settings.textSeparator]);
+ ❯ src/__tests__/settings-tab.test.ts:167:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+ FAIL  src/__tests__/settings-tab.test.ts > Settings accessible control names > names all seven controls using existing ru labels without saving
+AssertionError: expected [ null, null, null, null, null ] to deeply equal [ …(5) ]
+
+- Expected
++ Received
+
+  [
+-   "Запускать протоколы в правой боковой панели",
+-   "Черновик заключения в раннере",
+-   "Показывать строку подсказок в раннере",
+-   "Включить текстовую автозамену",
+-   "Работать в редакторе заметок",
++   null,
++   null,
++   null,
++   null,
++   null,
+  ]
+
+ ❯ expectNames src/__tests__/settings-tab.test.ts:152:8
+    150|     const settings = messages[locale].settings;
+    151|     expect(__getMockToggleComponents().map(toggle => toggle.toggleEl.g…
+    152|       .toEqual(toggleKeys.map(key => settings[key]));
+       |        ^
+    153|     expect(__getMockDropdownComponents().map(drop => drop.selectEl.get…
+    154|       .toEqual([settings.languageLabel, settings.textSeparator]);
+ ❯ src/__tests__/settings-tab.test.ts:167:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+ FAIL  src/__tests__/settings-tab.test.ts > Settings accessible control names > refreshes all names when the language dropdown changes, preserving existing save behavior
+AssertionError: expected [ null, null, null, null, null ] to deeply equal [ …(5) ]
+
+- Expected
++ Received
+
+  [
+-   "Запускать протоколы в правой боковой панели",
+-   "Черновик заключения в раннере",
+-   "Показывать строку подсказок в раннере",
+-   "Включить текстовую автозамену",
+-   "Работать в редакторе заметок",
++   null,
++   null,
++   null,
++   null,
++   null,
+  ]
+
+ ❯ expectNames src/__tests__/settings-tab.test.ts:152:8
+    150|     const settings = messages[locale].settings;
+    151|     expect(__getMockToggleComponents().map(toggle => toggle.toggleEl.g…
+    152|       .toEqual(toggleKeys.map(key => settings[key]));
+       |        ^
+    153|     expect(__getMockDropdownComponents().map(drop => drop.selectEl.get…
+    154|       .toEqual([settings.languageLabel, settings.textSeparator]);
+ ❯ src/__tests__/settings-tab.test.ts:180:7
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  3 failed | 56 passed (59)
+   Start at  09:28:06
+   Duration  636ms (transform 285ms, setup 0ms, import 344ms, tests 122ms, environment 0ms)

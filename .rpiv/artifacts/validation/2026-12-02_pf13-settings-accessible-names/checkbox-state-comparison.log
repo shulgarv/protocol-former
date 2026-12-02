@@ -1,0 +1,69 @@
+{
+  "classification": "Pre-existing host-native checked-state discrepancy on both exact builds; names fixed, not full accessibility acceptance",
+  "baselineHash": "0ebadea23b7352628f7a6d0fa1454842f7ca35f2f4e9d6089c3411ed79ee7bee",
+  "fixedHash": "60fc639f1fb9017c042ade1380c1c7b1c32743aadd3030a99707de50fefaab9f",
+  "baselineState": [
+    {
+      "label": "Run protocols in the right sidebar",
+      "visualEnabled": true,
+      "nativeChecked": false,
+      "html": "<label class=\"checkbox-container is-enabled\" tabindex=\"0\"><input type=\"checkbox\" tabindex=\"-1\"></label>"
+    },
+    {
+      "label": "Conclusion draft in runner",
+      "visualEnabled": true,
+      "nativeChecked": false,
+      "html": "<label class=\"checkbox-container is-enabled\" tabindex=\"0\"><input type=\"checkbox\" tabindex=\"-1\"></label>"
+    },
+    {
+      "label": "Show keyboard hints in the runner",
+      "visualEnabled": true,
+      "nativeChecked": false,
+      "html": "<label class=\"checkbox-container is-enabled\" tabindex=\"0\"><input type=\"checkbox\" tabindex=\"-1\"></label>"
+    },
+    {
+      "label": "Enable text expansion",
+      "visualEnabled": false,
+      "nativeChecked": false,
+      "html": "<label class=\"checkbox-container\" tabindex=\"0\"><input type=\"checkbox\" tabindex=\"-1\"></label>"
+    },
+    {
+      "label": "Expand in the note editor",
+      "visualEnabled": true,
+      "nativeChecked": false,
+      "html": "<label class=\"checkbox-container is-enabled\" tabindex=\"0\"><input type=\"checkbox\" tabindex=\"-1\"></label>"
+    }
+  ],
+  "fixedState": [
+    {
+      "label": "Run protocols in the right sidebar",
+      "visualEnabled": true,
+      "nativeChecked": false,
+      "html": "<label class=\"checkbox-container is-enabled\" tabindex=\"0\" aria-label=\"Run protocols in the right sidebar\"><input type=\"checkbox\" tabindex=\"-1\"></label>"
+    },
+    {
+      "label": "Conclusion draft in runner",
+      "visualEnabled": true,
+      "nativeChecked": false,
+      "html": "<label class=\"checkbox-container is-enabled\" tabindex=\"0\" aria-label=\"Conclusion draft in runner\"><input type=\"checkbox\" tabindex=\"-1\"></label>"
+    },
+    {
+      "label": "Show keyboard hints in the runner",
+      "visualEnabled": true,
+      "nativeChecked": false,
+      "html": "<label class=\"checkbox-container is-enabled\" tabindex=\"0\" aria-label=\"Show keyboard hints in the runner\"><input type=\"checkbox\" tabindex=\"-1\"></label>"
+    },
+    {
+      "label": "Enable text expansion",
+      "visualEnabled": false,
+      "nativeChecked": false,
+      "html": "<label class=\"checkbox-container\" tabindex=\"0\" aria-label=\"Enable text expansion\"><input type=\"checkbox\" tabindex=\"-1\"></label>"
+    },
+    {
+      "label": "Expand in the note editor",
+      "visualEnabled": true,
+      "nativeChecked": false,
+      "html": "<label class=\"checkbox-container is-enabled\" tabindex=\"0\" aria-label=\"Expand in the note editor\"><input type=\"checkbox\" tabindex=\"-1\"></label>"
+    }
+  ]
+}

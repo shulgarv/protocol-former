@@ -1,0 +1,475 @@
+{
+  "classification": "Pre-existing host-native checked-state discrepancy on both exact builds; names fixed, not full accessibility acceptance",
+  "snapshots": [
+    {
+      "label": "baseline",
+      "hash": "0ebadea23b7352628f7a6d0fa1454842f7ca35f2f4e9d6089c3411ed79ee7bee",
+      "dom": [
+        {
+          "label": "Run protocols in the right sidebar",
+          "visualEnabled": true,
+          "nativeChecked": false,
+          "html": "<label class=\"checkbox-container is-enabled\" tabindex=\"0\"><input type=\"checkbox\" tabindex=\"-1\"></label>"
+        },
+        {
+          "label": "Conclusion draft in runner",
+          "visualEnabled": true,
+          "nativeChecked": false,
+          "html": "<label class=\"checkbox-container is-enabled\" tabindex=\"0\"><input type=\"checkbox\" tabindex=\"-1\"></label>"
+        },
+        {
+          "label": "Show keyboard hints in the runner",
+          "visualEnabled": true,
+          "nativeChecked": false,
+          "html": "<label class=\"checkbox-container is-enabled\" tabindex=\"0\"><input type=\"checkbox\" tabindex=\"-1\"></label>"
+        },
+        {
+          "label": "Enable text expansion",
+          "visualEnabled": false,
+          "nativeChecked": false,
+          "html": "<label class=\"checkbox-container\" tabindex=\"0\"><input type=\"checkbox\" tabindex=\"-1\"></label>"
+        },
+        {
+          "label": "Expand in the note editor",
+          "visualEnabled": true,
+          "nativeChecked": false,
+          "html": "<label class=\"checkbox-container is-enabled\" tabindex=\"0\"><input type=\"checkbox\" tabindex=\"-1\"></label>"
+        }
+      ],
+      "ax": [
+        {
+          "name": "",
+          "properties": [
+            {
+              "name": "invalid",
+              "value": {
+                "type": "token",
+                "value": "false"
+              }
+            },
+            {
+              "name": "focusable",
+              "value": {
+                "type": "booleanOrUndefined",
+                "value": true
+              }
+            },
+            {
+              "name": "checked",
+              "value": {
+                "type": "tristate",
+                "value": "false"
+              }
+            },
+            {
+              "name": "labelledby",
+              "value": {
+                "type": "nodeList",
+                "relatedNodes": [
+                  {
+                    "backendDOMNodeId": 6557,
+                    "text": ""
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "",
+          "properties": [
+            {
+              "name": "invalid",
+              "value": {
+                "type": "token",
+                "value": "false"
+              }
+            },
+            {
+              "name": "focusable",
+              "value": {
+                "type": "booleanOrUndefined",
+                "value": true
+              }
+            },
+            {
+              "name": "checked",
+              "value": {
+                "type": "tristate",
+                "value": "false"
+              }
+            },
+            {
+              "name": "labelledby",
+              "value": {
+                "type": "nodeList",
+                "relatedNodes": [
+                  {
+                    "backendDOMNodeId": 6564,
+                    "text": ""
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "",
+          "properties": [
+            {
+              "name": "invalid",
+              "value": {
+                "type": "token",
+                "value": "false"
+              }
+            },
+            {
+              "name": "focusable",
+              "value": {
+                "type": "booleanOrUndefined",
+                "value": true
+              }
+            },
+            {
+              "name": "checked",
+              "value": {
+                "type": "tristate",
+                "value": "false"
+              }
+            },
+            {
+              "name": "labelledby",
+              "value": {
+                "type": "nodeList",
+                "relatedNodes": [
+                  {
+                    "backendDOMNodeId": 6571,
+                    "text": ""
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "",
+          "properties": [
+            {
+              "name": "invalid",
+              "value": {
+                "type": "token",
+                "value": "false"
+              }
+            },
+            {
+              "name": "focusable",
+              "value": {
+                "type": "booleanOrUndefined",
+                "value": true
+              }
+            },
+            {
+              "name": "checked",
+              "value": {
+                "type": "tristate",
+                "value": "false"
+              }
+            },
+            {
+              "name": "labelledby",
+              "value": {
+                "type": "nodeList",
+                "relatedNodes": [
+                  {
+                    "backendDOMNodeId": 6659,
+                    "text": ""
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "",
+          "properties": [
+            {
+              "name": "invalid",
+              "value": {
+                "type": "token",
+                "value": "false"
+              }
+            },
+            {
+              "name": "focusable",
+              "value": {
+                "type": "booleanOrUndefined",
+                "value": true
+              }
+            },
+            {
+              "name": "checked",
+              "value": {
+                "type": "tristate",
+                "value": "false"
+              }
+            },
+            {
+              "name": "labelledby",
+              "value": {
+                "type": "nodeList",
+                "relatedNodes": [
+                  {
+                    "backendDOMNodeId": 6679,
+                    "text": ""
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "settings": {
+        "useSidebarRunner": true,
+        "enableRunnerDraft": true,
+        "showRunnerKeyHints": true,
+        "textExpansionEnabled": false,
+        "textExpansionInEditor": true
+      }
+    },
+    {
+      "label": "fixed",
+      "hash": "60fc639f1fb9017c042ade1380c1c7b1c32743aadd3030a99707de50fefaab9f",
+      "dom": [
+        {
+          "label": "Run protocols in the right sidebar",
+          "visualEnabled": true,
+          "nativeChecked": false,
+          "html": "<label class=\"checkbox-container is-enabled\" tabindex=\"0\" aria-label=\"Run protocols in the right sidebar\"><input type=\"checkbox\" tabindex=\"-1\"></label>"
+        },
+        {
+          "label": "Conclusion draft in runner",
+          "visualEnabled": true,
+          "nativeChecked": false,
+          "html": "<label class=\"checkbox-container is-enabled\" tabindex=\"0\" aria-label=\"Conclusion draft in runner\"><input type=\"checkbox\" tabindex=\"-1\"></label>"
+        },
+        {
+          "label": "Show keyboard hints in the runner",
+          "visualEnabled": true,
+          "nativeChecked": false,
+          "html": "<label class=\"checkbox-container is-enabled\" tabindex=\"0\" aria-label=\"Show keyboard hints in the runner\"><input type=\"checkbox\" tabindex=\"-1\"></label>"
+        },
+        {
+          "label": "Enable text expansion",
+          "visualEnabled": false,
+          "nativeChecked": false,
+          "html": "<label class=\"checkbox-container\" tabindex=\"0\" aria-label=\"Enable text expansion\"><input type=\"checkbox\" tabindex=\"-1\"></label>"
+        },
+        {
+          "label": "Expand in the note editor",
+          "visualEnabled": true,
+          "nativeChecked": false,
+          "html": "<label class=\"checkbox-container is-enabled\" tabindex=\"0\" aria-label=\"Expand in the note editor\"><input type=\"checkbox\" tabindex=\"-1\"></label>"
+        }
+      ],
+      "ax": [
+        {
+          "name": "Run protocols in the right sidebar",
+          "properties": [
+            {
+              "name": "invalid",
+              "value": {
+                "type": "token",
+                "value": "false"
+              }
+            },
+            {
+              "name": "focusable",
+              "value": {
+                "type": "booleanOrUndefined",
+                "value": true
+              }
+            },
+            {
+              "name": "checked",
+              "value": {
+                "type": "tristate",
+                "value": "false"
+              }
+            },
+            {
+              "name": "labelledby",
+              "value": {
+                "type": "nodeList",
+                "relatedNodes": [
+                  {
+                    "backendDOMNodeId": 7079,
+                    "text": "Run protocols in the right sidebar"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Conclusion draft in runner",
+          "properties": [
+            {
+              "name": "invalid",
+              "value": {
+                "type": "token",
+                "value": "false"
+              }
+            },
+            {
+              "name": "focusable",
+              "value": {
+                "type": "booleanOrUndefined",
+                "value": true
+              }
+            },
+            {
+              "name": "checked",
+              "value": {
+                "type": "tristate",
+                "value": "false"
+              }
+            },
+            {
+              "name": "labelledby",
+              "value": {
+                "type": "nodeList",
+                "relatedNodes": [
+                  {
+                    "backendDOMNodeId": 7086,
+                    "text": "Conclusion draft in runner"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Show keyboard hints in the runner",
+          "properties": [
+            {
+              "name": "invalid",
+              "value": {
+                "type": "token",
+                "value": "false"
+              }
+            },
+            {
+              "name": "focusable",
+              "value": {
+                "type": "booleanOrUndefined",
+                "value": true
+              }
+            },
+            {
+              "name": "checked",
+              "value": {
+                "type": "tristate",
+                "value": "false"
+              }
+            },
+            {
+              "name": "labelledby",
+              "value": {
+                "type": "nodeList",
+                "relatedNodes": [
+                  {
+                    "backendDOMNodeId": 7093,
+                    "text": "Show keyboard hints in the runner"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Enable text expansion",
+          "properties": [
+            {
+              "name": "invalid",
+              "value": {
+                "type": "token",
+                "value": "false"
+              }
+            },
+            {
+              "name": "focusable",
+              "value": {
+                "type": "booleanOrUndefined",
+                "value": true
+              }
+            },
+            {
+              "name": "checked",
+              "value": {
+                "type": "tristate",
+                "value": "false"
+              }
+            },
+            {
+              "name": "labelledby",
+              "value": {
+                "type": "nodeList",
+                "relatedNodes": [
+                  {
+                    "backendDOMNodeId": 7181,
+                    "text": "Enable text expansion"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Expand in the note editor",
+          "properties": [
+            {
+              "name": "invalid",
+              "value": {
+                "type": "token",
+                "value": "false"
+              }
+            },
+            {
+              "name": "focusable",
+              "value": {
+                "type": "booleanOrUndefined",
+                "value": true
+              }
+            },
+            {
+              "name": "checked",
+              "value": {
+                "type": "tristate",
+                "value": "false"
+              }
+            },
+            {
+              "name": "labelledby",
+              "value": {
+                "type": "nodeList",
+                "relatedNodes": [
+                  {
+                    "backendDOMNodeId": 7201,
+                    "text": "Expand in the note editor"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "settings": {
+        "useSidebarRunner": true,
+        "enableRunnerDraft": true,
+        "showRunnerKeyHints": true,
+        "textExpansionEnabled": false,
+        "textExpansionInEditor": true
+      }
+    }
+  ]
+}

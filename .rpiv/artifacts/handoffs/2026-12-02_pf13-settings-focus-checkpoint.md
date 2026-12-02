@@ -9,7 +9,7 @@ status: PF13-partial-settings-focus-guarded-current-host
 
 # Protocol Former — PF-13 Settings focus checkpoint
 
-**Latest entry point.** [Detailed validation, causality limits and evidence](../validation/2026-12-02_pf13-settings-focus.md); [previous native checkpoint](2026-12-01_pf13-native-checkpoint.md); [root readiness](../../../RELEASE_READINESS.md).
+**Historical focus checkpoint; superseded by [accessible-names checkpoint](2026-12-02_pf13-settings-accessible-names-checkpoint.md).** [Detailed validation, causality limits and evidence](../validation/2026-12-02_pf13-settings-focus.md); [previous native checkpoint](2026-12-01_pf13-native-checkpoint.md); [root readiness](../../../RELEASE_READINESS.md).
 
 ## Current milestone
 

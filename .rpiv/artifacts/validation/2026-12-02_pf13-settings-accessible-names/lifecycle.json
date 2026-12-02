@@ -1,0 +1,7 @@
+{
+  "classification": "Receipt transcribed from parent process_manage/terminal results, not a host-generated event log",
+  "host": {"sessionId": "proc_a739add0cc1b", "mainPid": 283773, "exitCode": 0, "shutdown": "isolated Electron app.quit"},
+  "windowManagerStarted": false,
+  "systemConfigChanged": false,
+  "finalCheck": {"timestamp": "2026-12-02T09:40:18+03:00", "port9233Listening": false, "scopedHostProcessesRemaining": false}
+}
