@@ -1,0 +1,332 @@
+{
+  "name": "sidebar-queued",
+  "result": "PASS",
+  "phase": "queued",
+  "mode": "sidebar",
+  "paths": {
+    "target": "PF13-delete-accepted-sidebar-queued-target.md",
+    "decoy": "PF13-delete-accepted-sidebar-queued-decoy.md",
+    "protocol": "Protocols/PF13 delete accepted-sidebar-queued.rp.json"
+  },
+  "control": "SYNTHETIC_CONTROL_accepted-sidebar-queued",
+  "pending": "SYNTHETIC_PENDING_accepted-sidebar-queued",
+  "replacement": "TEST_REPLACEMENT accepted-sidebar-queued\n",
+  "sha256": {
+    "decoy": "8e6b3e5e34a3a416d5942a2270507a5b4dc106a1b5e0fcbe5502d32ef7f1d98b",
+    "trash": "a9d34631eda27e6eea9899b7ac39f7a511a8ccb8dacd5f987acf0b3eda455f76",
+    "protocol": "af7cb61b6057d74ea52bb33d4314ecbeee1c20cf037f23f7809e375fa612920d",
+    "replacement": "a1fee2b9667f27176fe15ccc56f4664af89a6eca59cee338cd2ed7bd9a0fbe6f"
+  },
+  "observations": {
+    "bound": {
+      "workspace": [
+        {
+          "id": "d93be03ee29748fa",
+          "path": "PF13-delete-accepted-sidebar-queued-decoy.md",
+          "text": "TEST_DECOY accepted-sidebar-queued\n"
+        },
+        {
+          "id": "b64090e9f5fe9321",
+          "path": "PF13-delete-accepted-sidebar-queued-target.md",
+          "text": "TEST_TARGET accepted-sidebar-queued\n"
+        }
+      ],
+      "active": "PF13-delete-accepted-sidebar-queued-target.md",
+      "indexedTarget": true,
+      "sameTargetObject": true,
+      "decoyLeafId": "d93be03ee29748fa",
+      "decoyBound": true,
+      "mounted": true,
+      "listenerAttached": true,
+      "registered": true,
+      "runnerLeafPresent": true,
+      "roots": 1,
+      "locks": [],
+      "events": [],
+      "mutations": [],
+      "saveCalls": [],
+      "writing": false,
+      "pending": ""
+    },
+    "control": {
+      "workspace": [
+        {
+          "id": "d93be03ee29748fa",
+          "path": "PF13-delete-accepted-sidebar-queued-decoy.md",
+          "text": "TEST_DECOY accepted-sidebar-queued\n"
+        },
+        {
+          "id": "b64090e9f5fe9321",
+          "path": "PF13-delete-accepted-sidebar-queued-target.md",
+          "text": "TEST_TARGET accepted-sidebar-queued\nSYNTHETIC_CONTROL_accepted-sidebar-queued"
+        }
+      ],
+      "active": "PF13-delete-accepted-sidebar-queued-target.md",
+      "indexedTarget": true,
+      "sameTargetObject": true,
+      "decoyLeafId": "d93be03ee29748fa",
+      "decoyBound": true,
+      "mounted": true,
+      "listenerAttached": true,
+      "registered": true,
+      "runnerLeafPresent": true,
+      "roots": 1,
+      "locks": [
+        {
+          "path": "PF13-delete-accepted-sidebar-queued-target.md",
+          "finished": true
+        }
+      ],
+      "events": [],
+      "mutations": [
+        [
+          "editor.replaceRange",
+          "PF13-delete-accepted-sidebar-queued-target.md"
+        ],
+        [
+          "vault.modify",
+          "PF13-delete-accepted-sidebar-queued-target.md"
+        ],
+        [
+          "adapter.write",
+          "PF13-delete-accepted-sidebar-queued-target.md"
+        ]
+      ],
+      "saveCalls": [
+        {
+          "path": "PF13-delete-accepted-sidebar-queued-target.md",
+          "trashing": false,
+          "stack": [
+            "    at lt.eval (eval at evaluate (:370:30), <anonymous>:29:59)",
+            "    at o.<computed> [as save] (eval at evaluate (:370:30), <anonymous>:21:40)",
+            "    at Object.save (plugin:radiprotocol:224:3128)",
+            "    at Object.process (plugin:radiprotocol:224:7043)",
+            "    at plugin:radiprotocol:223:16090",
+            "    at plugin:radiprotocol:203:22505"
+          ]
+        }
+      ],
+      "writing": false,
+      "pending": ""
+    },
+    "queued": {
+      "workspace": [
+        {
+          "id": "d93be03ee29748fa",
+          "path": "PF13-delete-accepted-sidebar-queued-decoy.md",
+          "text": "TEST_DECOY accepted-sidebar-queued\n"
+        },
+        {
+          "id": "b64090e9f5fe9321",
+          "path": "PF13-delete-accepted-sidebar-queued-target.md",
+          "text": "TEST_TARGET accepted-sidebar-queued\nSYNTHETIC_CONTROL_accepted-sidebar-queued"
+        }
+      ],
+      "active": "PF13-delete-accepted-sidebar-queued-target.md",
+      "indexedTarget": true,
+      "sameTargetObject": true,
+      "decoyLeafId": "d93be03ee29748fa",
+      "decoyBound": true,
+      "mounted": true,
+      "listenerAttached": true,
+      "registered": true,
+      "runnerLeafPresent": true,
+      "roots": 1,
+      "locks": [
+        {
+          "path": "PF13-delete-accepted-sidebar-queued-target.md",
+          "finished": false
+        }
+      ],
+      "events": [],
+      "mutations": [],
+      "saveCalls": [],
+      "writing": true,
+      "pending": "\nSYNTHETIC_PENDING_accepted-sidebar-queued"
+    },
+    "beforeTrash": {
+      "workspace": [
+        {
+          "id": "d93be03ee29748fa",
+          "path": "PF13-delete-accepted-sidebar-queued-decoy.md",
+          "text": "TEST_DECOY accepted-sidebar-queued\n"
+        },
+        {
+          "id": "b64090e9f5fe9321",
+          "path": "PF13-delete-accepted-sidebar-queued-target.md",
+          "text": "TEST_TARGET accepted-sidebar-queued\nSYNTHETIC_CONTROL_accepted-sidebar-queued"
+        }
+      ],
+      "active": "PF13-delete-accepted-sidebar-queued-decoy.md",
+      "indexedTarget": true,
+      "sameTargetObject": true,
+      "decoyLeafId": "d93be03ee29748fa",
+      "decoyBound": true,
+      "mounted": true,
+      "listenerAttached": true,
+      "registered": true,
+      "runnerLeafPresent": true,
+      "roots": 1,
+      "locks": [
+        {
+          "path": "PF13-delete-accepted-sidebar-queued-target.md",
+          "finished": false
+        }
+      ],
+      "events": [],
+      "mutations": [],
+      "saveCalls": [],
+      "writing": true,
+      "pending": "\nSYNTHETIC_PENDING_accepted-sidebar-queued"
+    },
+    "afterTrash": {
+      "workspace": [
+        {
+          "id": "d93be03ee29748fa",
+          "path": "PF13-delete-accepted-sidebar-queued-decoy.md",
+          "text": "TEST_DECOY accepted-sidebar-queued\n"
+        }
+      ],
+      "active": "PF13-delete-accepted-sidebar-queued-decoy.md",
+      "indexedTarget": false,
+      "sameTargetObject": false,
+      "decoyLeafId": "d93be03ee29748fa",
+      "decoyBound": true,
+      "mounted": false,
+      "listenerAttached": false,
+      "registered": false,
+      "runnerLeafPresent": false,
+      "roots": 0,
+      "locks": [
+        {
+          "path": "PF13-delete-accepted-sidebar-queued-target.md",
+          "finished": false
+        }
+      ],
+      "events": [
+        {
+          "path": "PF13-delete-accepted-sidebar-queued-target.md",
+          "originalTarget": true
+        }
+      ],
+      "mutations": [],
+      "saveCalls": [
+        {
+          "path": "PF13-delete-accepted-sidebar-queued-target.md",
+          "trashing": true,
+          "stack": [
+            "    at lt.eval (eval at evaluate (:370:30), <anonymous>:29:59)",
+            "    at o.<computed> [as save] (eval at evaluate (:370:30), <anonymous>:21:40)",
+            "    at lt.onUnloadFile (app://obsidian.md/app.js:549:79934)",
+            "    at lt.onUnloadFile (app://obsidian.md/app.js:581:33869)",
+            "    at lt.loadFile (app://obsidian.md/app.js:269:9107)",
+            "    at lt.onClose (app://obsidian.md/app.js:269:8986)"
+          ]
+        }
+      ],
+      "writing": true,
+      "pending": "\nSYNTHETIC_PENDING_accepted-sidebar-queued"
+    },
+    "replacementBeforeRelease": {
+      "workspace": [
+        {
+          "id": "d93be03ee29748fa",
+          "path": "PF13-delete-accepted-sidebar-queued-decoy.md",
+          "text": "TEST_DECOY accepted-sidebar-queued\n"
+        }
+      ],
+      "active": "PF13-delete-accepted-sidebar-queued-decoy.md",
+      "indexedTarget": true,
+      "sameTargetObject": false,
+      "decoyLeafId": "d93be03ee29748fa",
+      "decoyBound": true,
+      "mounted": false,
+      "listenerAttached": false,
+      "registered": false,
+      "runnerLeafPresent": false,
+      "roots": 0,
+      "locks": [
+        {
+          "path": "PF13-delete-accepted-sidebar-queued-target.md",
+          "finished": false
+        }
+      ],
+      "events": [
+        {
+          "path": "PF13-delete-accepted-sidebar-queued-target.md",
+          "originalTarget": true
+        }
+      ],
+      "mutations": [
+        [
+          "adapter.write",
+          "PF13-delete-accepted-sidebar-queued-target.md"
+        ]
+      ],
+      "saveCalls": [
+        {
+          "path": "PF13-delete-accepted-sidebar-queued-target.md",
+          "trashing": true,
+          "stack": [
+            "    at lt.eval (eval at evaluate (:370:30), <anonymous>:29:59)",
+            "    at o.<computed> [as save] (eval at evaluate (:370:30), <anonymous>:21:40)",
+            "    at lt.onUnloadFile (app://obsidian.md/app.js:549:79934)",
+            "    at lt.onUnloadFile (app://obsidian.md/app.js:581:33869)",
+            "    at lt.loadFile (app://obsidian.md/app.js:269:9107)",
+            "    at lt.onClose (app://obsidian.md/app.js:269:8986)"
+          ]
+        }
+      ],
+      "writing": true,
+      "pending": "\nSYNTHETIC_PENDING_accepted-sidebar-queued"
+    },
+    "final": {
+      "workspace": [
+        {
+          "id": "d93be03ee29748fa",
+          "path": "PF13-delete-accepted-sidebar-queued-decoy.md",
+          "text": "TEST_DECOY accepted-sidebar-queued\n"
+        }
+      ],
+      "active": "PF13-delete-accepted-sidebar-queued-decoy.md",
+      "indexedTarget": true,
+      "sameTargetObject": false,
+      "decoyLeafId": "d93be03ee29748fa",
+      "decoyBound": true,
+      "mounted": false,
+      "listenerAttached": false,
+      "registered": false,
+      "runnerLeafPresent": false,
+      "roots": 0,
+      "locks": [
+        {
+          "path": "PF13-delete-accepted-sidebar-queued-target.md",
+          "finished": true
+        }
+      ],
+      "events": [
+        {
+          "path": "PF13-delete-accepted-sidebar-queued-target.md",
+          "originalTarget": true
+        }
+      ],
+      "mutations": [],
+      "saveCalls": [
+        {
+          "path": "PF13-delete-accepted-sidebar-queued-target.md",
+          "trashing": true,
+          "stack": [
+            "    at lt.eval (eval at evaluate (:370:30), <anonymous>:29:59)",
+            "    at o.<computed> [as save] (eval at evaluate (:370:30), <anonymous>:21:40)",
+            "    at lt.onUnloadFile (app://obsidian.md/app.js:549:79934)",
+            "    at lt.onUnloadFile (app://obsidian.md/app.js:581:33869)",
+            "    at lt.loadFile (app://obsidian.md/app.js:269:9107)",
+            "    at lt.onClose (app://obsidian.md/app.js:269:8986)"
+          ]
+        }
+      ],
+      "writing": false,
+      "pending": "\nSYNTHETIC_PENDING_accepted-sidebar-queued"
+    }
+  }
+}

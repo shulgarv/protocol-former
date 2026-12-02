@@ -1,0 +1,7 @@
+Traceback (most recent call last):
+  File "/home/hermes/.hermes/cache/scratch/pf13-target-delete-20261202.JRyYuI/check_delete.py", line 240, in <module>
+    run_case(page,context,mode,phase)
+  File "/home/hermes/.hermes/cache/scratch/pf13-target-delete-20261202.JRyYuI/check_delete.py", line 188, in run_case
+    assert s['events']==[{'path':paths['target'],'originalTarget':True}] and not s['mutations'],s
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'workspace': [{'id': '2d57edf90d865f62', 'path': 'PF13-delete-probe2-floating-ready-decoy.md', 'text': 'TEST_DECOY probe2-floating-ready\n'}], 'active': 'PF13-delete-probe2-floating-ready-decoy.md', 'indexedTarget': False, 'sameTargetObject': False, 'decoyLeafId': '2d57edf90d865f62', 'decoyBound': True, 'mounted': False, 'listenerAttached': False, 'registered': False, 'runnerLeafPresent': False, 'roots': 0, 'locks': [], 'events': [{'path': 'PF13-delete-probe2-floating-ready-target.md', 'originalTarget': True}], 'mutations': [['view.save', 'PF13-delete-probe2-floating-ready-target.md']], 'writing': False, 'pending': ''}

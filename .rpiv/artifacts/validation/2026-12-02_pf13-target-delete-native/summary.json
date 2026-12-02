@@ -1,0 +1,34 @@
+{
+  "baseline": "ee5f4d3f58b3d33935006cd828b1c8950f939f16",
+  "runtimeSourceCommit": "6cda4ce9cf19d15f99468db4a12c9ef7b4274250",
+  "run": "accepted",
+  "cases": [
+    "floating-ready",
+    "floating-queued",
+    "sidebar-ready",
+    "sidebar-queued"
+  ],
+  "nativePassed": 4,
+  "shutdown": {
+    "checkedAtMsk": "2026-12-02T15:53:41+03:00",
+    "hostPidGone": true,
+    "xvfbPidGone": true,
+    "port9233Free": true,
+    "unchangedFiles": {
+      "PF13-delete-accepted-floating-ready-decoy.md": "d6d5ed90b496d8db525a54f2978b1917f28aac162606a7db09fa0a437fa43de0",
+      "Protocols/PF13 delete accepted-floating-ready.rp.json": "487f5d7218322311da695bebed0ea171412cd079aa81fd5dea084887978c9813",
+      ".trash/PF13-delete-accepted-floating-ready-target.md": "e5301b8d9935641efbb87c2bc71bdec8f680be0a367d6f7dba440bddda7b87dd",
+      "PF13-delete-accepted-floating-queued-decoy.md": "d3555be4944e3ac0b3bdc5b79c0a67113e6da67e5de11f90144bd386ba637446",
+      "Protocols/PF13 delete accepted-floating-queued.rp.json": "b06601dadef829d503497dff0bf1830eb77f9dde9619810b6145331ec96d131e",
+      ".trash/PF13-delete-accepted-floating-queued-target.md": "b56bc9f96953f1b98835a41c2f9e823a69a097687ae6f787fa22250fc3ec5187",
+      "PF13-delete-accepted-floating-queued-target.md": "57df92cd84b527cebc67a63fa161756a009a81518f73b3ee74cd560a64d9ea8d",
+      "PF13-delete-accepted-sidebar-ready-decoy.md": "1c4dd092521cd6ba1445bc397bfce946dfc5b8ca0a213f4aa724e082ac14ec2f",
+      "Protocols/PF13 delete accepted-sidebar-ready.rp.json": "d03244b752b52e715d144f2b1d42443a9d80b28b1105740aa454a608d0de9282",
+      ".trash/PF13-delete-accepted-sidebar-ready-target.md": "05aaf5c6bb12cb5d7d3cb2dd583b129d85ada22107638a17a319f8caa83d6e9e",
+      "PF13-delete-accepted-sidebar-queued-decoy.md": "8e6b3e5e34a3a416d5942a2270507a5b4dc106a1b5e0fcbe5502d32ef7f1d98b",
+      "Protocols/PF13 delete accepted-sidebar-queued.rp.json": "af7cb61b6057d74ea52bb33d4314ecbeee1c20cf037f23f7809e375fa612920d",
+      ".trash/PF13-delete-accepted-sidebar-queued-target.md": "a9d34631eda27e6eea9899b7ac39f7a511a8ccb8dacd5f987acf0b3eda455f76",
+      "PF13-delete-accepted-sidebar-queued-target.md": "a1fee2b9667f27176fe15ccc56f4664af89a6eca59cee338cd2ed7bd9a0fbe6f"
+    }
+  }
+}

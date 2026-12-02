@@ -1,0 +1,99 @@
+Traceback (most recent call last):
+  File "/home/hermes/.hermes/cache/scratch/pf13-target-delete-20261202.JRyYuI/check_delete.py", line 240, in <module>
+    run_case(page,context,mode,phase)
+  File "/home/hermes/.hermes/cache/scratch/pf13-target-delete-20261202.JRyYuI/check_delete.py", line 155, in run_case
+    expect(control_button).to_be_visible()
+  File "/home/hermes/.hermes/cache/scratch/pf13-native-20261201/venv/lib/python3.11/site-packages/playwright/sync_api/_generated.py", line 14844, in to_be_visible
+    self._sync(
+  File "/home/hermes/.hermes/cache/scratch/pf13-native-20261201/venv/lib/python3.11/site-packages/playwright/_impl/_sync_base.py", line 124, in _sync
+    return task.result()
+           ^^^^^^^^^^^^^
+  File "/home/hermes/.hermes/cache/scratch/pf13-native-20261201/venv/lib/python3.11/site-packages/playwright/_impl/assertions.py", line 869, in to_be_visible
+    await self._expect_impl(
+  File "/home/hermes/.hermes/cache/scratch/pf13-native-20261201/venv/lib/python3.11/site-packages/playwright/_impl/assertions.py", line 122, in _expect_impl
+    _record_soft_or_raise(
+  File "/home/hermes/.hermes/cache/scratch/pf13-native-20261201/venv/lib/python3.11/site-packages/playwright/_impl/_assertions.py", line 50, in _record_soft_or_raise
+    raise error
+AssertionError: Locator expected to be visible
+Actual value: None
+Error: element(s) not found 
+Call log:
+  - Expect "to_be_visible" locator(".rp-runner-session-root").get_by_role("button", name="Write synthetic control", exact=True) with timeout 5000ms
+  - waiting for locator(".rp-runner-session-root").get_by_role("button", name="Write synthetic control", exact=True)
+
+Aria snapshot:
+- img
+- img
+- img
+- img
+- img
+- img
+- separator
+- img
+- text: vault
+- img
+- img
+- img
+- img
+- img
+- img
+- img
+- text: No bookmarks found PF13-delete-probe1-floating-ready-decoy PF13-delete-probe1-floating-ready-target
+- img
+- img
+- img
+- img
+- button "Navigate back" [disabled]:
+  - img
+- button "Navigate forward" [disabled]:
+  - img
+- text: PF13-delete-probe1-floating-ready-target
+- 'button "Current view: editing Click to read Ctrl+Click to open to the right"':
+  - img
+- button "More options":
+  - img
+- text: PF13-delete-probe1-floating-ready-target
+- textbox
+- separator
+- img
+- img
+- heading "Protocol Former menu" [level=3]
+- button "Run protocol":
+  - img
+  - text: Run protocol
+- button "Try demo protocol":
+  - img
+  - text: Try demo protocol
+- button "Start from specific node":
+  - img
+  - text: Start from specific node
+- button "Open protocol editor":
+  - img
+  - text: Open protocol editor
+- button "Insert snippet":
+  - img
+  - text: Insert snippet
+- button "Create snippet from selection":
+  - img
+  - text: Create snippet from selection
+- button "Open snippet manager":
+  - img
+  - text: Open snippet manager
+- button "Open community library":
+  - img
+  - text: Open community library
+- button "Export protocol as library package":
+  - img
+  - text: Export protocol as library package
+- text: PF13 delete probe1-floating-ready
+- progressbar "Protocol progress 17%": 17%
+- paragraph: Synthetic control question
+- button "1 Write synthetic control"
+- textbox "New conclusion item"
+- text: New conclusion item
+- button "Insert conclusion" [disabled]
+- group "Keyboard shortcuts": 1 Choose S Skip C Draft H Keys Esc Close
+- button "Close protocol (Esc)":
+  - img
+- button "Skip this question":
+  - img

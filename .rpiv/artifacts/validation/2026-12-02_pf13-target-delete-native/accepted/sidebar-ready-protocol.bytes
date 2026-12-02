@@ -1,0 +1,120 @@
+{
+  "schema": "radiprotocol.protocol",
+  "version": 1,
+  "id": "pf13-delete-accepted-sidebar-ready",
+  "title": "PF13 delete accepted-sidebar-ready",
+  "createdAt": "2026-01-01T00:00:00.000Z",
+  "updatedAt": "2026-01-01T00:00:00.000Z",
+  "nodes": [
+    {
+      "id": "start",
+      "kind": "start",
+      "x": 0,
+      "y": 0,
+      "width": 220,
+      "height": 100,
+      "fields": {}
+    },
+    {
+      "id": "first",
+      "kind": "question",
+      "x": 300,
+      "y": 0,
+      "width": 220,
+      "height": 100,
+      "fields": {
+        "questionText": "Synthetic control question"
+      }
+    },
+    {
+      "id": "control",
+      "kind": "answer",
+      "x": 600,
+      "y": 0,
+      "width": 220,
+      "height": 100,
+      "fields": {
+        "displayLabel": "Write synthetic control",
+        "answerText": "SYNTHETIC_CONTROL_accepted-sidebar-ready"
+      }
+    },
+    {
+      "id": "next",
+      "kind": "question",
+      "x": 900,
+      "y": 0,
+      "width": 220,
+      "height": 100,
+      "fields": {
+        "questionText": "Synthetic waiting question"
+      }
+    },
+    {
+      "id": "late",
+      "kind": "answer",
+      "x": 1200,
+      "y": 0,
+      "width": 220,
+      "height": 100,
+      "fields": {
+        "displayLabel": "Submit synthetic pending output",
+        "answerText": "SYNTHETIC_PENDING_accepted-sidebar-ready"
+      }
+    },
+    {
+      "id": "finish",
+      "kind": "question",
+      "x": 1500,
+      "y": 0,
+      "width": 220,
+      "height": 100,
+      "fields": {
+        "questionText": "Synthetic question after pending output"
+      }
+    },
+    {
+      "id": "end",
+      "kind": "answer",
+      "x": 1800,
+      "y": 0,
+      "width": 220,
+      "height": 100,
+      "fields": {
+        "displayLabel": "Finish synthetic",
+        "answerText": "SYNTHETIC_FINISH"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "e0",
+      "fromNodeId": "start",
+      "toNodeId": "first"
+    },
+    {
+      "id": "e1",
+      "fromNodeId": "first",
+      "toNodeId": "control"
+    },
+    {
+      "id": "e2",
+      "fromNodeId": "control",
+      "toNodeId": "next"
+    },
+    {
+      "id": "e3",
+      "fromNodeId": "next",
+      "toNodeId": "late"
+    },
+    {
+      "id": "e4",
+      "fromNodeId": "late",
+      "toNodeId": "finish"
+    },
+    {
+      "id": "e5",
+      "fromNodeId": "finish",
+      "toNodeId": "end"
+    }
+  ]
+}

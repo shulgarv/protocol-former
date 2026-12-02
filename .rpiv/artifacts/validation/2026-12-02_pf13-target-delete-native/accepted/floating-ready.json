@@ -1,0 +1,228 @@
+{
+  "name": "floating-ready",
+  "result": "PASS",
+  "phase": "ready",
+  "mode": "floating",
+  "paths": {
+    "target": "PF13-delete-accepted-floating-ready-target.md",
+    "decoy": "PF13-delete-accepted-floating-ready-decoy.md",
+    "protocol": "Protocols/PF13 delete accepted-floating-ready.rp.json"
+  },
+  "control": "SYNTHETIC_CONTROL_accepted-floating-ready",
+  "pending": "SYNTHETIC_PENDING_accepted-floating-ready",
+  "replacement": null,
+  "sha256": {
+    "decoy": "d6d5ed90b496d8db525a54f2978b1917f28aac162606a7db09fa0a437fa43de0",
+    "trash": "e5301b8d9935641efbb87c2bc71bdec8f680be0a367d6f7dba440bddda7b87dd",
+    "protocol": "487f5d7218322311da695bebed0ea171412cd079aa81fd5dea084887978c9813"
+  },
+  "observations": {
+    "bound": {
+      "workspace": [
+        {
+          "id": "4abffb28cc688fe5",
+          "path": "PF13-delete-accepted-floating-ready-decoy.md",
+          "text": "TEST_DECOY accepted-floating-ready\n"
+        },
+        {
+          "id": "90945bd7e5007fa8",
+          "path": "PF13-delete-accepted-floating-ready-target.md",
+          "text": "TEST_TARGET accepted-floating-ready\n"
+        }
+      ],
+      "active": "PF13-delete-accepted-floating-ready-target.md",
+      "indexedTarget": true,
+      "sameTargetObject": true,
+      "decoyLeafId": "4abffb28cc688fe5",
+      "decoyBound": true,
+      "mounted": true,
+      "listenerAttached": true,
+      "registered": true,
+      "runnerLeafPresent": false,
+      "roots": 1,
+      "locks": [],
+      "events": [],
+      "mutations": [],
+      "saveCalls": [],
+      "writing": false,
+      "pending": ""
+    },
+    "control": {
+      "workspace": [
+        {
+          "id": "4abffb28cc688fe5",
+          "path": "PF13-delete-accepted-floating-ready-decoy.md",
+          "text": "TEST_DECOY accepted-floating-ready\n"
+        },
+        {
+          "id": "90945bd7e5007fa8",
+          "path": "PF13-delete-accepted-floating-ready-target.md",
+          "text": "TEST_TARGET accepted-floating-ready\nSYNTHETIC_CONTROL_accepted-floating-ready"
+        }
+      ],
+      "active": "PF13-delete-accepted-floating-ready-target.md",
+      "indexedTarget": true,
+      "sameTargetObject": true,
+      "decoyLeafId": "4abffb28cc688fe5",
+      "decoyBound": true,
+      "mounted": true,
+      "listenerAttached": true,
+      "registered": true,
+      "runnerLeafPresent": false,
+      "roots": 1,
+      "locks": [
+        {
+          "path": "PF13-delete-accepted-floating-ready-target.md",
+          "finished": true
+        }
+      ],
+      "events": [],
+      "mutations": [
+        [
+          "editor.replaceRange",
+          "PF13-delete-accepted-floating-ready-target.md"
+        ],
+        [
+          "vault.modify",
+          "PF13-delete-accepted-floating-ready-target.md"
+        ],
+        [
+          "adapter.write",
+          "PF13-delete-accepted-floating-ready-target.md"
+        ]
+      ],
+      "saveCalls": [
+        {
+          "path": "PF13-delete-accepted-floating-ready-target.md",
+          "trashing": false,
+          "stack": [
+            "    at lt.eval (eval at evaluate (:370:30), <anonymous>:29:59)",
+            "    at o.<computed> [as save] (eval at evaluate (:370:30), <anonymous>:21:40)",
+            "    at Object.save (plugin:radiprotocol:224:3128)",
+            "    at Object.process (plugin:radiprotocol:224:7043)",
+            "    at plugin:radiprotocol:223:16090",
+            "    at plugin:radiprotocol:203:22505"
+          ]
+        }
+      ],
+      "writing": false,
+      "pending": ""
+    },
+    "beforeTrash": {
+      "workspace": [
+        {
+          "id": "4abffb28cc688fe5",
+          "path": "PF13-delete-accepted-floating-ready-decoy.md",
+          "text": "TEST_DECOY accepted-floating-ready\n"
+        },
+        {
+          "id": "90945bd7e5007fa8",
+          "path": "PF13-delete-accepted-floating-ready-target.md",
+          "text": "TEST_TARGET accepted-floating-ready\nSYNTHETIC_CONTROL_accepted-floating-ready"
+        }
+      ],
+      "active": "PF13-delete-accepted-floating-ready-decoy.md",
+      "indexedTarget": true,
+      "sameTargetObject": true,
+      "decoyLeafId": "4abffb28cc688fe5",
+      "decoyBound": true,
+      "mounted": true,
+      "listenerAttached": true,
+      "registered": true,
+      "runnerLeafPresent": false,
+      "roots": 1,
+      "locks": [],
+      "events": [],
+      "mutations": [],
+      "saveCalls": [],
+      "writing": false,
+      "pending": ""
+    },
+    "afterTrash": {
+      "workspace": [
+        {
+          "id": "4abffb28cc688fe5",
+          "path": "PF13-delete-accepted-floating-ready-decoy.md",
+          "text": "TEST_DECOY accepted-floating-ready\n"
+        }
+      ],
+      "active": "PF13-delete-accepted-floating-ready-decoy.md",
+      "indexedTarget": false,
+      "sameTargetObject": false,
+      "decoyLeafId": "4abffb28cc688fe5",
+      "decoyBound": true,
+      "mounted": false,
+      "listenerAttached": false,
+      "registered": false,
+      "runnerLeafPresent": false,
+      "roots": 0,
+      "locks": [],
+      "events": [
+        {
+          "path": "PF13-delete-accepted-floating-ready-target.md",
+          "originalTarget": true
+        }
+      ],
+      "mutations": [],
+      "saveCalls": [
+        {
+          "path": "PF13-delete-accepted-floating-ready-target.md",
+          "trashing": true,
+          "stack": [
+            "    at lt.eval (eval at evaluate (:370:30), <anonymous>:29:59)",
+            "    at o.<computed> [as save] (eval at evaluate (:370:30), <anonymous>:21:40)",
+            "    at lt.onUnloadFile (app://obsidian.md/app.js:549:79934)",
+            "    at lt.onUnloadFile (app://obsidian.md/app.js:581:33869)",
+            "    at lt.loadFile (app://obsidian.md/app.js:269:9107)",
+            "    at lt.onClose (app://obsidian.md/app.js:269:8986)"
+          ]
+        }
+      ],
+      "writing": false,
+      "pending": ""
+    },
+    "final": {
+      "workspace": [
+        {
+          "id": "4abffb28cc688fe5",
+          "path": "PF13-delete-accepted-floating-ready-decoy.md",
+          "text": "TEST_DECOY accepted-floating-ready\n"
+        }
+      ],
+      "active": "PF13-delete-accepted-floating-ready-decoy.md",
+      "indexedTarget": false,
+      "sameTargetObject": false,
+      "decoyLeafId": "4abffb28cc688fe5",
+      "decoyBound": true,
+      "mounted": false,
+      "listenerAttached": false,
+      "registered": false,
+      "runnerLeafPresent": false,
+      "roots": 0,
+      "locks": [],
+      "events": [
+        {
+          "path": "PF13-delete-accepted-floating-ready-target.md",
+          "originalTarget": true
+        }
+      ],
+      "mutations": [],
+      "saveCalls": [
+        {
+          "path": "PF13-delete-accepted-floating-ready-target.md",
+          "trashing": true,
+          "stack": [
+            "    at lt.eval (eval at evaluate (:370:30), <anonymous>:29:59)",
+            "    at o.<computed> [as save] (eval at evaluate (:370:30), <anonymous>:21:40)",
+            "    at lt.onUnloadFile (app://obsidian.md/app.js:549:79934)",
+            "    at lt.onUnloadFile (app://obsidian.md/app.js:581:33869)",
+            "    at lt.loadFile (app://obsidian.md/app.js:269:9107)",
+            "    at lt.onClose (app://obsidian.md/app.js:269:8986)"
+          ]
+        }
+      ],
+      "writing": false,
+      "pending": ""
+    }
+  }
+}

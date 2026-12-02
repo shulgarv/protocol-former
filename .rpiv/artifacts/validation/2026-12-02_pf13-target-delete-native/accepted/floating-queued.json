@@ -1,0 +1,332 @@
+{
+  "name": "floating-queued",
+  "result": "PASS",
+  "phase": "queued",
+  "mode": "floating",
+  "paths": {
+    "target": "PF13-delete-accepted-floating-queued-target.md",
+    "decoy": "PF13-delete-accepted-floating-queued-decoy.md",
+    "protocol": "Protocols/PF13 delete accepted-floating-queued.rp.json"
+  },
+  "control": "SYNTHETIC_CONTROL_accepted-floating-queued",
+  "pending": "SYNTHETIC_PENDING_accepted-floating-queued",
+  "replacement": "TEST_REPLACEMENT accepted-floating-queued\n",
+  "sha256": {
+    "decoy": "d3555be4944e3ac0b3bdc5b79c0a67113e6da67e5de11f90144bd386ba637446",
+    "trash": "b56bc9f96953f1b98835a41c2f9e823a69a097687ae6f787fa22250fc3ec5187",
+    "protocol": "b06601dadef829d503497dff0bf1830eb77f9dde9619810b6145331ec96d131e",
+    "replacement": "57df92cd84b527cebc67a63fa161756a009a81518f73b3ee74cd560a64d9ea8d"
+  },
+  "observations": {
+    "bound": {
+      "workspace": [
+        {
+          "id": "4c5dfd6b6ac3abdb",
+          "path": "PF13-delete-accepted-floating-queued-decoy.md",
+          "text": "TEST_DECOY accepted-floating-queued\n"
+        },
+        {
+          "id": "3015f5934f804651",
+          "path": "PF13-delete-accepted-floating-queued-target.md",
+          "text": "TEST_TARGET accepted-floating-queued\n"
+        }
+      ],
+      "active": "PF13-delete-accepted-floating-queued-target.md",
+      "indexedTarget": true,
+      "sameTargetObject": true,
+      "decoyLeafId": "4c5dfd6b6ac3abdb",
+      "decoyBound": true,
+      "mounted": true,
+      "listenerAttached": true,
+      "registered": true,
+      "runnerLeafPresent": false,
+      "roots": 1,
+      "locks": [],
+      "events": [],
+      "mutations": [],
+      "saveCalls": [],
+      "writing": false,
+      "pending": ""
+    },
+    "control": {
+      "workspace": [
+        {
+          "id": "4c5dfd6b6ac3abdb",
+          "path": "PF13-delete-accepted-floating-queued-decoy.md",
+          "text": "TEST_DECOY accepted-floating-queued\n"
+        },
+        {
+          "id": "3015f5934f804651",
+          "path": "PF13-delete-accepted-floating-queued-target.md",
+          "text": "TEST_TARGET accepted-floating-queued\nSYNTHETIC_CONTROL_accepted-floating-queued"
+        }
+      ],
+      "active": "PF13-delete-accepted-floating-queued-target.md",
+      "indexedTarget": true,
+      "sameTargetObject": true,
+      "decoyLeafId": "4c5dfd6b6ac3abdb",
+      "decoyBound": true,
+      "mounted": true,
+      "listenerAttached": true,
+      "registered": true,
+      "runnerLeafPresent": false,
+      "roots": 1,
+      "locks": [
+        {
+          "path": "PF13-delete-accepted-floating-queued-target.md",
+          "finished": true
+        }
+      ],
+      "events": [],
+      "mutations": [
+        [
+          "editor.replaceRange",
+          "PF13-delete-accepted-floating-queued-target.md"
+        ],
+        [
+          "vault.modify",
+          "PF13-delete-accepted-floating-queued-target.md"
+        ],
+        [
+          "adapter.write",
+          "PF13-delete-accepted-floating-queued-target.md"
+        ]
+      ],
+      "saveCalls": [
+        {
+          "path": "PF13-delete-accepted-floating-queued-target.md",
+          "trashing": false,
+          "stack": [
+            "    at lt.eval (eval at evaluate (:370:30), <anonymous>:29:59)",
+            "    at o.<computed> [as save] (eval at evaluate (:370:30), <anonymous>:21:40)",
+            "    at Object.save (plugin:radiprotocol:224:3128)",
+            "    at Object.process (plugin:radiprotocol:224:7043)",
+            "    at plugin:radiprotocol:223:16090",
+            "    at plugin:radiprotocol:203:22505"
+          ]
+        }
+      ],
+      "writing": false,
+      "pending": ""
+    },
+    "queued": {
+      "workspace": [
+        {
+          "id": "4c5dfd6b6ac3abdb",
+          "path": "PF13-delete-accepted-floating-queued-decoy.md",
+          "text": "TEST_DECOY accepted-floating-queued\n"
+        },
+        {
+          "id": "3015f5934f804651",
+          "path": "PF13-delete-accepted-floating-queued-target.md",
+          "text": "TEST_TARGET accepted-floating-queued\nSYNTHETIC_CONTROL_accepted-floating-queued"
+        }
+      ],
+      "active": "PF13-delete-accepted-floating-queued-target.md",
+      "indexedTarget": true,
+      "sameTargetObject": true,
+      "decoyLeafId": "4c5dfd6b6ac3abdb",
+      "decoyBound": true,
+      "mounted": true,
+      "listenerAttached": true,
+      "registered": true,
+      "runnerLeafPresent": false,
+      "roots": 1,
+      "locks": [
+        {
+          "path": "PF13-delete-accepted-floating-queued-target.md",
+          "finished": false
+        }
+      ],
+      "events": [],
+      "mutations": [],
+      "saveCalls": [],
+      "writing": true,
+      "pending": "\nSYNTHETIC_PENDING_accepted-floating-queued"
+    },
+    "beforeTrash": {
+      "workspace": [
+        {
+          "id": "4c5dfd6b6ac3abdb",
+          "path": "PF13-delete-accepted-floating-queued-decoy.md",
+          "text": "TEST_DECOY accepted-floating-queued\n"
+        },
+        {
+          "id": "3015f5934f804651",
+          "path": "PF13-delete-accepted-floating-queued-target.md",
+          "text": "TEST_TARGET accepted-floating-queued\nSYNTHETIC_CONTROL_accepted-floating-queued"
+        }
+      ],
+      "active": "PF13-delete-accepted-floating-queued-decoy.md",
+      "indexedTarget": true,
+      "sameTargetObject": true,
+      "decoyLeafId": "4c5dfd6b6ac3abdb",
+      "decoyBound": true,
+      "mounted": true,
+      "listenerAttached": true,
+      "registered": true,
+      "runnerLeafPresent": false,
+      "roots": 1,
+      "locks": [
+        {
+          "path": "PF13-delete-accepted-floating-queued-target.md",
+          "finished": false
+        }
+      ],
+      "events": [],
+      "mutations": [],
+      "saveCalls": [],
+      "writing": true,
+      "pending": "\nSYNTHETIC_PENDING_accepted-floating-queued"
+    },
+    "afterTrash": {
+      "workspace": [
+        {
+          "id": "4c5dfd6b6ac3abdb",
+          "path": "PF13-delete-accepted-floating-queued-decoy.md",
+          "text": "TEST_DECOY accepted-floating-queued\n"
+        }
+      ],
+      "active": "PF13-delete-accepted-floating-queued-decoy.md",
+      "indexedTarget": false,
+      "sameTargetObject": false,
+      "decoyLeafId": "4c5dfd6b6ac3abdb",
+      "decoyBound": true,
+      "mounted": false,
+      "listenerAttached": false,
+      "registered": false,
+      "runnerLeafPresent": false,
+      "roots": 0,
+      "locks": [
+        {
+          "path": "PF13-delete-accepted-floating-queued-target.md",
+          "finished": false
+        }
+      ],
+      "events": [
+        {
+          "path": "PF13-delete-accepted-floating-queued-target.md",
+          "originalTarget": true
+        }
+      ],
+      "mutations": [],
+      "saveCalls": [
+        {
+          "path": "PF13-delete-accepted-floating-queued-target.md",
+          "trashing": true,
+          "stack": [
+            "    at lt.eval (eval at evaluate (:370:30), <anonymous>:29:59)",
+            "    at o.<computed> [as save] (eval at evaluate (:370:30), <anonymous>:21:40)",
+            "    at lt.onUnloadFile (app://obsidian.md/app.js:549:79934)",
+            "    at lt.onUnloadFile (app://obsidian.md/app.js:581:33869)",
+            "    at lt.loadFile (app://obsidian.md/app.js:269:9107)",
+            "    at lt.onClose (app://obsidian.md/app.js:269:8986)"
+          ]
+        }
+      ],
+      "writing": true,
+      "pending": "\nSYNTHETIC_PENDING_accepted-floating-queued"
+    },
+    "replacementBeforeRelease": {
+      "workspace": [
+        {
+          "id": "4c5dfd6b6ac3abdb",
+          "path": "PF13-delete-accepted-floating-queued-decoy.md",
+          "text": "TEST_DECOY accepted-floating-queued\n"
+        }
+      ],
+      "active": "PF13-delete-accepted-floating-queued-decoy.md",
+      "indexedTarget": true,
+      "sameTargetObject": false,
+      "decoyLeafId": "4c5dfd6b6ac3abdb",
+      "decoyBound": true,
+      "mounted": false,
+      "listenerAttached": false,
+      "registered": false,
+      "runnerLeafPresent": false,
+      "roots": 0,
+      "locks": [
+        {
+          "path": "PF13-delete-accepted-floating-queued-target.md",
+          "finished": false
+        }
+      ],
+      "events": [
+        {
+          "path": "PF13-delete-accepted-floating-queued-target.md",
+          "originalTarget": true
+        }
+      ],
+      "mutations": [
+        [
+          "adapter.write",
+          "PF13-delete-accepted-floating-queued-target.md"
+        ]
+      ],
+      "saveCalls": [
+        {
+          "path": "PF13-delete-accepted-floating-queued-target.md",
+          "trashing": true,
+          "stack": [
+            "    at lt.eval (eval at evaluate (:370:30), <anonymous>:29:59)",
+            "    at o.<computed> [as save] (eval at evaluate (:370:30), <anonymous>:21:40)",
+            "    at lt.onUnloadFile (app://obsidian.md/app.js:549:79934)",
+            "    at lt.onUnloadFile (app://obsidian.md/app.js:581:33869)",
+            "    at lt.loadFile (app://obsidian.md/app.js:269:9107)",
+            "    at lt.onClose (app://obsidian.md/app.js:269:8986)"
+          ]
+        }
+      ],
+      "writing": true,
+      "pending": "\nSYNTHETIC_PENDING_accepted-floating-queued"
+    },
+    "final": {
+      "workspace": [
+        {
+          "id": "4c5dfd6b6ac3abdb",
+          "path": "PF13-delete-accepted-floating-queued-decoy.md",
+          "text": "TEST_DECOY accepted-floating-queued\n"
+        }
+      ],
+      "active": "PF13-delete-accepted-floating-queued-decoy.md",
+      "indexedTarget": true,
+      "sameTargetObject": false,
+      "decoyLeafId": "4c5dfd6b6ac3abdb",
+      "decoyBound": true,
+      "mounted": false,
+      "listenerAttached": false,
+      "registered": false,
+      "runnerLeafPresent": false,
+      "roots": 0,
+      "locks": [
+        {
+          "path": "PF13-delete-accepted-floating-queued-target.md",
+          "finished": true
+        }
+      ],
+      "events": [
+        {
+          "path": "PF13-delete-accepted-floating-queued-target.md",
+          "originalTarget": true
+        }
+      ],
+      "mutations": [],
+      "saveCalls": [
+        {
+          "path": "PF13-delete-accepted-floating-queued-target.md",
+          "trashing": true,
+          "stack": [
+            "    at lt.eval (eval at evaluate (:370:30), <anonymous>:29:59)",
+            "    at o.<computed> [as save] (eval at evaluate (:370:30), <anonymous>:21:40)",
+            "    at lt.onUnloadFile (app://obsidian.md/app.js:549:79934)",
+            "    at lt.onUnloadFile (app://obsidian.md/app.js:581:33869)",
+            "    at lt.loadFile (app://obsidian.md/app.js:269:9107)",
+            "    at lt.onClose (app://obsidian.md/app.js:269:8986)"
+          ]
+        }
+      ],
+      "writing": false,
+      "pending": "\nSYNTHETIC_PENDING_accepted-floating-queued"
+    }
+  }
+}
