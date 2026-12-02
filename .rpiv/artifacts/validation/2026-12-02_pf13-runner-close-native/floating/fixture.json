@@ -1,0 +1,24 @@
+{
+  "button": {
+    "note": "PF13 Lifecycle floating button.md",
+    "protocol": "Protocols/PF13 Lifecycle floating button.rp.json",
+    "title": "PF13 Lifecycle floating button",
+    "base": "SYNTHETIC_BASE_5SCR1K_FLOATING_BUTTON\n",
+    "expected": "SYNTHETIC_BASE_5SCR1K_FLOATING_BUTTON\nSYNTHETIC_SAVED_5SCR1K_FLOATING_BUTTON",
+    "answer": "SYNTHETIC_UNSENT_ANSWER_5SCR1K_FLOATING_BUTTON",
+    "draft": "SYNTHETIC_DRAFT_LINE_5SCR1K_FLOATING_BUTTON",
+    "pending": "SYNTHETIC_PENDING_DRAFT_5SCR1K_FLOATING_BUTTON",
+    "protocolSha": "b6efdfdf46952ee2a8741aef1215887807493d4f23e14353167259945992753b"
+  },
+  "window": {
+    "note": "PF13 Lifecycle floating window.md",
+    "protocol": "Protocols/PF13 Lifecycle floating window.rp.json",
+    "title": "PF13 Lifecycle floating window",
+    "base": "SYNTHETIC_BASE_5SCR1K_FLOATING_WINDOW\n",
+    "expected": "SYNTHETIC_BASE_5SCR1K_FLOATING_WINDOW\nSYNTHETIC_SAVED_5SCR1K_FLOATING_WINDOW",
+    "answer": "SYNTHETIC_UNSENT_ANSWER_5SCR1K_FLOATING_WINDOW",
+    "draft": "SYNTHETIC_DRAFT_LINE_5SCR1K_FLOATING_WINDOW",
+    "pending": "SYNTHETIC_PENDING_DRAFT_5SCR1K_FLOATING_WINDOW",
+    "protocolSha": "91bd7595d2b5fe26be03ef8d77229bae5f441951280a561682055ac54f93b711"
+  }
+}

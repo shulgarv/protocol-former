@@ -1,0 +1,28 @@
+# PF-13 — native Runner close, quit and restart
+
+**Six verified scenarios on Obsidian 1.15.1.** Baseline clean local `main` at `0d575735caafa47216dd4f0822937a94bfcd0635`, 2026-12-02 MSK. No plugin code changes; the observed bypass boundaries match the documented [EN](../../../README.md#conclusion-draft) / [RU](../../../README.ru.md) behavior. The full PF-13 matrix remains open.
+
+## Scope and comparison to prior evidence
+
+The [first native pass](2026-12-01_pf13-native-acceptance.md) already exercised Escape, cancellation from the Runner close control and sidebar tab middle-click, gated writes and forced plugin unload. This pass calibrates the new confirmation counter with Cancel and explicit Discard in both presentations, and closes the specific palette/context-menu/desktop-window evidence gap. It does not infer a cancellable shutdown, add a new command, replace host handlers, or persist session drafts.
+
+Official ARM64 archive SHA reverified against the previously captured official release digest. Actual renderer reports Obsidian **1.15.1**, Electron **43.8.9**, Chromium **150.0.7871.250**. EN UI; two independently seeded synthetic vaults, separate HOME/XDG/user-data, private Xvfb and loopback CDP. Only local `radiprotocol` was enabled as a community plugin; installed asset hashes matched the safe build for both boots of each profile. The Library registry setting pointed at an inert loopback address; no Library/production transport actions were exercised. No real vault or system setting visited. Data-directory isolation is not OS-level network/filesystem isolation.
+
+## Accepted run `5scr1k`
+
+Each scenario started with a distinct real synthetic Markdown note and protocol. A live answer button made a control write to the note before test-only text was entered: an **unsubmitted free-text answer**, a **committed scratchpad item**, and **pending scratchpad input**. The output queue was empty when close was attempted. Driver compared the actual DOM values, exact note disk bytes, open editor buffer, owner registries and teardown state. No synthetic close events or direct plugin command/detach invocation substitute for the actual controls.
+
+- **Floating Runner button and sidebar Runner button (two cases):** the dialog appeared twice per case. Cancel retained all three inputs, the same active Runner identity and exact saved note bytes; explicit Discard closed the Runner and cleared the session, listeners and owner registry, without altering the saved text.
+- **Sidebar Obsidian palette, `Close current tab`:** activated the exact runner leaf and selected the visible stock command. The sidebar session closed with **zero observed confirmations**. The session, tab, listeners and registries were cleared. The already saved control write remained exact; pending text was not appended.
+- **Sidebar tab context menu, `Close`:** actual right-click on the same scenario's tab header and click on the visible stock item; separately observed the same lack of warning and teardown. A passive confirmation-title observer was calibrated by the real positive Runner-button cases. This is a known boundary of Obsidian-native detach, not protected by the plugin's native tab X/middle-click guard; do not imply those are equivalent paths.
+- **Desktop `Close window` with floating and sidebar (two cases):** clicked Obsidian's actual titlebar control with dirty input and no in-flight write. Both native processes exited **0** with no API quit fallback; both profiles restarted from the **same** separate user data and vault. No old Runner root, owner or tab survived the restart, while the persistent plugin menu kept its leaf identity. Starting again gave a fresh Runner with an empty scratchpad; all six saved control snapshots still matched. The sidebar workspace immediately after dirty exit contained one **empty `{}`** Runner placeholder, not a serialized session; it was absent after restart then clean exit.
+
+Across the two checkpoints per profile **52 exact file snapshots** were archived: notes, unchanged protocols and **seven `.obsidian` JSON files per checkpoint**, including `workspace.json` and plugin settings. None of the synthetic pending-text markers were present in those JSON files. This scan does not claim exhaustive absence in every Electron cache, crash log or other storage system. Six full raw native accessibility trees and matching screenshots were saved; not actual screen-reader interaction.
+
+## Automated and lifecycle gates
+
+- **136 focused passed** in seven suites. First `check:release` reached the tests and timed out in an unrelated notices test (`rejects unreviewed lock drift even when generating notices`). Repeated the full gate on the unchanged checkout with `VITEST_MAX_WORKERS=2`, without weakening assertions or increasing the test timeout: **2028 passed, 2 opt-in skipped; exit 0**. Both gates retained `OBSIDIAN_DEV_VAULT_COPY=0 PROTOCOL_FORMER_TEST_PROTOCOL_PATH=`.
+- First native diagnostic had an incorrect exact role-name locator for the control write. It recorded no PASS. The accepted trial uses the real answer button with visible text and the full runtime evidence; no code change from the diagnostic.
+- [Frozen results and verifier](2026-12-02_pf13-runner-close-native/README.md). Four app boots/exits (two actual close/restart pairs), all exit 0; private displays and owned PIDs gone; port 9233 free.
+
+Not verified here: OS kill/crash, forced exit during a write, standalone protection of each dirty source in isolation (they deliberately coexisted), minimum 1.7.2, actual screen reader/native stock checked state, or physical sync. No push, tag, bump, release, catalogue or production activity.

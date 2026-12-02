@@ -1,0 +1,36 @@
+{
+  "active": "<button class=\"rp-plugin-menu-item\" type=\"button\"><span class=\"rp-plugin-menu-item-icon\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"svg-icon lucide-play\"><path d=\"M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z\"></path></svg></span><span class=\"rp-plugin-menu-item-label\">Run protocol</span></button>",
+  "activeView": "radiprotocol-plugin-menu",
+  "titlebar": [
+    "<div class=\"titlebar-button-container mod-left\"><div class=\"titlebar-button mod-logo\"><svg viewBox=\"0 0 512 512\" width=\"18\" height=\"18\" class=\"logo-full\"><radialGradient id=\"logo-bottom-left\" cx=\"0\" cy=\"0\" gradientTransform=\"matrix(-59 -225 150 -39 161.4 470)\" gradientUnits=\"userSpaceOnUse\" r=\"1\"><stop offset=\"0\" stop-color=\"#fff\" stop-opacity=\".4\"></stop><stop offset=\"1\" stop-opacity=\".1\"></stop></radialGradient><radialGradient id=\"logo-top-right\" cx=\"0\" cy=\"0\" gradientTransform=\"matrix(50 -379 280 37 360 374.2)\" gradientUnits=\"userSpaceOnUse\" r=\"1\"><stop offset=\"0\" stop-color=\"#fff\" stop-opacity=\".6\"></stop><stop offset=\"1\" stop-color=\"#fff\" stop-opacity=\".1\"></stop></radialGradient><radia",
+    "<div class=\"titlebar-button mod-logo\"><svg viewBox=\"0 0 512 512\" width=\"18\" height=\"18\" class=\"logo-full\"><radialGradient id=\"logo-bottom-left\" cx=\"0\" cy=\"0\" gradientTransform=\"matrix(-59 -225 150 -39 161.4 470)\" gradientUnits=\"userSpaceOnUse\" r=\"1\"><stop offset=\"0\" stop-color=\"#fff\" stop-opacity=\".4\"></stop><stop offset=\"1\" stop-opacity=\".1\"></stop></radialGradient><radialGradient id=\"logo-top-right\" cx=\"0\" cy=\"0\" gradientTransform=\"matrix(50 -379 280 37 360 374.2)\" gradientUnits=\"userSpaceOnUse\" r=\"1\"><stop offset=\"0\" stop-color=\"#fff\" stop-opacity=\".6\"></stop><stop offset=\"1\" stop-color=\"#fff\" stop-opacity=\".1\"></stop></radialGradient><radialGradient id=\"logo-top-left\" cx=\"0\" cy=\"0\" gradi",
+    "<div class=\"titlebar-button-container mod-right\"><div class=\"titlebar-button mod-minimize\" aria-label=\"Minimize\"><svg aria-hidden=\"false\" width=\"12\" height=\"12\" viewBox=\"0 0 12 12\"><rect fill=\"currentColor\" width=\"10\" height=\"1\" x=\"1\" y=\"6\"></rect></svg></div><div class=\"titlebar-button mod-maximize\" aria-label=\"Maximize\"><svg aria-hidden=\"false\" width=\"12\" height=\"12\" viewBox=\"0 0 12 12\"><rect width=\"9\" height=\"9\" x=\"1.5\" y=\"1.5\" fill=\"none\" stroke=\"currentColor\"></rect></svg></div><div class=\"titlebar-button mod-close\" aria-label=\"Close window\"><svg aria-hidden=\"false\" width=\"12\" height=\"12\" viewBox=\"0 0 12 12\"> <path fill=\"currentColor\" fill-rule=\"evenodd\" d=\"M10.052 10.968 1.03 1.93l.849",
+    "<div class=\"titlebar-button mod-minimize\" aria-label=\"Minimize\"><svg aria-hidden=\"false\" width=\"12\" height=\"12\" viewBox=\"0 0 12 12\"><rect fill=\"currentColor\" width=\"10\" height=\"1\" x=\"1\" y=\"6\"></rect></svg></div>",
+    "<div class=\"titlebar-button mod-maximize\" aria-label=\"Maximize\"><svg aria-hidden=\"false\" width=\"12\" height=\"12\" viewBox=\"0 0 12 12\"><rect width=\"9\" height=\"9\" x=\"1.5\" y=\"1.5\" fill=\"none\" stroke=\"currentColor\"></rect></svg></div>",
+    "<div class=\"titlebar-button mod-close\" aria-label=\"Close window\"><svg aria-hidden=\"false\" width=\"12\" height=\"12\" viewBox=\"0 0 12 12\"> <path fill=\"currentColor\" fill-rule=\"evenodd\" d=\"M10.052 10.968 1.03 1.93l.849-.848 9.023 9.037-.849.848Z\"></path><path fill=\"currentColor\" fill-rule=\"evenodd\" d=\"M1.023 10.112 10.06 1.09l.848.85-9.037 9.023-.848-.85Z\"></path></svg></div>"
+  ],
+  "prompts": [],
+  "commands": [
+    [
+      "workspace:undo-close-pane",
+      "Undo close tab"
+    ],
+    [
+      "workspace:close",
+      "Close current tab"
+    ],
+    [
+      "workspace:close-others",
+      "Close all other tabs"
+    ],
+    [
+      "workspace:close-tab-group",
+      "Close this tab group"
+    ],
+    [
+      "workspace:close-others-tab-group",
+      "Close others in tab group"
+    ]
+  ],
+  "body": "vault\nNo bookmarks found\nPF13 Lifecycle floating button\nPF13 Lifecycle floating button\nPF13 Lifecycle floating button\nSYNTHETIC_BASE_7F7OTD_FLOATING_BUTTON\n\n\nProtocol Former menu\nRun protocol\nTry demo protocol\nStart from specific node\nOpen protocol editor\nInsert snippet\nCreate snippet from selection\nOpen snippet manager\nOpen community library\nExport protocol as library package\nPF13 Lifecycle floating button\n25%\n\nSynthetic write check\n\nWrite persisted control\nNew conclusion item\nInsert conclusion\n1\nChoose\nS\nSkip\nC\nDraft\nH\nKeys\nEsc\nClose"
+}

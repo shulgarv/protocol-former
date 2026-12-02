@@ -1,0 +1,17 @@
+{
+  "base": "0d575735caafa47216dd4f0822937a94bfcd0635",
+  "archiveSha": "acc219e57e2630c4936e7655126572b62167ea02c2e66f8c25c948ad072b4e70",
+  "matrix": {
+    "floating": [
+      "button",
+      "window"
+    ],
+    "sidebar": [
+      "button",
+      "palette",
+      "tab-menu",
+      "window"
+    ]
+  },
+  "architecture": "aarch64"
+}

@@ -1,0 +1,174 @@
+{
+  ".gitattributes": {
+    "size": 18,
+    "sha256": "0ded296e877d1b2a383ec19feee9b1536073a064a02e90a23f4a62d84bdef214"
+  },
+  "README.md": {
+    "size": 1266,
+    "sha256": "23e30b5290287af3319b0e251d9f9777d851a9240d4978764ed674c20983bbf4"
+  },
+  "check-release.log": {
+    "size": 4694,
+    "sha256": "2b93af63088f9b80ca808466ba162bfb90663698052f35c5299b64c9d63e253b"
+  },
+  "diagnostics/check-release-first.log": {
+    "size": 2148,
+    "sha256": "7dcf432709a8fd7ba47b3a837d804ff0d7e822e7c58d8ee9d5442acca100c962"
+  },
+  "diagnostics/first-selector-attempt.log": {
+    "size": 2231,
+    "sha256": "0ad0afc2d6f9d224764ffecc1388ef82ab3fc0e6f9feebbd17b182fcde01bf7f"
+  },
+  "diagnostics/first-selector-dom.json": {
+    "size": 4809,
+    "sha256": "40f59ac3d8ccba63c58b31c730e9ecc694417fc54c039a41c041b2332a481573"
+  },
+  "diagnostics/first-selector-exit.json": {
+    "size": 135,
+    "sha256": "bfefacb1b4646dab3b3c1c6a18a963dc3dd67ca1dd2c8e117e5b8d16f0b34ea0"
+  },
+  "floating/fixture.json": {
+    "size": 1223,
+    "sha256": "312d9c84dfe0a71844a4b306a2428f241f28bb54b1e51cfb8df20ccab6fd18f7"
+  },
+  "floating/fresh-exit.json": {
+    "size": 111,
+    "sha256": "45ee40cfda4a1a0c86841dd34e1ecb2bf83de296e4e3efb2eb90a71a2ffac0ec"
+  },
+  "floating/fresh-host.json": {
+    "size": 730,
+    "sha256": "2d8c93dbefe0ed3f77c0317ee9580190f2d00e2548acb985f7d8678bd3743555"
+  },
+  "floating/fresh-launch.json": {
+    "size": 872,
+    "sha256": "24b5a4b986cb9505b8ea7f60558ca601794e22d34d0a88f22b99361f5fc5e18c"
+  },
+  "floating/fresh-obsidian.log": {
+    "size": 426,
+    "sha256": "c202833b30f16f728c77c40275d33883b334ddff41053845eb33f601fb1eaf4c"
+  },
+  "floating/fresh-xvfb.log": {
+    "size": 132,
+    "sha256": "09af44186174436345e3e1e8877555c5d6aaa892a7414425cd9c2d8bfea148e7"
+  },
+  "floating/guard-dialog.png": {
+    "size": 91588,
+    "sha256": "684450d412267903d43b0faf2e5dde7101c0553784e47fbe6ff4cb1cd69ef4ed"
+  },
+  "floating/restart-exit.json": {
+    "size": 134,
+    "sha256": "383e6df82291b3230cedbe344f199a964ace069f0e0fbb37541305a38ce22fa1"
+  },
+  "floating/restart-host.json": {
+    "size": 753,
+    "sha256": "e79c15b9681b94e39d95f8ff4d303161563b790eb317cc3ae388d74124de59aa"
+  },
+  "floating/restart-launch.json": {
+    "size": 872,
+    "sha256": "a067a7f7ae37edbd2f34903bed630cc99fbb4e253283d9708a86e20c07709b05"
+  },
+  "floating/restart-obsidian.log": {
+    "size": 274,
+    "sha256": "4eb82f96dac27303d377d019dc73c4a894969432fe839e0ec1785ef960456cde"
+  },
+  "floating/restart-xvfb.log": {
+    "size": 132,
+    "sha256": "09af44186174436345e3e1e8877555c5d6aaa892a7414425cd9c2d8bfea148e7"
+  },
+  "floating/window-before-close.png": {
+    "size": 79918,
+    "sha256": "acd06c77422b4d22506821f28c48cf9770b489df589e6e33d1a62cec56111f82"
+  },
+  "focused.log": {
+    "size": 601,
+    "sha256": "68f6d39e60420f49fb5345683fefb9a3fad5a718cdfaeaad065c02e258baed10"
+  },
+  "identity.json": {
+    "size": 334,
+    "sha256": "9eca6303644120dfdc498d3153435e9c6956ce16c9ad815c92a0980ea3c84b99"
+  },
+  "native-run.log": {
+    "size": 17669,
+    "sha256": "d490da9a047bf3b41cf084071f85875fce30bfdb98b05764a5cd9d3d9b21874a"
+  },
+  "native_close.py": {
+    "size": 25424,
+    "sha256": "db1b51b3d16b4b1ef410b2050c49bb9e61c7f1a2f76176de5bcda4acf8d4e76f"
+  },
+  "raw-ax.zip": {
+    "size": 50303,
+    "sha256": "6ff9737ef7ee6f6eb15e026cfbbda9dd8953b49e91938f731c87bfb60e05a33b"
+  },
+  "raw-readbacks.zip": {
+    "size": 22351,
+    "sha256": "b48461b15fec20a76e4891cd4ddf6943fc79a92b9a1691561bac852257a5e5d7"
+  },
+  "results.jsonl": {
+    "size": 17669,
+    "sha256": "d490da9a047bf3b41cf084071f85875fce30bfdb98b05764a5cd9d3d9b21874a"
+  },
+  "sidebar/fixture.json": {
+    "size": 2437,
+    "sha256": "89fbc371be1f89816a1596290415bf8a325d2de5149a7bc993478d88624403ac"
+  },
+  "sidebar/fresh-exit.json": {
+    "size": 111,
+    "sha256": "45ee40cfda4a1a0c86841dd34e1ecb2bf83de296e4e3efb2eb90a71a2ffac0ec"
+  },
+  "sidebar/fresh-host.json": {
+    "size": 728,
+    "sha256": "6e879beb36aae6e3ac40f41ce28aa87df370b2d34d5a9009b1a97d9e87e8d109"
+  },
+  "sidebar/fresh-launch.json": {
+    "size": 870,
+    "sha256": "a162d04fcfaa08c967df6a368ce503589ce6d47026a05ecc44a6a3742903ddd1"
+  },
+  "sidebar/fresh-obsidian.log": {
+    "size": 425,
+    "sha256": "d275d531d30fe62e7250e6b6cc6e39b04befa4e0be426aa895b71f45f77328c4"
+  },
+  "sidebar/fresh-xvfb.log": {
+    "size": 132,
+    "sha256": "09af44186174436345e3e1e8877555c5d6aaa892a7414425cd9c2d8bfea148e7"
+  },
+  "sidebar/guard-dialog.png": {
+    "size": 79415,
+    "sha256": "b30ee194b9aea843898c9046bd2847f638629bd34e86107594ed0ba4ba431000"
+  },
+  "sidebar/palette-close.png": {
+    "size": 58142,
+    "sha256": "2d8e1e7f04693faa132620bba6a4b281b9fb5ca3c0f645f514703764075658e6"
+  },
+  "sidebar/restart-exit.json": {
+    "size": 134,
+    "sha256": "383e6df82291b3230cedbe344f199a964ace069f0e0fbb37541305a38ce22fa1"
+  },
+  "sidebar/restart-host.json": {
+    "size": 750,
+    "sha256": "982c2f46a98a4b3eda1dce07f06a78c8259105c7ec14ecf726d9e9cf66309511"
+  },
+  "sidebar/restart-launch.json": {
+    "size": 870,
+    "sha256": "2ff010c7b91e45c006adeffafc54a17bb5fd40f942779e0dfdf48c52af48be4d"
+  },
+  "sidebar/restart-obsidian.log": {
+    "size": 274,
+    "sha256": "dd1a7634c7ccebe960257c5bcf0b10598031f013f5b17fb051516720f0c519a8"
+  },
+  "sidebar/restart-xvfb.log": {
+    "size": 132,
+    "sha256": "09af44186174436345e3e1e8877555c5d6aaa892a7414425cd9c2d8bfea148e7"
+  },
+  "sidebar/tab-menu-close.png": {
+    "size": 67107,
+    "sha256": "2699a2e5ca66753c4d86e4985ef2a3e4930aae4c2a32a9e80abb0b5a7924ae25"
+  },
+  "sidebar/window-before-close.png": {
+    "size": 64526,
+    "sha256": "5407e6458d1a14e35a0d530d9200f7e41758aac9cc4d4304267e943bd0d59ea0"
+  },
+  "verify_evidence.py": {
+    "size": 7972,
+    "sha256": "fc66b7f70a6a563973746d9a25b99f2cd2e699032c45867381a7b73b197949b2"
+  }
+}

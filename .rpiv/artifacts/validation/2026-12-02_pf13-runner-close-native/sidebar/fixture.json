@@ -1,0 +1,46 @@
+{
+  "button": {
+    "note": "PF13 Lifecycle sidebar button.md",
+    "protocol": "Protocols/PF13 Lifecycle sidebar button.rp.json",
+    "title": "PF13 Lifecycle sidebar button",
+    "base": "SYNTHETIC_BASE_5SCR1K_SIDEBAR_BUTTON\n",
+    "expected": "SYNTHETIC_BASE_5SCR1K_SIDEBAR_BUTTON\nSYNTHETIC_SAVED_5SCR1K_SIDEBAR_BUTTON",
+    "answer": "SYNTHETIC_UNSENT_ANSWER_5SCR1K_SIDEBAR_BUTTON",
+    "draft": "SYNTHETIC_DRAFT_LINE_5SCR1K_SIDEBAR_BUTTON",
+    "pending": "SYNTHETIC_PENDING_DRAFT_5SCR1K_SIDEBAR_BUTTON",
+    "protocolSha": "2f525164a5f4f2a6a5b090e95dafba4b8a4ff2aa89c7c11d2b030a05316e16b8"
+  },
+  "palette": {
+    "note": "PF13 Lifecycle sidebar palette.md",
+    "protocol": "Protocols/PF13 Lifecycle sidebar palette.rp.json",
+    "title": "PF13 Lifecycle sidebar palette",
+    "base": "SYNTHETIC_BASE_5SCR1K_SIDEBAR_PALETTE\n",
+    "expected": "SYNTHETIC_BASE_5SCR1K_SIDEBAR_PALETTE\nSYNTHETIC_SAVED_5SCR1K_SIDEBAR_PALETTE",
+    "answer": "SYNTHETIC_UNSENT_ANSWER_5SCR1K_SIDEBAR_PALETTE",
+    "draft": "SYNTHETIC_DRAFT_LINE_5SCR1K_SIDEBAR_PALETTE",
+    "pending": "SYNTHETIC_PENDING_DRAFT_5SCR1K_SIDEBAR_PALETTE",
+    "protocolSha": "a60d4b32ef5c009db3d95f9ac2bd6806b01934375f645b164635e5a4ca43c184"
+  },
+  "tab-menu": {
+    "note": "PF13 Lifecycle sidebar tab-menu.md",
+    "protocol": "Protocols/PF13 Lifecycle sidebar tab-menu.rp.json",
+    "title": "PF13 Lifecycle sidebar tab-menu",
+    "base": "SYNTHETIC_BASE_5SCR1K_SIDEBAR_TAB_MENU\n",
+    "expected": "SYNTHETIC_BASE_5SCR1K_SIDEBAR_TAB_MENU\nSYNTHETIC_SAVED_5SCR1K_SIDEBAR_TAB_MENU",
+    "answer": "SYNTHETIC_UNSENT_ANSWER_5SCR1K_SIDEBAR_TAB_MENU",
+    "draft": "SYNTHETIC_DRAFT_LINE_5SCR1K_SIDEBAR_TAB_MENU",
+    "pending": "SYNTHETIC_PENDING_DRAFT_5SCR1K_SIDEBAR_TAB_MENU",
+    "protocolSha": "3853e7020c709f4c9c24695238b1e9de4093b5825d50c2822212dbb21922ecd6"
+  },
+  "window": {
+    "note": "PF13 Lifecycle sidebar window.md",
+    "protocol": "Protocols/PF13 Lifecycle sidebar window.rp.json",
+    "title": "PF13 Lifecycle sidebar window",
+    "base": "SYNTHETIC_BASE_5SCR1K_SIDEBAR_WINDOW\n",
+    "expected": "SYNTHETIC_BASE_5SCR1K_SIDEBAR_WINDOW\nSYNTHETIC_SAVED_5SCR1K_SIDEBAR_WINDOW",
+    "answer": "SYNTHETIC_UNSENT_ANSWER_5SCR1K_SIDEBAR_WINDOW",
+    "draft": "SYNTHETIC_DRAFT_LINE_5SCR1K_SIDEBAR_WINDOW",
+    "pending": "SYNTHETIC_PENDING_DRAFT_5SCR1K_SIDEBAR_WINDOW",
+    "protocolSha": "e9e07f70d706df7ece8b7b024d42c221b02ef476079205ed7896827fe19b01f1"
+  }
+}

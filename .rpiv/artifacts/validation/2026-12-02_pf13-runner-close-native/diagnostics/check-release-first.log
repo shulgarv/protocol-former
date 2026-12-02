@@ -1,0 +1,50 @@
+
+> protocol-former@3.7.2 check:release
+> npm run check && npm run check:css && npm run audit:i18n && npm run check:notices && npm run check:readiness
+
+
+> protocol-former@3.7.2 check
+> npm run build && npm run lint && npm test && npm run check:planning && npm run check:consistency && npm run check:agent-docs
+
+
+> protocol-former@3.7.2 build
+> tsc -noEmit -skipLibCheck && node esbuild.config.mjs production
+
+
+> protocol-former@3.7.2 lint
+> eslint . --max-warnings 0 && stylelint src/styles/**/*.css
+
+
+> protocol-former@3.7.2 test
+> vitest run
+
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+ RUN  v4.1.12 /home/hermes/projects/protocol-former
+
+ ❯ src/__tests__/third-party-notices.test.ts (26 tests | 1 failed) 58513ms
+     × rejects unreviewed lock drift even when generating notices 11664ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/__tests__/third-party-notices.test.ts > PF-11 third-party notices in real generated assets > rejects unreviewed lock drift even when generating notices
+Error: Test timed out in 5000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ ❯ src/__tests__/third-party-notices.test.ts:144:60
+    142|   }, 20_000);
+    143|
+    144|   it.each(['version', 'license', 'lock', 'text', 'header'])('rejects u…
+       |                                                            ^
+    145|     const f = fixture();
+    146|     if (action === 'text' || action === 'header') {
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 113 passed | 1 skipped (115)
+      Tests  1 failed | 2027 passed | 2 skipped (2030)
+   Start at  16:28:12
+   Duration  61.72s (transform 25.63s, setup 0ms, import 32.15s, tests 131.13s, environment 18ms)
+
