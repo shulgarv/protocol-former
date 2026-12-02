@@ -9,7 +9,7 @@ status: PF13-partial-current-native-recovery-fixed-local
 
 # Protocol Former — PF-13 native checkpoint
 
-**Latest entry point.** Previous [PF-12 retention close](2026-12-01_ux-community-readiness-pf12-retention-close.md) remains authoritative for approved **keep-all-stable/no-overwrite**. Do not reopen that decision. [Scoped PF-13 plan](../plans/2026-12-01_pf13-native-acceptance.md), [detailed native validation, evidence and limits](../validation/2026-12-01_pf13-native-acceptance.md), [root readiness checklist](../../../RELEASE_READINESS.md).
+**Historical checkpoint; superseded by [2026-12-02 Settings-focus checkpoint](2026-12-02_pf13-settings-focus-checkpoint.md).** The missing-suggestions observation below is preserved as history, not a currently established production defect. Previous [PF-12 retention close](2026-12-01_ux-community-readiness-pf12-retention-close.md) remains authoritative for approved **keep-all-stable/no-overwrite**. Do not reopen that decision. [Scoped PF-13 plan](../plans/2026-12-01_pf13-native-acceptance.md), [detailed native validation, evidence and limits](../validation/2026-12-01_pf13-native-acceptance.md), [root readiness checklist](../../../RELEASE_READINESS.md).
 
 ## Live milestone / implementation
 

@@ -1,0 +1,45 @@
+{
+  "classification": "AX observation only, no screen-reader interaction",
+  "controls": [
+    {
+      "role": "combobox",
+      "name": ""
+    },
+    {
+      "role": "combobox",
+      "name": ""
+    },
+    {
+      "role": "textbox",
+      "name": "Protocol folder"
+    },
+    {
+      "role": "textbox",
+      "name": "Snippet folder"
+    },
+    {
+      "role": "textbox",
+      "name": "https://registry.example.com"
+    },
+    {
+      "role": "checkbox",
+      "name": ""
+    },
+    {
+      "role": "checkbox",
+      "name": ""
+    },
+    {
+      "role": "checkbox",
+      "name": ""
+    },
+    {
+      "role": "checkbox",
+      "name": ""
+    },
+    {
+      "role": "checkbox",
+      "name": ""
+    }
+  ]
+}

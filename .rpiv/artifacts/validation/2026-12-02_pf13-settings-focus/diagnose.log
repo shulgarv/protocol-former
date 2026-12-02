@@ -1,0 +1,54 @@
+BEFORE {"main": 0, "settings": 0, "errors": []}
+{
+  "code": "class extends Ol{constructor(e,i){super(e);this.runnable=null;this.limit=100;this.textInputEl=i,this.autoReposition=this.autoReposition.bind(this),i.addEventListener(\"input\",this.onInputChange.bind(this)),i.addEventListener(\"focus\",this.onInputFocus.bind(this)),i.addEventListener(\"blur\",this.close.bind(this)),this.suggestEl.on(\"mousedown\",\".suggestion-item\",r=>{r.preventDefault()})}showSuggestions(e){let{textInputEl:i}=this;if(e.length===0){this.close();return}if(!i.isShown())return;let{limit:r}=this;r>0&&e.length>r&&(e=e.slice(0,r)),this.suggestions.setSuggestions(e),this.open(),this.setAutoDestroy(i)}setValue(e){this.textInputEl.instanceOf(HTMLInputElement)?this.textInputEl.value=e:this.textInputEl.innerText=e}getValue(){return this.textInputEl.instanceOf(HTMLInputElement)?this.textInputEl.value:this.textInputEl.innerText}onInputFocus(){S.hasPhysicalKeyboard?this.onInputChange():b6(()=>this.onInputChange())}onInputChange(){if(!this.textInputEl.isActiveElement())return;let{runnable:e}=this;e&&e.cancel(),e=this.runnable=new Yn;let i=this.getValue(),r=this.getSuggestions(i);if(Array.isArray(r))this.showSuggestions(r);else if(r)(async()=>{let n=await r;e.isCancelled()||this.showSuggestions(n)})();else return}selectSuggestion(e,i){this.selectCb?.(e,i)}onSelect(e){return this.selectCb=e,this}close(){super.close(),this.textInputEl.doc.removeEventListener(\"scroll\",this.autoReposition,{capture:!0})}reposition(e){super.reposition(e),this.lastRect=e}open(){super.open();let{textInputEl:e}=this,{rect:i}=jm(e.getBoundingClientRect(),e.win);this.reposition(i),e.doc.addEventListener(\"scroll\",this.autoReposition,{capture:!0,passive:!0})}autoReposition(){let{lastRect:e,textInputEl:i}=this,{rect:r}=jm(i.getBoundingClientRect(),i.win);(r.bottom!==e.bottom||r.top!==e.top||r.left!==e.left||r.right!==e.right)&&this.reposition(r)}}",
+  "proto": [
+    [
+      "constructor",
+      "class extends Ol{constructor(e,i){super(e);this.runnable=null;this.limit=100;this.textInputEl=i,this.autoReposition=this.autoReposition.bind(this),i.addEventListener(\"input\",this.onInputChange.bind(this)),i.addEventListener(\"focus\",this.onInputFocus.bind(this)),i.addEventListener(\"blur\",this.close.bind(this)),this.suggestEl.on(\"mousedown\",\".suggestion-item\",r=>{r.preventDefault()})}showSuggestions(e){let{textInputEl:i}=this;if(e.length===0){this.close();return}if(!i.isShown())return;let{limit:r}=this;r>0&&e.length>r&&(e=e.slice(0,r)),this.suggestions.setSuggestions(e),this.open(),this.setAutoDestroy(i)}setValue(e){this.textInputEl.instanceOf(HTMLInputElement)?this.textInputEl.value=e:this.textInputEl.innerText=e}getValue(){return this.textInputEl.instanceOf(HTMLInputElement)?this.textInputEl.value:this.textInputEl.innerText}onInputFocus(){S.hasPhysicalKeyboard?this.onInputChange():b6(()=>this.onInputChange())}onInputChange(){if(!this.textInputEl.isActiveElement())return;let{runnable:e}=this;e&&e.cancel(),e=this.runnable=new Yn;let i=this.getValue(),r=this.getSuggestions(i);if(Array.isArray(r))this.showSuggestions(r);else if(r)(async()=>{let n=await r;e.isCancelled()||this.showSuggestions(n)})();else return}selectSuggestion(e,i){this.selectCb?.(e,i)}onSelect(e){return this.selectCb=e,this}close(){super.close(),this.textInputEl.doc.removeEventListener(\"scroll\",this.autoReposition,{capture:!0})}reposition(e){super.reposition(e),this.lastRect=e}open(){super.open();let{textInputEl:e}=this,{rect:i}=jm(e.getBoundingClientRect(),e.win);this.reposition(i),e.doc.addEventListener(\"scroll\",this.autoReposition,{capture:!0,passive:!0})}autoReposition(){let{lastRect:e,textInputEl:i}=this,{rect:r}=jm(i.getBoundingClientRect(),i.win);(r.bottom!==e.bottom||r.top!==e.top||r.left!==e.left||r.right!==e.right)&&this.reposition(r)}}"
+    ],
+    [
+      "showSuggestions",
+      "showSuggestions(e){let{textInputEl:i}=this;if(e.length===0){this.close();return}if(!i.isShown())return;let{limit:r}=this;r>0&&e.length>r&&(e=e.slice(0,r)),this.suggestions.setSuggestions(e),this.open(),this.setAutoDestroy(i)}"
+    ],
+    [
+      "setValue",
+      "setValue(e){this.textInputEl.instanceOf(HTMLInputElement)?this.textInputEl.value=e:this.textInputEl.innerText=e}"
+    ],
+    [
+      "getValue",
+      "getValue(){return this.textInputEl.instanceOf(HTMLInputElement)?this.textInputEl.value:this.textInputEl.innerText}"
+    ],
+    [
+      "onInputFocus",
+      "onInputFocus(){S.hasPhysicalKeyboard?this.onInputChange():b6(()=>this.onInputChange())}"
+    ],
+    [
+      "onInputChange",
+      "onInputChange(){if(!this.textInputEl.isActiveElement())return;let{runnable:e}=this;e&&e.cancel(),e=this.runnable=new Yn;let i=this.getValue(),r=this.getSuggestions(i);if(Array.isArray(r))this.showSuggestions(r);else if(r)(async()=>{let n=await r;e.isCancelled()||this.showSuggestions(n)})();else return}"
+    ],
+    [
+      "selectSuggestion",
+      "selectSuggestion(e,i){this.selectCb?.(e,i)}"
+    ],
+    [
+      "onSelect",
+      "onSelect(e){return this.selectCb=e,this}"
+    ],
+    [
+      "close",
+      "close(){super.close(),this.textInputEl.doc.removeEventListener(\"scroll\",this.autoReposition,{capture:!0})}"
+    ],
+    [
+      "reposition",
+      "reposition(e){super.reposition(e),this.lastRect=e}"
+    ],
+    [
+      "open",
+      "open(){super.open();let{textInputEl:e}=this,{rect:i}=jm(e.getBoundingClientRect(),e.win);this.reposition(i),e.doc.addEventListener(\"scroll\",this.autoReposition,{capture:!0,passive:!0})}"
+    ],
+    [
+      "autoReposition",
+      "autoReposition(){let{lastRect:e,textInputEl:i}=this,{rect:r}=jm(i.getBoundingClientRect(),i.win);(r.bottom!==e.bottom||r.top!==e.top||r.left!==e.left||r.right!==e.right)&&this.reposition(r)}"
+    ]
+  ]
+}

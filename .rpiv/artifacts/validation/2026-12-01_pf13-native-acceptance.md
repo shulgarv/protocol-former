@@ -4,6 +4,8 @@ Date: 2026-12-01 MSK. Baseline `9c9c9d16bd41015c74dd09240497518769cc8134`. Code 
 
 **Result: recovery defect fixed and verified in a real current Obsidian host. PF-13 as a whole remains OPEN. No publication readiness claim.**
 
+**2026-12-02 follow-up:** the Settings-popout `OPEN_DEFECT` below is no longer established as a plugin defect. Focus-guarded native rechecks on the unchanged build pass in both modes; see [follow-up investigation and limits](2026-12-02_pf13-settings-focus.md). Original observations and unrelated open items are preserved.
+
 ## Authorization / actual environment
 
 Роман explicitly authorized downloading/running isolated Obsidian instances and installing the local build only into synthetic vaults. This did not authorize push/tag/version/release/catalogue, production Library transport, real vault access or system/Hermes changes. Retention remains the approved keep-all-stable/no-overwrite policy; this work does not change it.

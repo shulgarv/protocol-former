@@ -1,0 +1,13 @@
+{"name": "popout/focused-visible-protocol-suggestions", "result": "PASS", "detail": {"focus": {"active": true, "owner": "Settings - vault - Obsidian 1.15.1", "docActive": true, "shown": true}, "items": ["Protocols", "Protocols/A", "Protocols/B"]}}
+{"name": "popout/protocol-arrow-enter-escape-draft-only", "result": "PASS", "detail": {"value": "Protocols/A", "counts": {"save": 0, "rebuild": 0}, "persistedUnchanged": true}}
+{"name": "popout/snippet-arrow-enter-escape-draft-only", "result": "PASS", "detail": {"value": "Snippets/Alpha", "counts": {"save": 0, "rebuild": 0}, "persistedUnchanged": true}}
+{"name": "popout/no-match-and-traversal-no-save", "result": "PASS", "detail": {"counts": {"save": 0, "rebuild": 0}, "persistedUnchanged": true}}
+{"name": "popout/apply-exactly-once-readback-and-noop", "result": "PASS", "detail": {"counts": {"save": 1, "rebuild": 1}, "protocolFolderPath": "Protocols/A", "snippetFolderPath": "Snippets/Alpha", "sha256": "b9d5b72785f335464c6300b1a0b7accdf532555a893e7f3783a80e9f1ca80640"}}
+{"name": "popout/reopen-suggestions-escape", "result": "PASS", "detail": {"restoredSavedPaths": true, "counts": {"save": 1, "rebuild": 1}}}
+{"name": "same-window/focused-visible-protocol-suggestions", "result": "PASS", "detail": {"focus": {"active": true, "owner": "New tab - vault - Obsidian 1.15.1", "docActive": true, "shown": true}, "items": ["Protocols", "Protocols/A", "Protocols/B"]}}
+{"name": "same-window/protocol-arrow-enter-escape-draft-only", "result": "PASS", "detail": {"value": "Protocols/B", "counts": {"save": 1, "rebuild": 1}, "persistedUnchanged": true}}
+{"name": "same-window/snippet-arrow-enter-escape-draft-only", "result": "PASS", "detail": {"value": "Snippets/Beta", "counts": {"save": 1, "rebuild": 1}, "persistedUnchanged": true}}
+{"name": "same-window/no-match-and-traversal-no-save", "result": "PASS", "detail": {"counts": {"save": 1, "rebuild": 1}, "persistedUnchanged": true}}
+{"name": "same-window/apply-exactly-once-readback-and-noop", "result": "PASS", "detail": {"counts": {"save": 2, "rebuild": 2}, "protocolFolderPath": "Protocols/B", "snippetFolderPath": "Snippets/Beta", "sha256": "2f5d192a3821a13f6ef296bb00ec859e39df5b226dae6a9a92bc87736f7c2ad5"}}
+{"name": "same-window/reopen-suggestions-escape", "result": "PASS", "detail": {"restoredSavedPaths": true, "counts": {"save": 2, "rebuild": 2}}}
+{"name": "native/no-pageerrors", "result": "PASS", "detail": {"errors": [], "host": "New tab - vault - Obsidian 1.15.1", "sourceBuild": "unchanged from b96f0ed"}}

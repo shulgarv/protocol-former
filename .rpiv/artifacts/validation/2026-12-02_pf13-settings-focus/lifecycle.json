@@ -1,0 +1,7 @@
+{
+  "classification": "Receipt transcribed from parent process_manage/terminal results, not a host-generated event log",
+  "hostFirst": {"sessionId": "proc_941cd42c828f", "exitCode": 0, "shutdown": "isolated Electron app.quit"},
+  "privateDisplayWindowManager": {"sessionId": "proc_7259b817fdce", "pid": 276102, "exitCode": -15, "shutdown": "intentional process_manage kill after first verification", "systemConfigChanged": false},
+  "hostRestartedWithoutWindowManager": {"sessionId": "proc_a8a2c5227cb4", "mainPid": 277265, "exitCode": 0, "shutdown": "isolated Electron app.quit"},
+  "finalCheck": {"timestamp": "2026-12-02T09:21:16+03:00", "port9233Listening": false, "scopedHostWmXvfbProcessesRemaining": false}
+}

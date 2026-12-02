@@ -1,0 +1,129 @@
+{
+  "baseline": "b96f0edfdac24b72c8e852cdb78a6b43b4c47f1f",
+  "productionCodeChanged": false,
+  "finalObservationCount": 13,
+  "finalResults": {
+    "PASS": 13
+  },
+  "classification": "Bounded native settings observations, not full PF13; initial and final runs are not additive coverage",
+  "screenshotReview": "Genuine captures, visibility/layout assertions exercised; image-analysis provider returned405, no visual-review claim",
+  "exits": {
+    "initialVerifier": 0,
+    "finalVerifier": 0,
+    "checkRelease": 0,
+    "checkPublication": 1,
+    "negativeControlHypothesis": 1
+  },
+  "files": [
+    {
+      "path": "diagnose.py",
+      "bytes": 1980,
+      "sha256": "e217ffd49793a05fd0d893e5040d55bbe6525d05c24be8d8e8fe2945a1f751e2"
+    },
+    {
+      "path": "diagnose.log",
+      "bytes": 5759,
+      "sha256": "661f55f662538d0348b202eb1d82c259175029ee14fa2f78e2d5f2b8f41f6d27"
+    },
+    {
+      "path": "probe.py",
+      "bytes": 922,
+      "sha256": "df6432f588074da824168c7f724cf0a40b14d07339950e331516ec8fa67c3468"
+    },
+    {
+      "path": "focus_experiment.py",
+      "bytes": 2338,
+      "sha256": "1658b2cfdda01e29d82a710798120d6c51843d96e6eb28ba193e1d2f1ba46eb3"
+    },
+    {
+      "path": "verify_settings.py",
+      "bytes": 9962,
+      "sha256": "960ee94700347cbb5aef1125f462796812b6b293f1c19fd2d8616aabe0fea05f"
+    },
+    {
+      "path": "negative_control.py",
+      "bytes": 2938,
+      "sha256": "05c0eedfad36f37c54753ee5399c8ef8f8d145f737b37e67cd84a2fa0baffe45"
+    },
+    {
+      "path": "negative-control.log",
+      "bytes": 578,
+      "sha256": "ce4fe6211bc69989c2909342677bebafb4fc1d14039c4215a7721777914a66ee"
+    },
+    {
+      "path": "settings-results.jsonl",
+      "bytes": 2522,
+      "sha256": "23ef9f1cba20942cb6d133f1ace0f561c05ccc7982dd003057d3cd5006c55908"
+    },
+    {
+      "path": "settings-run.log",
+      "bytes": 2522,
+      "sha256": "23ef9f1cba20942cb6d133f1ace0f561c05ccc7982dd003057d3cd5006c55908"
+    },
+    {
+      "path": "settings-final-results.jsonl",
+      "bytes": 2784,
+      "sha256": "dc2d54746f0779b9751b7879c09042e23460220026b39a980804c66a11c50401"
+    },
+    {
+      "path": "settings-final-run.log",
+      "bytes": 2784,
+      "sha256": "dc2d54746f0779b9751b7879c09042e23460220026b39a980804c66a11c50401"
+    },
+    {
+      "path": "fresh-no-wm-basic-focus.json",
+      "bytes": 719,
+      "sha256": "60df9b4a2cc2159b975c933ed5e9cbe30c5c8bd890ff0811ac811d0beff5b3c5"
+    },
+    {
+      "path": "fresh-no-wm-explicit-focus.json",
+      "bytes": 722,
+      "sha256": "9123d686078cd29359f8e54d2d0a692938e5457a84d91f3f234dddb5d667465d"
+    },
+    {
+      "path": "without-wm-focus.json",
+      "bytes": 712,
+      "sha256": "216c48d2372ec91e665241867e2076665e375439861ee06c33606a8219dfd26b"
+    },
+    {
+      "path": "host-final.json",
+      "bytes": 1005,
+      "sha256": "d67adb147cf1d179a5f78de4ce9a9b66491eb68fe66baad99b004d7fc86df16b"
+    },
+    {
+      "path": "settings-ax-observation.json",
+      "bytes": 710,
+      "sha256": "4952cdc0a0d2f12f283876edc80d62bfb4e55a763baecc6bc7502b9788fe2d96"
+    },
+    {
+      "path": "check-release.log",
+      "bytes": 4695,
+      "sha256": "60362368a1d9249ec7fc7446fd4ab64c09a66ce4759e0ff9d55190d528d19b46"
+    },
+    {
+      "path": "check-publication.log",
+      "bytes": 1300,
+      "sha256": "f64ca18f44a319138c64e6e78c2ccb63e21ebce8d6c025db41c05bdd29b6c074"
+    },
+    {
+      "path": "before-popout.png",
+      "bytes": 77254,
+      "sha256": "e3dbb5e23fb0449c2b2fa5ccbd6fa6ee77593b21007b7f1f4ec3b45c1fd49c1e"
+    },
+    {
+      "path": "after-window-focus.png",
+      "bytes": 84598,
+      "sha256": "1e7b187727c35f3ebdad3fbda962ad81b11d353f1ab23b9463f4947389f234e4"
+    },
+    {
+      "path": "popout-final-suggestions.png",
+      "bytes": 84267,
+      "sha256": "268d10b9b3c006c4dce28eae3a021aaf7c5a300444fd422ba983e0cb31c8745a"
+    },
+    {
+      "path": "same-window-final-suggestions.png",
+      "bytes": 99925,
+      "sha256": "2dc39f9698ff068ff27eeac2924391f2503f5601d769d862da856a3dcf7725cd"
+    }
+  ]
+}

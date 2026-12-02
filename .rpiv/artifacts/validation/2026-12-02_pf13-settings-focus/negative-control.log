@@ -1,0 +1,5 @@
+Traceback (most recent call last):
+  File "/home/hermes/.hermes/cache/scratch/pf13-popout-20261202/negative_control.py", line 30, in <module>
+    assert not negative['field']['active'] and not negative['items'], negative
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'classification': 'intentional inactive-window negative control, not the original initial-state repro', 'field': {'active': True, 'docActive': True, 'shown': True}, 'hostActive': 'Settings - vault - Obsidian 1.15.1', 'items': ['Protocols', 'Protocols/A', 'Protocols/B']}

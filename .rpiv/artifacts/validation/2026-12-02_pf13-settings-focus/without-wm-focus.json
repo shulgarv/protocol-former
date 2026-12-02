@@ -1,0 +1,30 @@
+{
+  "label": "without-wm",
+  "field": {
+    "active": true,
+    "docActive": true,
+    "shown": true,
+    "owner": "Settings - vault - Obsidian 1.15.1"
+  },
+  "host": {
+    "active": "Settings - vault - Obsidian 1.15.1",
+    "native": [
+      {
+        "id": 5,
+        "title": "Settings - vault - Obsidian 1.15.1",
+        "focus": true
+      },
+      {
+        "id": 1,
+        "title": "New tab - vault - Obsidian 1.15.1",
+        "focus": false
+      }
+    ],
+    "instanceCheck": "function(){let e=this;for(;e;){if(e.doc.activeElement!==e)return!1;let t=e.win.frameElement;if(!t)return e.win===activeWindow;e=t}return!1}"
+  },
+  "suggestions": [
+    "Protocols",
+    "Protocols/A",
+    "Protocols/B"
+  ]
+}
