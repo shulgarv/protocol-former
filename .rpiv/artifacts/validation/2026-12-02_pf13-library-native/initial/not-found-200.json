@@ -1,0 +1,33 @@
+{
+  "schema": "radiprotocol.submission-record",
+  "version": 1,
+  "requestId": "270a33b6-f9f3-46b4-8f6a-8e2b3d10b103",
+  "createdAt": "2026-01-01T00:00:00.000Z",
+  "updatedAt": "2026-01-01T00:00:00.000Z",
+  "state": "sending",
+  "digest": "6a24d6bc40559d23a0f352bbbfdf1c73f359a6c7e3d2dca4c5aa6d672c1e764d",
+  "registryKey": "https://127.0.0.1:40917/frozen",
+  "sourceDocumentId": "synthetic-not-found-200",
+  "sourceProtocolPath": "Protocols/synthetic.rp.json",
+  "packageId": "pf13-not-found-200",
+  "releaseVersion": "0.0.1",
+  "payload": {
+    "requestId": "270a33b6-f9f3-46b4-8f6a-8e2b3d10b103",
+    "release": {
+      "fixture": "not-found-200"
+    },
+    "meta": {
+      "title": "Synthetic PF13 not-found-200",
+      "description": "No clinical content",
+      "categories": [
+        "other"
+      ],
+      "authorDisplayName": "Synthetic",
+      "requestId": "270a33b6-f9f3-46b4-8f6a-8e2b3d10b103",
+      "publicSharingConfirmed": true,
+      "rightsConfirmed": true
+    }
+  },
+  "receipt": null,
+  "lastError": null
+}

@@ -1,0 +1,40 @@
+{
+  "schema": "radiprotocol.submission-record",
+  "version": 1,
+  "requestId": "54fa20e4-dae6-4a45-8a56-4c54ba70b348",
+  "createdAt": "2026-01-01T00:00:00.000Z",
+  "updatedAt": "2026-12-02T13:10:56.074Z",
+  "state": "pending",
+  "digest": "b4756b86ef666e54a8ca1031600efe0824fde985390c0f877348722b11471549",
+  "registryKey": "https://127.0.0.1:40917/frozen",
+  "sourceDocumentId": "synthetic-unsafe-link",
+  "sourceProtocolPath": "Protocols/synthetic.rp.json",
+  "packageId": "pf13-unsafe-link",
+  "releaseVersion": "0.0.1",
+  "payload": {
+    "requestId": "54fa20e4-dae6-4a45-8a56-4c54ba70b348",
+    "release": {
+      "fixture": "unsafe-link"
+    },
+    "meta": {
+      "title": "Synthetic PF13 unsafe-link",
+      "description": "No clinical content",
+      "categories": [
+        "other"
+      ],
+      "authorDisplayName": "Synthetic",
+      "requestId": "54fa20e4-dae6-4a45-8a56-4c54ba70b348",
+      "publicSharingConfirmed": true,
+      "rightsConfirmed": true
+    }
+  },
+  "receipt": {
+    "prUrl": "https://github.com/shulgarv/radiprotocol-library-backend/pull/424242",
+    "prNumber": 424242,
+    "branch": "submit/54fa20e4-dae6-4a45-8a56-4c54ba70b348",
+    "reused": false,
+    "degraded": false,
+    "receivedAt": "2026-01-01T00:00:00.000Z"
+  },
+  "lastError": null
+}

@@ -1,0 +1,17 @@
+{
+  "vault": "/home/hermes/.hermes/cache/scratch/pf13-library-green.JihYL4/vault",
+  "pid": 379861,
+  "xvfbPid": 379857,
+  "display": "1",
+  "archiveSha256": "acc219e57e2630c4936e7655126572b62167ea02c2e66f8c25c948ad072b4e70",
+  "args": [
+    "/home/hermes/.hermes/cache/scratch/pf13-native-20261201/host-current/obsidian-1.15.1-arm64/obsidian",
+    "--user-data-dir=/home/hermes/.hermes/cache/scratch/pf13-library-green.JihYL4/config/obsidian",
+    "--remote-debugging-address=127.0.0.1",
+    "--remote-debugging-port=9233",
+    "--disable-gpu",
+    "--no-first-run",
+    "--no-proxy-server",
+    "--host-resolver-rules=EXCLUDE 127.0.0.1, EXCLUDE localhost, MAP * ~NOTFOUND"
+  ]
+}

@@ -1,0 +1,47 @@
+{
+  "http": [
+    {
+      "method": "GET",
+      "path": "/current/catalog",
+      "status": 200,
+      "body": "{\n  \"entries\": [],\n  \"serverTime\": \"2026-01-01T00:00:00.000Z\"\n}\n",
+      "contentType": "application/json"
+    },
+    {
+      "method": "GET",
+      "path": "/frozen/api/submissions/65aaa5af-2458-4d01-ac31-65b44ccace18",
+      "status": 200,
+      "body": "null",
+      "contentType": "application/json"
+    },
+    {
+      "method": "GET",
+      "path": "/current/catalog",
+      "status": 200,
+      "body": "{\n  \"entries\": [],\n  \"serverTime\": \"2026-01-01T00:00:00.000Z\"\n}\n",
+      "contentType": "application/json"
+    },
+    {
+      "method": "GET",
+      "path": "/frozen/api/submissions/2d48268b-0425-4bb7-ae49-0f98f3fa041d",
+      "status": 404,
+      "body": "{\n  \"requestId\": \"2d48268b-0425-4bb7-ae49-0f98f3fa041d\",\n  \"ok\": false,\n  \"error\": \"not_found\"\n}\n",
+      "contentType": "application/json"
+    },
+    {
+      "method": "GET",
+      "path": "/current/catalog",
+      "status": 200,
+      "body": "{\n  \"entries\": [],\n  \"serverTime\": \"2026-01-01T00:00:00.000Z\"\n}\n",
+      "contentType": "application/json"
+    }
+  ],
+  "hook": {
+    "gets": [
+      "https://127.0.0.1:44563/frozen/api/submissions/65aaa5af-2458-4d01-ac31-65b44ccace18",
+      "https://127.0.0.1:44563/frozen/api/submissions/2d48268b-0425-4bb7-ae49-0f98f3fa041d"
+    ],
+    "posts": [],
+    "opens": []
+  }
+}

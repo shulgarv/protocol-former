@@ -1,0 +1,33 @@
+{
+  "schema": "radiprotocol.submission-record",
+  "version": 1,
+  "requestId": "c03a2589-e133-4663-8077-4128458bfc58",
+  "createdAt": "2026-01-01T00:00:00.000Z",
+  "updatedAt": "2026-12-02T13:10:56.407Z",
+  "state": "rejected",
+  "digest": "a5bbbd6d568c9813a15b37d4d9d922f33620d3df3d9a870b2c16b9c9c62a6265",
+  "registryKey": "https://127.0.0.1:40917/frozen",
+  "sourceDocumentId": "synthetic-closed",
+  "sourceProtocolPath": "Protocols/synthetic.rp.json",
+  "packageId": "pf13-closed",
+  "releaseVersion": "0.0.1",
+  "payload": {
+    "requestId": "c03a2589-e133-4663-8077-4128458bfc58",
+    "release": {
+      "fixture": "closed"
+    },
+    "meta": {
+      "title": "Synthetic PF13 closed",
+      "description": "No clinical content",
+      "categories": [
+        "other"
+      ],
+      "authorDisplayName": "Synthetic",
+      "requestId": "c03a2589-e133-4663-8077-4128458bfc58",
+      "publicSharingConfirmed": true,
+      "rightsConfirmed": true
+    }
+  },
+  "receipt": null,
+  "lastError": null
+}

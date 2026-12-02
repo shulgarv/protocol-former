@@ -36,7 +36,8 @@ export type StatusHttpTransport = (url: string) => Promise<{ status: number; bod
 /** Production status transport over Obsidian's requestUrl. STATIC import (same
  *  esbuild constraint as requestUrlSubmitTransport). */
 const requestUrlStatusTransport: StatusHttpTransport = async (url) => {
-  const res = await requestUrl({ url, method: 'GET' });
+  // Preserve typed HTTP failures (and explicit not_found) for the status parser.
+  const res = await requestUrl({ url, method: 'GET', throw: false });
   return { status: res.status, bodyText: res.text };
 };
 
@@ -140,12 +141,19 @@ export function parseStatusResponse(res: { status: number; bodyText: string }): 
   let parsed: Record<string, unknown> = {};
   const trimmed = res.bodyText.trim();
   if (trimmed !== '') {
-    try { parsed = JSON.parse(trimmed) as Record<string, unknown>; } catch { /* non-JSON body below */ }
+    try {
+      const value: unknown = JSON.parse(trimmed);
+      if (value !== null && typeof value === 'object' && !Array.isArray(value)) parsed = value as Record<string, unknown>;
+    } catch { /* non-JSON body below */ }
   }
   if (res.status === 200 && parsed['ok'] === true) {
     const remote = parsed['status'];
     if (typeof remote !== 'string' || !isRemoteStatus(remote)) {
       return { status: 'failed', code: 'unknown_error', message: 'status response has unexpected shape', httpStatus: res.status };
+    }
+    const degraded = parsed['degraded'] === true;
+    if (degraded && (remote === 'not_found' || remote === 'no_pr')) {
+      return { status: 'failed', code: 'unknown_error', message: 'status response cannot confirm absence', httpStatus: res.status };
     }
     return {
       status: 'ok',
@@ -155,12 +163,11 @@ export function parseStatusResponse(res: { status: number; bodyText: string }): 
       prState: parsed['prState'] === 'open' || parsed['prState'] === 'closed' ? parsed['prState'] : undefined,
       merged: parsed['merged'] === true,
       published: parsed['published'] === true,
-      degraded: parsed['degraded'] === true,
+      degraded,
     };
   }
-  if (res.status === 404) {
-    // The route returns a genuine 404 only for an absent branch (nothing was
-    // ever sent under this requestId on this registry).
+  if (res.status === 404 && parsed['ok'] === false && parsed['error'] === 'not_found' && parsed['degraded'] !== true) {
+    // An untyped proxy/router 404 says nothing about this submission.
     return { status: 'ok', remote: 'not_found', published: false };
   }
   // Failure mapping — same discipline as the POST path: typed codes, no

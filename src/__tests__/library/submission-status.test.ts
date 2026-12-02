@@ -2,12 +2,18 @@
 // response + LibrarySubmissionService.reconcile state mapping (§6.3), plus the
 // success-screen modal contract (no auto-close after ok).
 import { describe, expect, it, vi } from 'vitest';
+import { requestUrl } from 'obsidian';
 import { LibrarySubmissionService } from '../../library/submission-service';
 import {
   SubmissionClient, parseStatusResponse,
   type SubmitHttpTransport, type StatusHttpTransport,
 } from '../../library/submission-client';
 import type { ReleaseBundle } from '../../library/library-model';
+
+vi.mock('obsidian', async (importOriginal) => ({
+  ...await importOriginal<typeof import('obsidian')>(),
+  requestUrl: vi.fn(),
+}));
 
 const RID = '01234567-89ab-cdef-0123-456789abcdef';
 const BASE = 'https://library.radiprotocol.pro';
@@ -39,10 +45,30 @@ describe('parseStatusResponse (Stage E client)', () => {
     expect(r.degraded).toBe(true);
   });
 
-  it('maps route 404 to a genuine remote not_found (NOT a failure)', () => {
+  it.each(['no_pr', 'not_found'])('does not trust absence reported by a degraded check: %s', (status) => {
+    expect(parseStatusResponse({ status: 200, bodyText: okBody({ status, degraded: true }) }))
+      .toMatchObject({ status: 'failed', httpStatus: 200 });
+  });
+
+  it('maps an explicit route 404 to confirmed not_found (NOT a failure)', () => {
     const r = parseStatusResponse({ status: 404, bodyText: JSON.stringify({ ok: false, error: 'not_found' }) });
     expect(r.status).toBe('ok');
     expect(r.remote).toBe('not_found');
+  });
+
+  it.each(['', 'null', '[]', '<html>route missing</html>', '{"ok":false,"error":"wrong route"}'])('does not infer absence from an untyped 404: %s', (bodyText) => {
+    expect(parseStatusResponse({ status: 404, bodyText })).toMatchObject({ status: 'failed', httpStatus: 404 });
+  });
+
+  it.each(['null', '[]', '1', '"status"'])('treats a non-object JSON body as a remote error: %s', (bodyText) => {
+    expect(parseStatusResponse({ status: 200, bodyText })).toMatchObject({ status: 'failed', httpStatus: 200 });
+  });
+
+  it('keeps native HTTP status and asks requestUrl not to throw on 4xx/5xx', async () => {
+    vi.mocked(requestUrl).mockResolvedValueOnce({ status: 429, headers: {}, arrayBuffer: new ArrayBuffer(0), json: {}, text: '{}' });
+    const client = new SubmissionClient(vi.fn());
+    await expect(client.fetchStatus(BASE, RID)).resolves.toMatchObject({ status: 'failed', code: 'rate_limited', httpStatus: 429 });
+    expect(requestUrl).toHaveBeenLastCalledWith({ url: `${BASE}/api/submissions/${RID}`, method: 'GET', throw: false });
   });
 
   it('does NOT mask GitHub failures: 502/429 stay failed', () => {

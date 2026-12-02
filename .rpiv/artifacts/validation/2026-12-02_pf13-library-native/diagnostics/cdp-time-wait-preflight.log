@@ -1,0 +1,11 @@
+Traceback (most recent call last):
+  File "/home/hermes/.hermes/cache/scratch/pf13-library-baseline.Poxmd0/run_library.py", line 521, in <module>
+    main()
+  File "/home/hermes/.hermes/cache/scratch/pf13-library-baseline.Poxmd0/run_library.py", line 481, in main
+    with start_host(root) as proc, sync_playwright() as pw:
+  File "/home/hermes/.local/share/uv/python/cpython-3.11.15-linux-aarch64-gnu/lib/python3.11/contextlib.py", line 137, in __enter__
+    return next(self.gen)
+           ^^^^^^^^^^^^^^
+  File "/home/hermes/.hermes/cache/scratch/pf13-library-baseline.Poxmd0/run_library.py", line 148, in start_host
+    test.bind(('127.0.0.1', CDP))
+OSError: [Errno 98] Address already in use

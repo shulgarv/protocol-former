@@ -1,0 +1,343 @@
+{
+  "http": [
+    {
+      "method": "GET",
+      "path": "/current/catalog",
+      "status": 200,
+      "body": "{\n  \"entries\": [],\n  \"serverTime\": \"2026-01-01T00:00:00.000Z\"\n}\n",
+      "contentType": "application/json"
+    },
+    {
+      "method": "GET",
+      "path": "/current/catalog",
+      "status": 200,
+      "body": "{\n  \"entries\": [],\n  \"serverTime\": \"2026-01-01T00:00:00.000Z\"\n}\n",
+      "contentType": "application/json"
+    },
+    {
+      "method": "GET",
+      "path": "/frozen/api/submissions/8a6d01f4-b516-4c51-ad54-f6c2489ce396",
+      "status": 502,
+      "body": "{\n  \"requestId\": \"8a6d01f4-b516-4c51-ad54-f6c2489ce396\",\n  \"ok\": false,\n  \"error\": \"synthetic upstream failure\"\n}\n",
+      "contentType": "application/json"
+    },
+    {
+      "method": "GET",
+      "path": "/current/catalog",
+      "status": 200,
+      "body": "{\n  \"entries\": [],\n  \"serverTime\": \"2026-01-01T00:00:00.000Z\"\n}\n",
+      "contentType": "application/json"
+    },
+    {
+      "method": "GET",
+      "path": "/frozen/api/submissions/8a6d01f4-b516-4c51-ad54-f6c2489ce396",
+      "status": 429,
+      "body": "{\n  \"requestId\": \"8a6d01f4-b516-4c51-ad54-f6c2489ce396\",\n  \"ok\": false,\n  \"error\": \"synthetic rate limit\"\n}\n",
+      "contentType": "application/json"
+    },
+    {
+      "method": "GET",
+      "path": "/current/catalog",
+      "status": 200,
+      "body": "{\n  \"entries\": [],\n  \"serverTime\": \"2026-01-01T00:00:00.000Z\"\n}\n",
+      "contentType": "application/json"
+    },
+    {
+      "method": "GET",
+      "path": "/frozen/api/submissions/8a6d01f4-b516-4c51-ad54-f6c2489ce396",
+      "status": 409,
+      "body": "{\n  \"requestId\": \"8a6d01f4-b516-4c51-ad54-f6c2489ce396\",\n  \"ok\": false,\n  \"error\": \"REQUEST_ID_DIGEST_MISMATCH\"\n}\n",
+      "contentType": "application/json"
+    },
+    {
+      "method": "GET",
+      "path": "/current/catalog",
+      "status": 200,
+      "body": "{\n  \"entries\": [],\n  \"serverTime\": \"2026-01-01T00:00:00.000Z\"\n}\n",
+      "contentType": "application/json"
+    },
+    {
+      "method": "GET",
+      "path": "/frozen/api/submissions/8a6d01f4-b516-4c51-ad54-f6c2489ce396",
+      "status": 200,
+      "body": "null",
+      "contentType": "application/json"
+    },
+    {
+      "method": "GET",
+      "path": "/current/catalog",
+      "status": 200,
+      "body": "{\n  \"entries\": [],\n  \"serverTime\": \"2026-01-01T00:00:00.000Z\"\n}\n",
+      "contentType": "application/json"
+    },
+    {
+      "method": "GET",
+      "path": "/frozen/api/submissions/8a6d01f4-b516-4c51-ad54-f6c2489ce396",
+      "status": 200,
+      "body": "{\"ok\":true,\"status\":\"unknown-fixture\"}",
+      "contentType": "application/json"
+    },
+    {
+      "method": "GET",
+      "path": "/current/catalog",
+      "status": 200,
+      "body": "{\n  \"entries\": [],\n  \"serverTime\": \"2026-01-01T00:00:00.000Z\"\n}\n",
+      "contentType": "application/json"
+    },
+    {
+      "method": "GET",
+      "path": "/frozen/api/submissions/8a6d01f4-b516-4c51-ad54-f6c2489ce396",
+      "status": 200,
+      "body": "<html>fixture</html>",
+      "contentType": "application/json"
+    },
+    {
+      "method": "GET",
+      "path": "/current/catalog",
+      "status": 200,
+      "body": "{\n  \"entries\": [],\n  \"serverTime\": \"2026-01-01T00:00:00.000Z\"\n}\n",
+      "contentType": "application/json"
+    },
+    {
+      "method": "GET",
+      "path": "/frozen/api/submissions/8a6d01f4-b516-4c51-ad54-f6c2489ce396",
+      "status": 404,
+      "body": "<html>route missing</html>",
+      "contentType": "text/html"
+    },
+    {
+      "method": "GET",
+      "path": "/current/catalog",
+      "status": 200,
+      "body": "{\n  \"entries\": [],\n  \"serverTime\": \"2026-01-01T00:00:00.000Z\"\n}\n",
+      "contentType": "application/json"
+    },
+    {
+      "method": "GET",
+      "path": "/frozen/api/submissions/8a6d01f4-b516-4c51-ad54-f6c2489ce396",
+      "status": 200,
+      "body": "{\n  \"requestId\": \"8a6d01f4-b516-4c51-ad54-f6c2489ce396\",\n  \"ok\": true,\n  \"status\": \"unverifiable\",\n  \"degraded\": true\n}\n",
+      "contentType": "application/json"
+    },
+    {
+      "method": "GET",
+      "path": "/current/catalog",
+      "status": 200,
+      "body": "{\n  \"entries\": [],\n  \"serverTime\": \"2026-01-01T00:00:00.000Z\"\n}\n",
+      "contentType": "application/json"
+    },
+    {
+      "method": "GET",
+      "path": "/frozen/api/submissions/8a6d01f4-b516-4c51-ad54-f6c2489ce396",
+      "status": 200,
+      "body": "{\n  \"requestId\": \"8a6d01f4-b516-4c51-ad54-f6c2489ce396\",\n  \"ok\": true,\n  \"status\": \"no_pr\",\n  \"degraded\": true\n}\n",
+      "contentType": "application/json"
+    },
+    {
+      "method": "GET",
+      "path": "/current/catalog",
+      "status": 200,
+      "body": "{\n  \"entries\": [],\n  \"serverTime\": \"2026-01-01T00:00:00.000Z\"\n}\n",
+      "contentType": "application/json"
+    },
+    {
+      "method": "GET",
+      "path": "/frozen/api/submissions/8a6d01f4-b516-4c51-ad54-f6c2489ce396",
+      "status": 200,
+      "body": "{\n  \"requestId\": \"8a6d01f4-b516-4c51-ad54-f6c2489ce396\",\n  \"ok\": true,\n  \"status\": \"not_found\",\n  \"degraded\": true\n}\n",
+      "contentType": "application/json"
+    },
+    {
+      "method": "GET",
+      "path": "/current/catalog",
+      "status": 200,
+      "body": "{\n  \"entries\": [],\n  \"serverTime\": \"2026-01-01T00:00:00.000Z\"\n}\n",
+      "contentType": "application/json"
+    },
+    {
+      "method": "GET",
+      "path": "/frozen/api/submissions/4ab3db4b-c3d0-4ef0-ad5b-0b2891af8548",
+      "status": 404,
+      "body": "{\n  \"requestId\": \"4ab3db4b-c3d0-4ef0-ad5b-0b2891af8548\",\n  \"ok\": false,\n  \"error\": \"not_found\"\n}\n",
+      "contentType": "application/json"
+    },
+    {
+      "method": "GET",
+      "path": "/current/catalog",
+      "status": 200,
+      "body": "{\n  \"entries\": [],\n  \"serverTime\": \"2026-01-01T00:00:00.000Z\"\n}\n",
+      "contentType": "application/json"
+    },
+    {
+      "method": "GET",
+      "path": "/frozen/api/submissions/270a33b6-f9f3-46b4-8f6a-8e2b3d10b103",
+      "status": 200,
+      "body": "{\n  \"requestId\": \"270a33b6-f9f3-46b4-8f6a-8e2b3d10b103\",\n  \"ok\": true,\n  \"status\": \"not_found\"\n}\n",
+      "contentType": "application/json"
+    },
+    {
+      "method": "GET",
+      "path": "/current/catalog",
+      "status": 200,
+      "body": "{\n  \"entries\": [],\n  \"serverTime\": \"2026-01-01T00:00:00.000Z\"\n}\n",
+      "contentType": "application/json"
+    },
+    {
+      "method": "GET",
+      "path": "/frozen/api/submissions/8e9fbf71-b26f-4703-ad98-822937211173",
+      "status": 200,
+      "body": "{\n  \"requestId\": \"8e9fbf71-b26f-4703-ad98-822937211173\",\n  \"ok\": true,\n  \"status\": \"no_pr\",\n  \"digestMatch\": true\n}\n",
+      "contentType": "application/json"
+    },
+    {
+      "method": "GET",
+      "path": "/current/catalog",
+      "status": 200,
+      "body": "{\n  \"entries\": [],\n  \"serverTime\": \"2026-01-01T00:00:00.000Z\"\n}\n",
+      "contentType": "application/json"
+    },
+    {
+      "method": "GET",
+      "path": "/current/catalog",
+      "status": 200,
+      "body": "{\n  \"entries\": [],\n  \"serverTime\": \"2026-01-01T00:00:00.000Z\"\n}\n",
+      "contentType": "application/json"
+    },
+    {
+      "method": "GET",
+      "path": "/frozen/api/submissions/54fa20e4-dae6-4a45-8a56-4c54ba70b348",
+      "status": 200,
+      "body": "{\n  \"requestId\": \"54fa20e4-dae6-4a45-8a56-4c54ba70b348\",\n  \"ok\": true,\n  \"status\": \"pending\",\n  \"prUrl\": \"https://example.invalid/synthetic/pull/42\",\n  \"prNumber\": 42\n}\n",
+      "contentType": "application/json"
+    },
+    {
+      "method": "GET",
+      "path": "/current/catalog",
+      "status": 200,
+      "body": "{\n  \"entries\": [],\n  \"serverTime\": \"2026-01-01T00:00:00.000Z\"\n}\n",
+      "contentType": "application/json"
+    },
+    {
+      "method": "GET",
+      "path": "/frozen/api/submissions/54fa20e4-dae6-4a45-8a56-4c54ba70b348",
+      "status": 200,
+      "body": "{\n  \"requestId\": \"54fa20e4-dae6-4a45-8a56-4c54ba70b348\",\n  \"ok\": true,\n  \"status\": \"pending\",\n  \"prUrl\": \"https://github.com/shulgarv/radiprotocol-library-backend/pull/424242\",\n  \"prNumber\": 424242\n}\n",
+      "contentType": "application/json"
+    },
+    {
+      "method": "GET",
+      "path": "/current/catalog",
+      "status": 200,
+      "body": "{\n  \"entries\": [],\n  \"serverTime\": \"2026-01-01T00:00:00.000Z\"\n}\n",
+      "contentType": "application/json"
+    },
+    {
+      "method": "GET",
+      "path": "/frozen/api/submissions/c03a2589-e133-4663-8077-4128458bfc58",
+      "status": 200,
+      "body": "{\n  \"requestId\": \"c03a2589-e133-4663-8077-4128458bfc58\",\n  \"ok\": true,\n  \"status\": \"closed\",\n  \"prState\": \"closed\",\n  \"merged\": false\n}\n",
+      "contentType": "application/json"
+    },
+    {
+      "method": "GET",
+      "path": "/current/catalog",
+      "status": 200,
+      "body": "{\n  \"entries\": [],\n  \"serverTime\": \"2026-01-01T00:00:00.000Z\"\n}\n",
+      "contentType": "application/json"
+    },
+    {
+      "method": "GET",
+      "path": "/frozen/api/submissions/c03a2589-e133-4663-8077-4128458bfc58",
+      "status": 200,
+      "body": "{\n  \"requestId\": \"c03a2589-e133-4663-8077-4128458bfc58\",\n  \"ok\": true,\n  \"status\": \"no_pr\"\n}\n",
+      "contentType": "application/json"
+    },
+    {
+      "method": "GET",
+      "path": "/current/catalog",
+      "status": 200,
+      "body": "{\n  \"entries\": [],\n  \"serverTime\": \"2026-01-01T00:00:00.000Z\"\n}\n",
+      "contentType": "application/json"
+    },
+    {
+      "method": "GET",
+      "path": "/frozen/api/submissions/7e9b19b7-00d9-4c27-b5c7-db861452620e",
+      "status": 200,
+      "body": "{\n  \"requestId\": \"7e9b19b7-00d9-4c27-b5c7-db861452620e\",\n  \"ok\": true,\n  \"status\": \"merged\",\n  \"merged\": true,\n  \"published\": false\n}\n",
+      "contentType": "application/json"
+    },
+    {
+      "method": "GET",
+      "path": "/current/catalog",
+      "status": 200,
+      "body": "{\n  \"entries\": [],\n  \"serverTime\": \"2026-01-01T00:00:00.000Z\"\n}\n",
+      "contentType": "application/json"
+    },
+    {
+      "method": "GET",
+      "path": "/frozen/api/submissions/7e9b19b7-00d9-4c27-b5c7-db861452620e",
+      "status": 200,
+      "body": "{\n  \"requestId\": \"7e9b19b7-00d9-4c27-b5c7-db861452620e\",\n  \"ok\": true,\n  \"status\": \"not_found\"\n}\n",
+      "contentType": "application/json"
+    },
+    {
+      "method": "GET",
+      "path": "/current/catalog",
+      "status": 200,
+      "body": "{\n  \"entries\": [],\n  \"serverTime\": \"2026-01-01T00:00:00.000Z\"\n}\n",
+      "contentType": "application/json"
+    },
+    {
+      "method": "GET",
+      "path": "/frozen/api/submissions/7e9b19b7-00d9-4c27-b5c7-db861452620e",
+      "status": 200,
+      "body": "{\n  \"requestId\": \"7e9b19b7-00d9-4c27-b5c7-db861452620e\",\n  \"ok\": true,\n  \"status\": \"merged\",\n  \"merged\": true,\n  \"published\": true\n}\n",
+      "contentType": "application/json"
+    },
+    {
+      "method": "GET",
+      "path": "/current/catalog",
+      "status": 200,
+      "body": "{\n  \"entries\": [],\n  \"serverTime\": \"2026-01-01T00:00:00.000Z\"\n}\n",
+      "contentType": "application/json"
+    }
+  ],
+  "hook": {
+    "gets": [
+      "https://127.0.0.1:40917/frozen/api/submissions/8a6d01f4-b516-4c51-ad54-f6c2489ce396",
+      "https://127.0.0.1:40917/frozen/api/submissions/8a6d01f4-b516-4c51-ad54-f6c2489ce396",
+      "https://127.0.0.1:40917/frozen/api/submissions/8a6d01f4-b516-4c51-ad54-f6c2489ce396",
+      "https://127.0.0.1:40917/frozen/api/submissions/8a6d01f4-b516-4c51-ad54-f6c2489ce396",
+      "https://127.0.0.1:40917/frozen/api/submissions/8a6d01f4-b516-4c51-ad54-f6c2489ce396",
+      "https://127.0.0.1:40917/frozen/api/submissions/8a6d01f4-b516-4c51-ad54-f6c2489ce396",
+      "https://127.0.0.1:40917/frozen/api/submissions/8a6d01f4-b516-4c51-ad54-f6c2489ce396",
+      "https://127.0.0.1:40917/frozen/api/submissions/8a6d01f4-b516-4c51-ad54-f6c2489ce396",
+      "https://127.0.0.1:40917/frozen/api/submissions/8a6d01f4-b516-4c51-ad54-f6c2489ce396",
+      "https://127.0.0.1:40917/frozen/api/submissions/8a6d01f4-b516-4c51-ad54-f6c2489ce396",
+      "https://127.0.0.1:40917/frozen/api/submissions/4ab3db4b-c3d0-4ef0-ad5b-0b2891af8548",
+      "https://127.0.0.1:40917/frozen/api/submissions/270a33b6-f9f3-46b4-8f6a-8e2b3d10b103",
+      "https://127.0.0.1:40917/frozen/api/submissions/8e9fbf71-b26f-4703-ad98-822937211173",
+      "https://127.0.0.1:40917/frozen/api/submissions/54fa20e4-dae6-4a45-8a56-4c54ba70b348",
+      "https://127.0.0.1:40917/frozen/api/submissions/54fa20e4-dae6-4a45-8a56-4c54ba70b348",
+      "https://127.0.0.1:40917/frozen/api/submissions/c03a2589-e133-4663-8077-4128458bfc58",
+      "https://127.0.0.1:40917/frozen/api/submissions/c03a2589-e133-4663-8077-4128458bfc58",
+      "https://127.0.0.1:40917/frozen/api/submissions/7e9b19b7-00d9-4c27-b5c7-db861452620e",
+      "https://127.0.0.1:40917/frozen/api/submissions/7e9b19b7-00d9-4c27-b5c7-db861452620e",
+      "https://127.0.0.1:40917/frozen/api/submissions/7e9b19b7-00d9-4c27-b5c7-db861452620e"
+    ],
+    "posts": [
+      {
+        "url": "https://127.0.0.1:40917/frozen/api/submit",
+        "body": "{\n  \"requestId\": \"8e9fbf71-b26f-4703-ad98-822937211173\",\n  \"release\": {\n    \"fixture\": \"no-pr\"\n  },\n  \"meta\": {\n    \"title\": \"Synthetic PF13 no-pr\",\n    \"description\": \"No clinical content\",\n    \"categories\": [\n      \"other\"\n    ],\n    \"authorDisplayName\": \"Synthetic\",\n    \"requestId\": \"8e9fbf71-b26f-4703-ad98-822937211173\",\n    \"publicSharingConfirmed\": true,\n    \"rightsConfirmed\": true\n  }\n}",
+        "allowed": true
+      }
+    ],
+    "opens": [
+      {
+        "url": "https://github.com/shulgarv/radiprotocol-library-backend/pull/424242",
+        "target": "_blank",
+        "features": "noopener,noreferrer"
+      }
+    ]
+  }
+}

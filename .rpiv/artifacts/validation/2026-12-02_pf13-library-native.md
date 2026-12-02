@@ -1,0 +1,18 @@
+# PF-13 — Native Library status reconciliation
+
+Date: 2026-12-02 (MSK). Clean entry `f884c49ade34e51e50792dfeb9111d182d3fb15b`. Obsidian **1.15.1 ARM64**, Electron **43.8.9**, isolated Xvfb and fresh synthetic vault, only local `radiprotocol`. [Frozen evidence and offline verifier](2026-12-02_pf13-library-native/README.md).
+
+## Native baseline and change
+
+- On the old bundle the real Library misreported a completed `200` with body `null` as a local record-read failure. A synthetic explicit `404 {ok:false,error:"not_found"}` reached the HTTP server but stock `requestUrl` threw on it and the retry remained locked. Both observations kept the original on-disk bytes. The local backend checkout's ordinary absence contract is actually `200 {ok:true,status:"not_found"}`; the explicit JSON 404 is a compatibility case, not a claim about production.
+- The status GET adapter now opts out of Obsidian's HTTP-status throwing so typed responses reach the parser. Non-object/malformed bodies become remote status-check failures; a bare or HTML 404 is not proof of absence. A degraded response cannot unlock a retry by claiming `no_pr` or `not_found`. The POST transport, local record schema, URL policy, retention and minimum metadata are unchanged.
+- Test-first suite: 9 intentional failures before the fix, then 8 focused suites **277 passed**; safe `check:release` exit 0, **2028 passed**, **2 opt-in skipped**. Installed fixed `main.js`: **624947 bytes**, SHA-256 `1dd79ccfa8e0b469561811f551ac22a030d00ae2687676e215eda3a3f6af618b`; styles and manifest match the local build.
+
+## Accepted run (15 observations)
+
+- Before the Library opened, synthetic durable `sending` records existed and the plugin's submission service was recreated by disabling/enabling the plugin. Real Library shows **Outcome unknown — check status** with no Retry, while the stored status stays `sending`. No status GET or POST was triggered on open. The record's configured original endpoint differs from the current catalog endpoint; explicit checks used only the original endpoint and request ID.
+- An injected local read error shows the local-read notice without its raw detail. Real local HTTP 409/429/502, malformed 200 and generic HTML 404 preserve the same bytes and retry lock, with remote status errors. `unverifiable` may update only the check timestamp; degraded contradictions with `no_pr`/`not_found` add no change and do not unlock.
+- Definitive `no_pr`, current `200 not_found`, and explicit typed `404 not_found` enable a user-initiated retry. Reconciliation itself never sends a POST. The real Retry click in the `no_pr` case reached only the in-memory synthetic transport; original endpoint, request ID, exact frozen body and digest were confirmed and the synthetic accepted result persisted. A closed/rejected or approved/published application cannot become retryable through stale GET facts; the published row has no Check status button.
+- A previously persisted disallowed PR URL and the same rejected URL in an explicit GET produce no clickable button or link. A later permitted GET fixes only the URL/number of that receipt; the accepted opener receives the permitted URL and `noopener,noreferrer`, with all external navigation intercepted.
+
+**20 explicit status GET via real Obsidian requestUrl against loopback; 0 HTTP POST; 1 in-memory retry; 5 raw AX trees; 7 exact synthetic record readbacks after shutdown.** Driver/host exit 0; owned PIDs gone and CDP port 9233 free. No production transport, external GitHub navigation, TLS exercise, real vault, backend write, push, tag, bump, release or catalogue action. Overall PF-13 remains OPEN; this is not exact-minimum, screen-reader, physical-sync or full-matrix evidence.

@@ -1,0 +1,21 @@
+Traceback (most recent call last):
+  File "/home/hermes/.hermes/cache/scratch/pf13-library-baseline.Poxmd0/run_library.py", line 502, in main
+    getattr(m, opts.mode)()
+  File "/home/hermes/.hermes/cache/scratch/pf13-library-baseline.Poxmd0/run_library.py", line 330, in baseline
+    self.get('locked', raw='null')
+  File "/home/hermes/.hermes/cache/scratch/pf13-library-baseline.Poxmd0/run_library.py", line 283, in get
+    assert len(events) == before + 1 and events[-1] == {
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: []
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/home/hermes/.hermes/cache/scratch/pf13-library-baseline.Poxmd0/run_library.py", line 521, in <module>
+    main()
+  File "/home/hermes/.hermes/cache/scratch/pf13-library-baseline.Poxmd0/run_library.py", line 506, in main
+    m.final()
+  File "/home/hermes/.hermes/cache/scratch/pf13-library-baseline.Poxmd0/run_library.py", line 318, in final
+    assert hook['gets'] == [self.registry.fake_base+e['path'] for e in self.status_traffic()]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError

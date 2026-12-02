@@ -1,0 +1,33 @@
+{
+  "schema": "radiprotocol.submission-record",
+  "version": 1,
+  "requestId": "8a6d01f4-b516-4c51-ad54-f6c2489ce396",
+  "createdAt": "2026-01-01T00:00:00.000Z",
+  "updatedAt": "2026-01-01T00:00:00.000Z",
+  "state": "sending",
+  "digest": "393871c68879659f10ca79b9a15d9cbce82e3d4ba02900e05a4d6e119dd84def",
+  "registryKey": "https://127.0.0.1:40917/frozen",
+  "sourceDocumentId": "synthetic-locked",
+  "sourceProtocolPath": "Protocols/synthetic.rp.json",
+  "packageId": "pf13-locked",
+  "releaseVersion": "0.0.1",
+  "payload": {
+    "requestId": "8a6d01f4-b516-4c51-ad54-f6c2489ce396",
+    "release": {
+      "fixture": "locked"
+    },
+    "meta": {
+      "title": "Synthetic PF13 locked",
+      "description": "No clinical content",
+      "categories": [
+        "other"
+      ],
+      "authorDisplayName": "Synthetic",
+      "requestId": "8a6d01f4-b516-4c51-ad54-f6c2489ce396",
+      "publicSharingConfirmed": true,
+      "rightsConfirmed": true
+    }
+  },
+  "receipt": null,
+  "lastError": null
+}

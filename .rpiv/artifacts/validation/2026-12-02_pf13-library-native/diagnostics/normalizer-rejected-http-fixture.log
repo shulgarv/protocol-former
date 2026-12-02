@@ -1,0 +1,11 @@
+Traceback (most recent call last):
+  File "/home/hermes/.hermes/cache/scratch/pf13-library-baseline.Poxmd0/run_library.py", line 510, in <module>
+    main()
+  File "/home/hermes/.hermes/cache/scratch/pf13-library-baseline.Poxmd0/run_library.py", line 491, in main
+    getattr(m, opts.mode)()
+  File "/home/hermes/.hermes/cache/scratch/pf13-library-baseline.Poxmd0/run_library.py", line 319, in baseline
+    self.get('locked', raw='null')
+  File "/home/hermes/.hermes/cache/scratch/pf13-library-baseline.Poxmd0/run_library.py", line 272, in get
+    assert len(events) == before + 1 and events[-1] == {
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: []

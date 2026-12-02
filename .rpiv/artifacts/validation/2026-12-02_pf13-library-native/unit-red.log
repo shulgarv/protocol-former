@@ -1,0 +1,135 @@
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+ RUN  v4.1.12 /home/hermes/projects/protocol-former
+
+ ❯ src/__tests__/library/submission-status.test.ts (31 tests | 9 failed) 64ms
+     × does not trust absence reported by a degraded check: no_pr 13ms
+     × does not trust absence reported by a degraded check: not_found 2ms
+     × does not infer absence from an untyped 404:  2ms
+     × does not infer absence from an untyped 404: null 1ms
+     × does not infer absence from an untyped 404: [] 2ms
+     × does not infer absence from an untyped 404: <html>route missing</html> 1ms
+     × does not infer absence from an untyped 404: {"ok":false,"error":"wrong route"} 1ms
+     × treats a non-object JSON body as a remote error: null 2ms
+     × keeps native HTTP status and asks requestUrl not to throw on 4xx/5xx 3ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 9 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/__tests__/library/submission-status.test.ts > parseStatusResponse (Stage E client) > does not trust absence reported by a degraded check: no_pr
+AssertionError: expected { status: 'ok', remote: 'no_pr', …(6) } to match object { status: 'failed', httpStatus: 200 }
+(7 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  {
+-   "httpStatus": 200,
+-   "status": "failed",
++   "status": "ok",
+  }
+
+ ❯ src/__tests__/library/submission-status.test.ts:50:8
+     48|   it.each(['no_pr', 'not_found'])('does not trust absence reported by …
+     49|     expect(parseStatusResponse({ status: 200, bodyText: okBody({ statu…
+     50|       .toMatchObject({ status: 'failed', httpStatus: 200 });
+       |        ^
+     51|   });
+     52|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/9]⎯
+
+ FAIL  src/__tests__/library/submission-status.test.ts > parseStatusResponse (Stage E client) > does not trust absence reported by a degraded check: not_found
+AssertionError: expected { status: 'ok', …(7) } to match object { status: 'failed', httpStatus: 200 }
+(7 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  {
+-   "httpStatus": 200,
+-   "status": "failed",
++   "status": "ok",
+  }
+
+ ❯ src/__tests__/library/submission-status.test.ts:50:8
+     48|   it.each(['no_pr', 'not_found'])('does not trust absence reported by …
+     49|     expect(parseStatusResponse({ status: 200, bodyText: okBody({ statu…
+     50|       .toMatchObject({ status: 'failed', httpStatus: 200 });
+       |        ^
+     51|   });
+     52|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/9]⎯
+
+ FAIL  src/__tests__/library/submission-status.test.ts > parseStatusResponse (Stage E client) > does not infer absence from an untyped 404: 
+ FAIL  src/__tests__/library/submission-status.test.ts > parseStatusResponse (Stage E client) > does not infer absence from an untyped 404: null
+ FAIL  src/__tests__/library/submission-status.test.ts > parseStatusResponse (Stage E client) > does not infer absence from an untyped 404: []
+ FAIL  src/__tests__/library/submission-status.test.ts > parseStatusResponse (Stage E client) > does not infer absence from an untyped 404: <html>route missing</html>
+ FAIL  src/__tests__/library/submission-status.test.ts > parseStatusResponse (Stage E client) > does not infer absence from an untyped 404: {"ok":false,"error":"wrong route"}
+AssertionError: expected { status: 'ok', …(2) } to match object { status: 'failed', httpStatus: 404 }
+(2 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  {
+-   "httpStatus": 404,
+-   "status": "failed",
++   "status": "ok",
+  }
+
+ ❯ src/__tests__/library/submission-status.test.ts:60:60
+     58|
+     59|   it.each(['', 'null', '[]', '<html>route missing</html>', '{"ok":fals…
+     60|     expect(parseStatusResponse({ status: 404, bodyText })).toMatchObje…
+       |                                                            ^
+     61|   });
+     62|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/9]⎯
+
+ FAIL  src/__tests__/library/submission-status.test.ts > parseStatusResponse (Stage E client) > treats a non-object JSON body as a remote error: null
+TypeError: Cannot read properties of null (reading 'ok')
+ ❯ Module.parseStatusResponse src/library/submission-client.ts:145:29
+    143|     try { parsed = JSON.parse(trimmed) as Record<string, unknown>; } c…
+    144|   }
+    145|   if (res.status === 200 && parsed['ok'] === true) {
+       |                             ^
+    146|     const remote = parsed['status'];
+    147|     if (typeof remote !== 'string' || !isRemoteStatus(remote)) {
+ ❯ src/__tests__/library/submission-status.test.ts:64:12
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/9]⎯
+
+ FAIL  src/__tests__/library/submission-status.test.ts > parseStatusResponse (Stage E client) > keeps native HTTP status and asks requestUrl not to throw on 4xx/5xx
+AssertionError: expected last "vi.fn()" call to have been called with [ { …(3) } ]
+
+- Expected
++ Received
+
+  [
+    {
+      "method": "GET",
+-     "throw": false,
+      "url": "https://library.radiprotocol.pro/api/submissions/01234567-89ab-cdef-0123-456789abcdef",
+    },
+  ]
+
+ ❯ src/__tests__/library/submission-status.test.ts:71:24
+     69|     const client = new SubmissionClient(vi.fn());
+     70|     await expect(client.fetchStatus(BASE, RID)).resolves.toMatchObject…
+     71|     expect(requestUrl).toHaveBeenLastCalledWith({ url: `${BASE}/api/su…
+       |                        ^
+     72|   });
+     73|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/9]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  9 failed | 22 passed (31)
+   Start at  16:08:13
+   Duration  505ms (transform 193ms, setup 0ms, import 243ms, tests 64ms, environment 0ms)
+

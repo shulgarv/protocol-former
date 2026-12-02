@@ -1,0 +1,33 @@
+{
+  "schema": "radiprotocol.submission-record",
+  "version": 1,
+  "requestId": "7e9b19b7-00d9-4c27-b5c7-db861452620e",
+  "createdAt": "2026-01-01T00:00:00.000Z",
+  "updatedAt": "2026-12-02T13:10:56.840Z",
+  "state": "published",
+  "digest": "98c9db4ab94ff4c3e300d94df9761b8ff1c17293867e92a2fe0bd98403a148f8",
+  "registryKey": "https://127.0.0.1:40917/frozen",
+  "sourceDocumentId": "synthetic-merged",
+  "sourceProtocolPath": "Protocols/synthetic.rp.json",
+  "packageId": "pf13-merged",
+  "releaseVersion": "0.0.1",
+  "payload": {
+    "requestId": "7e9b19b7-00d9-4c27-b5c7-db861452620e",
+    "release": {
+      "fixture": "merged"
+    },
+    "meta": {
+      "title": "Synthetic PF13 merged",
+      "description": "No clinical content",
+      "categories": [
+        "other"
+      ],
+      "authorDisplayName": "Synthetic",
+      "requestId": "7e9b19b7-00d9-4c27-b5c7-db861452620e",
+      "publicSharingConfirmed": true,
+      "rightsConfirmed": true
+    }
+  },
+  "receipt": null,
+  "lastError": null
+}

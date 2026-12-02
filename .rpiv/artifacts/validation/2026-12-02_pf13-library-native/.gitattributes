@@ -1,0 +1,2 @@
+# Keep captured logs byte-exact, including runner whitespace and blank lines.
+*.log -whitespace
