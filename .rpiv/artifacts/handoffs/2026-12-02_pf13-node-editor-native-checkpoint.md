@@ -38,3 +38,9 @@ Graceful host quit; tracked wrapper **`proc_01ea3b553e1d` exit0**. At11:04:03MSK
 Continue PF-13 with **native storage-path Apply failure/namespace scenarios**: persistence rejection/unknown outcome, rebuild failure/retry, and installed roots/namespace boundaries using correct synthetic fixtures and existing source/tests. Then remaining target-delete and fake/local Library GET-reconciliation checks. Do not repeat already fixed recovery visibility/names/folder-focus/stock ToggleComponent diagnosis.
 
 Overall PF-13 remains OPEN: exact minimum1.7.2 unavailable/untested, actual screen reader/native stock checked-state limitation, physical sync, full editor/type/language/theme/installed-package matrix and other root checklist scenarios. Do not infer publication/catalogue readiness or user-verified production behavior from this bounded milestone.
+
+## Owner-requested session close — 2026-12-02 11:14 MSK
+
+Роман requested saving the checkpoint and ending this session. Work is stopped; no background continuation. At closure precheck main was clean at `746b4b2e42e13cfcf3c2d4f020966aebf12accc2`, code milestone remains `6cda4ce9cf19d15f99468db4a12c9ef7b4274250`, loopback9233 free. This closing note is a docs-only follow-up commit; discover final HEAD live.
+
+Resume only on a fresh owner request: inspect current Git status/latest handoff, then the native storage-path Apply failure/namespace subset above. A phrase such as «Продолжим ProtocolFormer с места остановки» is sufficient to locate this checkpoint; it does not authorize publication, real-vault access or a broader scope.
