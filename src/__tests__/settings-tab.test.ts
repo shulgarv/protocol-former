@@ -1,9 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_SETTINGS, RadiProtocolSettingsTab, type RadiProtocolSettings } from '../settings';
 import { countInvalidPhrases, type ExpansionRule } from '../expansion/rules';
+import { I18nService } from '../i18n/i18n-service';
+import en from '../i18n/locales/en.json';
+import ru from '../i18n/locales/ru.json';
 import {
   __getMockAbstractInputSuggestInstances,
   __getMockButtonComponents,
+  __getMockDropdownComponents,
   __getMockExtraButtonComponents,
   __getMockTextComponents,
   __getMockToggleComponents,
@@ -134,6 +138,51 @@ function openPhrasesPage(settings: Partial<RadiProtocolSettings> = {}) {
   rendered.tab.display();
   return rendered;
 }
+
+describe('Settings accessible control names', () => {
+  const messages = { en, ru };
+  const toggleKeys = [
+    'useSidebarRunner', 'enableRunnerDraft', 'runnerKeyHints',
+    'textExpansionEnabled', 'textExpansionInEditor',
+  ] as const;
+
+  function expectNames(locale: 'en' | 'ru') {
+    const settings = messages[locale].settings;
+    expect(__getMockToggleComponents().map(toggle => toggle.toggleEl.getAttribute('aria-label')))
+      .toEqual(toggleKeys.map(key => settings[key]));
+    expect(__getMockDropdownComponents().map(drop => drop.selectEl.getAttribute('aria-label')))
+      .toEqual([settings.languageLabel, settings.textSeparator]);
+  }
+
+  function renderLocalized(locale: 'en' | 'ru') {
+    __resetObsidianMocks();
+    const plugin = { ...makePlugin({ locale }), i18n: new I18nService(locale) };
+    const tab = new RadiProtocolSettingsTab(makeApp() as never, plugin as never);
+    tab.display();
+    return { plugin, tab };
+  }
+
+  it.each(['en', 'ru'] as const)('names all seven controls using existing %s labels without saving', (locale) => {
+    const { plugin } = renderLocalized(locale);
+    expectNames(locale);
+    expect(plugin.saveSettingsCalls).toBe(0);
+    expect(plugin.rebuildLibraryServicesCalls).toBe(0);
+  });
+
+  it('refreshes all names when the language dropdown changes, preserving existing save behavior', async () => {
+    const { plugin } = renderLocalized('en');
+    for (const [index, locale] of (['ru', 'en'] as const).entries()) {
+      const language = __getMockDropdownComponents()[0]!;
+      __resetObsidianMocks();
+      await language.trigger(locale);
+      expect(plugin.settings.locale).toBe(locale);
+      expect(plugin.i18n.getLocale()).toBe(locale);
+      expectNames(locale);
+      expect(plugin.saveSettingsCalls).toBe(index + 1);
+      expect(plugin.rebuildLibraryServicesCalls).toBe(0);
+    }
+  });
+});
 
 describe('Settings sidebar runner toggle', () => {
   it.each([false, true])(

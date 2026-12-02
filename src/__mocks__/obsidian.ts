@@ -201,6 +201,7 @@ interface MockInputEl {
 
 const mockTextComponents: MockTextComponent[] = [];
 const mockToggleComponents: MockToggle[] = [];
+const mockDropdownComponents: MockDropdown[] = [];
 const mockButtonComponents: MockButton[] = [];
 const mockExtraButtonComponents: MockExtraButton[] = [];
 const mockAbstractInputSuggestInstances: AbstractInputSuggest<unknown>[] = [];
@@ -270,6 +271,7 @@ interface MockTextComponent {
 export function __resetObsidianMocks(): void {
   mockTextComponents.length = 0;
   mockToggleComponents.length = 0;
+  mockDropdownComponents.length = 0;
   mockButtonComponents.length = 0;
   mockExtraButtonComponents.length = 0;
   mockAbstractInputSuggestInstances.length = 0;
@@ -281,6 +283,10 @@ export function __getMockTextComponents(): MockTextComponent[] {
 
 export function __getMockToggleComponents(): MockToggle[] {
   return mockToggleComponents;
+}
+
+export function __getMockDropdownComponents(): MockDropdown[] {
+  return mockDropdownComponents;
 }
 
 export function __getMockButtonComponents(): MockButton[] {
@@ -320,21 +326,28 @@ export class AbstractInputSuggest<T> {
 
 /** Mock DropdownComponent — must support full addOption chaining (8 options) */
 function makeMockDropdown(): MockDropdown {
+  let onChange: ((value: string) => void | Promise<void>) | null = null;
   const drop: MockDropdown = {
+    selectEl: makeMockEl('select'),
     addOption: (_value: string, _display: string) => drop,
-    setValue: (_v: string) => drop,
-    onChange: (_cb: (v: string) => void) => drop,
+    setValue: (value: string) => { drop.selectEl.value = value; return drop; },
+    onChange: (cb) => { onChange = cb; return drop; },
+    trigger: async (value) => { drop.selectEl.value = value; await onChange?.(value); },
   };
+  mockDropdownComponents.push(drop);
   return drop;
 }
 
 interface MockDropdown {
+  selectEl: MockElement;
   addOption: (value: string, display: string) => MockDropdown;
   setValue: (v: string) => MockDropdown;
-  onChange: (cb: (v: string) => void) => MockDropdown;
+  onChange: (cb: (value: string) => void | Promise<void>) => MockDropdown;
+  trigger: (value: string) => Promise<void>;
 }
 
 export interface MockToggle {
+  toggleEl: MockElement;
   value: boolean;
   setValue: (value: boolean) => MockToggle;
   onChange: (cb: (value: boolean) => void | Promise<void>) => MockToggle;
@@ -344,6 +357,7 @@ export interface MockToggle {
 function makeMockToggle(): MockToggle {
   let onChange: ((value: boolean) => void | Promise<void>) | null = null;
   const toggle: MockToggle = {
+    toggleEl: makeMockEl(),
     value: false,
     setValue: (value) => {
       toggle.value = value;

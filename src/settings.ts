@@ -166,23 +166,26 @@ export class RadiProtocolSettingsTab extends PluginSettingTab {
     new Setting(containerEl)
       .setName(t('settings.languageLabel'))
       .setDesc(t('settings.languageDesc'))
-      .addDropdown(drop => drop
-        .addOption('en', t('settings.english'))
-        .addOption('ru', t('settings.russian'))
-        .setValue(this.plugin.settings.locale)
-        .onChange(async (value) => {
-          this.plugin.settings.locale = value as 'en' | 'ru';
-          this.plugin.i18n.setLocale(this.plugin.settings.locale);
-          await this.plugin.saveSettings();
-          // Refresh the settings tab so all headings re-render in the new language.
-          this.display();
-        })
-      );
+      .addDropdown(drop => {
+        drop.selectEl.setAttribute('aria-label', t('settings.languageLabel'));
+        drop
+          .addOption('en', t('settings.english'))
+          .addOption('ru', t('settings.russian'))
+          .setValue(this.plugin.settings.locale)
+          .onChange(async (value) => {
+            this.plugin.settings.locale = value as 'en' | 'ru';
+            this.plugin.i18n.setLocale(this.plugin.settings.locale);
+            await this.plugin.saveSettings();
+            // Refresh the settings tab so all headings re-render in the new language.
+            this.display();
+          });
+      });
 
     new Setting(containerEl)
       .setName(t('settings.textSeparator'))
       .setDesc(t('settings.textSeparatorDesc'))
       .addDropdown(drop => {
+        drop.selectEl.setAttribute('aria-label', t('settings.textSeparator'));
         drop
           .addOption('newline', t('settings.newline'))
           .addOption('space', t('settings.space'))
@@ -196,32 +199,38 @@ export class RadiProtocolSettingsTab extends PluginSettingTab {
     new Setting(containerEl)
       .setName(t('settings.useSidebarRunner'))
       .setDesc(t('settings.useSidebarRunnerDesc'))
-      .addToggle(toggle => toggle
-        .setValue(this.plugin.settings.useSidebarRunner === true)
-        .onChange(async (value) => {
-          this.plugin.settings.useSidebarRunner = value;
-          await this.plugin.saveSettings();
-        }));
+      .addToggle(toggle => {
+        toggle.toggleEl.setAttribute('aria-label', t('settings.useSidebarRunner'));
+        toggle.setValue(this.plugin.settings.useSidebarRunner === true)
+          .onChange(async (value) => {
+            this.plugin.settings.useSidebarRunner = value;
+            await this.plugin.saveSettings();
+          });
+      });
 
     new Setting(containerEl)
       .setName(t('settings.enableRunnerDraft'))
       .setDesc(t('settings.enableRunnerDraftDesc'))
-      .addToggle(toggle => toggle
-        .setValue(this.plugin.settings.enableRunnerDraft !== false)
-        .onChange(async (value) => {
-          this.plugin.settings.enableRunnerDraft = value;
-          await this.plugin.saveSettings();
-        }));
+      .addToggle(toggle => {
+        toggle.toggleEl.setAttribute('aria-label', t('settings.enableRunnerDraft'));
+        toggle.setValue(this.plugin.settings.enableRunnerDraft !== false)
+          .onChange(async (value) => {
+            this.plugin.settings.enableRunnerDraft = value;
+            await this.plugin.saveSettings();
+          });
+      });
 
     new Setting(containerEl)
       .setName(t('settings.runnerKeyHints'))
       .setDesc(t('settings.runnerKeyHintsDesc'))
-      .addToggle(toggle => toggle
-        .setValue(this.plugin.settings.showRunnerKeyHints !== false)
-        .onChange(async (value) => {
-          this.plugin.settings.showRunnerKeyHints = value;
-          await this.plugin.saveSettings();
-        }));
+      .addToggle(toggle => {
+        toggle.toggleEl.setAttribute('aria-label', t('settings.runnerKeyHints'));
+        toggle.setValue(this.plugin.settings.showRunnerKeyHints !== false)
+          .onChange(async (value) => {
+            this.plugin.settings.showRunnerKeyHints = value;
+            await this.plugin.saveSettings();
+          });
+      });
 
     this.renderRunnerKeyReference(containerEl);
 
@@ -231,13 +240,15 @@ export class RadiProtocolSettingsTab extends PluginSettingTab {
     new Setting(containerEl)
       .setName(t('settings.textExpansionEnabled'))
       .setDesc(t('settings.textExpansionEnabledDesc'))
-      .addToggle(toggle => toggle
-        .setValue(this.plugin.settings.textExpansionEnabled === true)
-        .onChange(async (value) => {
-          this.plugin.settings.textExpansionEnabled = value;
-          this.plugin.applyTextExpansionSettings();
-          await this.plugin.saveSettings();
-        }));
+      .addToggle(toggle => {
+        toggle.toggleEl.setAttribute('aria-label', t('settings.textExpansionEnabled'));
+        toggle.setValue(this.plugin.settings.textExpansionEnabled === true)
+          .onChange(async (value) => {
+            this.plugin.settings.textExpansionEnabled = value;
+            this.plugin.applyTextExpansionSettings();
+            await this.plugin.saveSettings();
+          });
+      });
 
     const phrases = this.getPhrases();
     new Setting(containerEl)
@@ -254,13 +265,15 @@ export class RadiProtocolSettingsTab extends PluginSettingTab {
     new Setting(containerEl)
       .setName(t('settings.textExpansionInEditor'))
       .setDesc(t('settings.textExpansionInEditorDesc'))
-      .addToggle(toggle => toggle
-        .setValue(this.plugin.settings.textExpansionInEditor !== false)
-        .onChange(async (value) => {
-          this.plugin.settings.textExpansionInEditor = value;
-          this.plugin.applyTextExpansionSettings();
-          await this.plugin.saveSettings();
-        }));
+      .addToggle(toggle => {
+        toggle.toggleEl.setAttribute('aria-label', t('settings.textExpansionInEditor'));
+        toggle.setValue(this.plugin.settings.textExpansionInEditor !== false)
+          .onChange(async (value) => {
+            this.plugin.settings.textExpansionInEditor = value;
+            this.plugin.applyTextExpansionSettings();
+            await this.plugin.saveSettings();
+          });
+      });
 
     // Group 2 — Storage
     new Setting(containerEl).setName(t('settings.storageHeading')).setHeading();
