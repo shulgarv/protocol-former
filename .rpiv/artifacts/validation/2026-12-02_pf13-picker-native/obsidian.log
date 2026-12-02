@@ -1,0 +1,5 @@
+Updates disabled.
+2026-12-02 13:21:13 Loaded main app package /home/hermes/.hermes/cache/scratch/pf13-native-20261201/host-current/obsidian-1.15.1-arm64/resources/obsidian.asar
+
+DevTools listening on ws://127.0.0.1:9233/devtools/browser/c91bea4e-73d9-4ea5-9a8e-cb7c343fcfc3
+Ignored: Error: ENOENT: no such file or directory, open '/home/hermes/.hermes/cache/scratch/pf13-picker.FfbZ1Q/config/obsidian/pf13-picker.json'

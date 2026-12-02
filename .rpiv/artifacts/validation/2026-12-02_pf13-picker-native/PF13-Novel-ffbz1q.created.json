@@ -1,0 +1,22 @@
+{
+  "schema": "radiprotocol.protocol",
+  "version": 1,
+  "id": "protocol-1796217676389-wblg1r",
+  "title": "PF13 Novel ffbz1q",
+  "createdAt": "2026-12-02T13:21:16.389Z",
+  "updatedAt": "2026-12-02T13:21:16.389Z",
+  "nodes": [
+    {
+      "id": "node-1796217676389-di28xs",
+      "kind": "start",
+      "x": 0,
+      "y": 0,
+      "width": 200,
+      "height": 80,
+      "color": "rgba(76, 175, 80, 0.28)",
+      "fields": {}
+    }
+  ],
+  "edges": [],
+  "layoutDirection": "LR"
+}

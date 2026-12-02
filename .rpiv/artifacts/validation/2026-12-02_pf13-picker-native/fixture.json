@@ -1,0 +1,27 @@
+{
+  "run": "ffbz1q",
+  "title": "PF13 Picker ffbz1q Matrix",
+  "duplicatePaths": [
+    "Protocols/OnlyPathAlpha/PF13 Picker ffbz1q Matrix.rp.json",
+    "Protocols/OnlyPathBeta/PF13 Picker ffbz1q Matrix.rp.json"
+  ],
+  "decoy": "Protocols/PF13 Unrelated ffbz1q.rp.json",
+  "note": "PF13 Target ffbz1q.md",
+  "bodies": {
+    "Protocols/OnlyPathAlpha/PF13 Picker ffbz1q Matrix.rp.json": "{\n  \"schema\": \"radiprotocol.protocol\",\n  \"version\": 1,\n  \"id\": \"pf13-picker-ffbz1q-0\",\n  \"title\": \"PF13 Picker ffbz1q Matrix\",\n  \"createdAt\": \"2026-01-01T00:00:00.000Z\",\n  \"updatedAt\": \"2026-01-01T00:00:00.000Z\",\n  \"nodes\": [\n    {\n      \"id\": \"s\",\n      \"kind\": \"start\",\n      \"x\": 0,\n      \"y\": 0,\n      \"width\": 220,\n      \"height\": 100,\n      \"fields\": {}\n    },\n    {\n      \"id\": \"q\",\n      \"kind\": \"question\",\n      \"x\": 280,\n      \"y\": 0,\n      \"width\": 220,\n      \"height\": 100,\n      \"fields\": {\n        \"questionText\": \"Synthetic picker question 0 ffbz1q\"\n      }\n    },\n    {\n      \"id\": \"a\",\n      \"kind\": \"answer\",\n      \"x\": 560,\n      \"y\": 0,\n      \"width\": 220,\n      \"height\": 100,\n      \"fields\": {\n        \"displayLabel\": \"Synthetic finish\",\n        \"answerText\": \"SYNTHETIC_PICKER_DONE\"\n      }\n    }\n  ],\n  \"edges\": [\n    {\n      \"id\": \"sq\",\n      \"fromNodeId\": \"s\",\n      \"toNodeId\": \"q\"\n    },\n    {\n      \"id\": \"qa\",\n      \"fromNodeId\": \"q\",\n      \"toNodeId\": \"a\"\n    }\n  ]\n}\n",
+    "Protocols/OnlyPathBeta/PF13 Picker ffbz1q Matrix.rp.json": "{\n  \"schema\": \"radiprotocol.protocol\",\n  \"version\": 1,\n  \"id\": \"pf13-picker-ffbz1q-1\",\n  \"title\": \"PF13 Picker ffbz1q Matrix\",\n  \"createdAt\": \"2026-01-01T00:00:00.000Z\",\n  \"updatedAt\": \"2026-01-01T00:00:00.000Z\",\n  \"nodes\": [\n    {\n      \"id\": \"s\",\n      \"kind\": \"start\",\n      \"x\": 0,\n      \"y\": 0,\n      \"width\": 220,\n      \"height\": 100,\n      \"fields\": {}\n    },\n    {\n      \"id\": \"q\",\n      \"kind\": \"question\",\n      \"x\": 280,\n      \"y\": 0,\n      \"width\": 220,\n      \"height\": 100,\n      \"fields\": {\n        \"questionText\": \"Synthetic picker question 1 ffbz1q\"\n      }\n    },\n    {\n      \"id\": \"a\",\n      \"kind\": \"answer\",\n      \"x\": 560,\n      \"y\": 0,\n      \"width\": 220,\n      \"height\": 100,\n      \"fields\": {\n        \"displayLabel\": \"Synthetic finish\",\n        \"answerText\": \"SYNTHETIC_PICKER_DONE\"\n      }\n    }\n  ],\n  \"edges\": [\n    {\n      \"id\": \"sq\",\n      \"fromNodeId\": \"s\",\n      \"toNodeId\": \"q\"\n    },\n    {\n      \"id\": \"qa\",\n      \"fromNodeId\": \"q\",\n      \"toNodeId\": \"a\"\n    }\n  ]\n}\n",
+    "Protocols/PF13 Unrelated ffbz1q.rp.json": "{\n  \"schema\": \"radiprotocol.protocol\",\n  \"version\": 1,\n  \"id\": \"pf13-picker-ffbz1q-2\",\n  \"title\": \"PF13 Unrelated ffbz1q\",\n  \"createdAt\": \"2026-01-01T00:00:00.000Z\",\n  \"updatedAt\": \"2026-01-01T00:00:00.000Z\",\n  \"nodes\": [\n    {\n      \"id\": \"s\",\n      \"kind\": \"start\",\n      \"x\": 0,\n      \"y\": 0,\n      \"width\": 220,\n      \"height\": 100,\n      \"fields\": {}\n    },\n    {\n      \"id\": \"q\",\n      \"kind\": \"question\",\n      \"x\": 280,\n      \"y\": 0,\n      \"width\": 220,\n      \"height\": 100,\n      \"fields\": {\n        \"questionText\": \"Synthetic picker question 2 ffbz1q\"\n      }\n    },\n    {\n      \"id\": \"a\",\n      \"kind\": \"answer\",\n      \"x\": 560,\n      \"y\": 0,\n      \"width\": 220,\n      \"height\": 100,\n      \"fields\": {\n        \"displayLabel\": \"Synthetic finish\",\n        \"answerText\": \"SYNTHETIC_PICKER_DONE\"\n      }\n    }\n  ],\n  \"edges\": [\n    {\n      \"id\": \"sq\",\n      \"fromNodeId\": \"s\",\n      \"toNodeId\": \"q\"\n    },\n    {\n      \"id\": \"qa\",\n      \"fromNodeId\": \"q\",\n      \"toNodeId\": \"a\"\n    }\n  ]\n}\n",
+    "PF13 Target ffbz1q.md": "SYNTHETIC_PICKER_TARGET ffbz1q\n"
+  },
+  "cases": [
+    "run-partial-cancel",
+    "run-duplicate-second",
+    "run-name-only-empty",
+    "editor-empty",
+    "editor-whitespace-enter",
+    "editor-exact-duplicate-enter",
+    "editor-partial-default-enter",
+    "editor-no-results-cancel-and-create",
+    "editor-mixed-explicit-create"
+  ]
+}

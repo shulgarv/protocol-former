@@ -1,0 +1,114 @@
+{
+  ".gitattributes": {
+    "size": 18,
+    "sha256": "0ded296e877d1b2a383ec19feee9b1536073a064a02e90a23f4a62d84bdef214"
+  },
+  "PF13-Novel-ffbz1q.created.json": {
+    "size": 480,
+    "sha256": "08c169e29a004a1f1a2c95e9b3c640dad19e4e27c6e243149af226d504fe285e"
+  },
+  "Picker-ffbz1q-Mat.created.json": {
+    "size": 480,
+    "sha256": "09adcd4d4af5abd54586904a81b0efd319d987bc0e093ec6681b78930ac9a3a4"
+  },
+  "README.md": {
+    "size": 1141,
+    "sha256": "ad872645dd1717f5ee1e504e6a4d857ffbcf0e332fff3e7fec64f5fd3b3e07f1"
+  },
+  "check-release.log": {
+    "size": 4695,
+    "sha256": "4d6beb2c84dbc8119b46140dbe743ebbbeb409575b705f573ddbf6d8dd310720"
+  },
+  "diagnostics/exit.json": {
+    "size": 91,
+    "sha256": "c481e941207cf0c96175545f317e75211445b0991a2edff7c7a72674533aea95"
+  },
+  "diagnostics/failure-dom.json": {
+    "size": 972,
+    "sha256": "797ecce50508cdb4a24352c2f66210bf05eaa525354ac7f92d84d23c4e7bbe10"
+  },
+  "diagnostics/native-run.log": {
+    "size": 866,
+    "sha256": "184c67d14f101ee89dab27799048942aea8aa204e27f83f25e9193498b2bf298"
+  },
+  "editor-create-only.png": {
+    "size": 54253,
+    "sha256": "da7f02084bbcfaacf078c368d1892d289f95e10a736ebbccc1667f35d1d87a6b"
+  },
+  "editor-explicit-create-selected.png": {
+    "size": 64401,
+    "sha256": "de9b2e063236dc67e3a351ec5d00d63309bdc243214260f3fb0d21042efe4fbd"
+  },
+  "editor-partial-matches-first.png": {
+    "size": 63828,
+    "sha256": "2feabd7e2f31cf8e7eccf57c56a060ccbccdc7e4a3a11f0ef00f99165a78f849"
+  },
+  "exit.json": {
+    "size": 90,
+    "sha256": "2f3d304795d89a0fe1b23e8afcca5aaec17f34d3942f5616ccc446d9c51dbee9"
+  },
+  "final-state.json": {
+    "size": 246,
+    "sha256": "e7b5444e3c639f64afb6489bc130553fbe4471e26d0a1f71403f6e73da961d26"
+  },
+  "final-tree.json": {
+    "size": 690,
+    "sha256": "ff36e2bd36a014d87364b46cc64f129d297ecdec4a85f40790e6772d41da814e"
+  },
+  "fixture.json": {
+    "size": 4383,
+    "sha256": "51e96be49f0734b50ceef95fb4d76e9a6f8529c22a5524b6bf68dd32f07b0ade"
+  },
+  "focused.log": {
+    "size": 599,
+    "sha256": "b978538539cf0aaea99272d7d2e056766e1a588890c07026bb8401b05c0334f3"
+  },
+  "host.json": {
+    "size": 1705,
+    "sha256": "aae8cfe62722783cf84ff12a42699b893707e52355759cf3b26f040caa0f47ba"
+  },
+  "initial-tree.json": {
+    "size": 472,
+    "sha256": "b33706a82a3358fa9fff42c63ce5c968c99cd58b6cfa3bd12b7f4dc874312a25"
+  },
+  "launch.json": {
+    "size": 1007,
+    "sha256": "812ee28c2be3edb34031de5836a6bf3c0e34cc523de9cd8b5c1fb512799eb407"
+  },
+  "native-run.log": {
+    "size": 10906,
+    "sha256": "d7a76c3e7f58bb46594f989d713b539fe62e5f2770361a425f6ac358ca764580"
+  },
+  "native_picker.py": {
+    "size": 21975,
+    "sha256": "fc233a6ff1d5927ee4b71bd6f2a4a57b368468641f8e57a8ea9763995911ce81"
+  },
+  "obsidian.log": {
+    "size": 419,
+    "sha256": "105c6c0d179148ba421caace5efea0fcb3130851c24c700ef21c602141e2aabf"
+  },
+  "post-quit-tree.json": {
+    "size": 690,
+    "sha256": "ff36e2bd36a014d87364b46cc64f129d297ecdec4a85f40790e6772d41da814e"
+  },
+  "raw-ax.zip": {
+    "size": 25372,
+    "sha256": "b84f6eeab0d1f5f0119466d71a5cf70395d6f94b2bdb37503b46baa2397d86c5"
+  },
+  "results.jsonl": {
+    "size": 10906,
+    "sha256": "d7a76c3e7f58bb46594f989d713b539fe62e5f2770361a425f6ac358ca764580"
+  },
+  "run-partial-duplicates.png": {
+    "size": 52270,
+    "sha256": "1970a9b36ca3007c36e20391015fa9c183fe8ea82911baebc9936f90e66e21c6"
+  },
+  "verify_evidence.py": {
+    "size": 7371,
+    "sha256": "cb2700768d32881831eb70680a4f1afa9824f8bc7ac2c9021cf8231dd2b7c384"
+  },
+  "xvfb.log": {
+    "size": 132,
+    "sha256": "09af44186174436345e3e1e8877555c5d6aaa892a7414425cd9c2d8bfea148e7"
+  }
+}
