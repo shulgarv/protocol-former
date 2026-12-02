@@ -1,0 +1,9 @@
+{
+  "observations": 78,
+  "byMode": {
+    "same-window": 39,
+    "popout": 39
+  },
+  "observationsWithMismatch": 78,
+  "classification": "Stock host discrepancy; OBSERVED is not accessibility acceptance"
+}

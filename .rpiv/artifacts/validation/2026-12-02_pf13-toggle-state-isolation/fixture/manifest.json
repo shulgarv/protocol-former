@@ -1,0 +1,9 @@
+{
+  "id": "pf13-toggle-probe",
+  "name": "Synthetic Toggle Probe",
+  "version": "0.0.1",
+  "minAppVersion": "1.7.2",
+  "description": "Synthetic public ToggleComponent reproduction only.",
+  "author": "Local synthetic fixture",
+  "isDesktopOnly": true
+}

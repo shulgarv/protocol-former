@@ -9,7 +9,7 @@ status: PF13-partial-settings-names-fixed-checked-state-open
 
 # Protocol Former — Settings accessible names checkpoint
 
-**Latest entry point.** [Validation and raw evidence](../validation/2026-12-02_pf13-settings-accessible-names.md), [plan](../plans/2026-12-02_pf13-settings-accessible-names.md), [previous focus checkpoint](2026-12-02_pf13-settings-focus-checkpoint.md), [root readiness](../../../RELEASE_READINESS.md).
+**Historical checkpoint; next step completed in [ToggleComponent isolation checkpoint](2026-12-02_pf13-toggle-state-isolation-checkpoint.md).** [Validation and raw evidence](../validation/2026-12-02_pf13-settings-accessible-names.md), [plan](../plans/2026-12-02_pf13-settings-accessible-names.md), [previous focus checkpoint](2026-12-02_pf13-settings-focus-checkpoint.md), [root readiness](../../../RELEASE_READINESS.md).
 
 ## Implemented / verified
 

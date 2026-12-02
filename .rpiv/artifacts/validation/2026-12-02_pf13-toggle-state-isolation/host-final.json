@@ -1,0 +1,8 @@
+{
+  "host": "1.15.1",
+  "plugins": [
+    "pf13-toggle-probe"
+  ],
+  "pageerrors": [],
+  "vault": "/home/hermes/.hermes/cache/scratch/pf13-toggle-state-20261202/vault"
+}

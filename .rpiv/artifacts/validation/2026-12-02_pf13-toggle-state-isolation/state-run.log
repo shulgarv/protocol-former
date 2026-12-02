@@ -1,0 +1,87 @@
+{"name": "same-window/initial", "result": "OBSERVED", "nativeMismatchIds": ["stock-true", "named-true", "direct-true"]}
+{"name": "same-window/stock-false-set-false", "result": "OBSERVED", "nativeMismatchIds": ["stock-true", "named-true", "direct-true"]}
+{"name": "same-window/stock-false-set-true", "result": "OBSERVED", "nativeMismatchIds": ["stock-false", "stock-true", "named-true", "direct-true"]}
+{"name": "same-window/stock-false-set-repeat-true", "result": "OBSERVED", "nativeMismatchIds": ["stock-false", "stock-true", "named-true", "direct-true"]}
+{"name": "same-window/stock-false-space-1", "result": "OBSERVED", "nativeMismatchIds": ["stock-true", "named-true", "direct-true"]}
+{"name": "same-window/stock-false-space-2", "result": "OBSERVED", "nativeMismatchIds": ["stock-false", "stock-true", "named-true", "direct-true"]}
+{"name": "same-window/stock-false-enter-3", "result": "OBSERVED", "nativeMismatchIds": ["stock-true", "named-true", "direct-true"]}
+{"name": "same-window/stock-false-enter-4", "result": "OBSERVED", "nativeMismatchIds": ["stock-false", "stock-true", "named-true", "direct-true"]}
+{"name": "same-window/stock-false-mouse-0", "result": "OBSERVED", "nativeMismatchIds": ["stock-false", "stock-true", "named-true", "direct-true"]}
+{"name": "same-window/stock-false-mouse-1", "result": "OBSERVED", "nativeMismatchIds": ["stock-false", "stock-true", "named-true", "direct-true"]}
+{"name": "same-window/stock-true-set-false", "result": "OBSERVED", "nativeMismatchIds": ["stock-false", "named-true", "direct-true"]}
+{"name": "same-window/stock-true-set-true", "result": "OBSERVED", "nativeMismatchIds": ["stock-false", "stock-true", "named-true", "direct-true"]}
+{"name": "same-window/stock-true-set-repeat-true", "result": "OBSERVED", "nativeMismatchIds": ["stock-false", "stock-true", "named-true", "direct-true"]}
+{"name": "same-window/stock-true-space-9", "result": "OBSERVED", "nativeMismatchIds": ["stock-false", "named-true", "direct-true"]}
+{"name": "same-window/stock-true-space-10", "result": "OBSERVED", "nativeMismatchIds": ["stock-false", "stock-true", "named-true", "direct-true"]}
+{"name": "same-window/stock-true-enter-11", "result": "OBSERVED", "nativeMismatchIds": ["stock-false", "named-true", "direct-true"]}
+{"name": "same-window/stock-true-enter-12", "result": "OBSERVED", "nativeMismatchIds": ["stock-false", "stock-true", "named-true", "direct-true"]}
+{"name": "same-window/stock-true-mouse-0", "result": "OBSERVED", "nativeMismatchIds": ["stock-false", "stock-true", "named-true", "direct-true"]}
+{"name": "same-window/stock-true-mouse-1", "result": "OBSERVED", "nativeMismatchIds": ["stock-false", "stock-true", "named-true", "direct-true"]}
+{"name": "same-window/named-true-set-false", "result": "OBSERVED", "nativeMismatchIds": ["stock-false", "stock-true", "direct-true"]}
+{"name": "same-window/named-true-set-true", "result": "OBSERVED", "nativeMismatchIds": ["stock-false", "stock-true", "named-true", "direct-true"]}
+{"name": "same-window/named-true-set-repeat-true", "result": "OBSERVED", "nativeMismatchIds": ["stock-false", "stock-true", "named-true", "direct-true"]}
+{"name": "same-window/named-true-space-17", "result": "OBSERVED", "nativeMismatchIds": ["stock-false", "stock-true", "direct-true"]}
+{"name": "same-window/named-true-space-18", "result": "OBSERVED", "nativeMismatchIds": ["stock-false", "stock-true", "named-true", "direct-true"]}
+{"name": "same-window/named-true-enter-19", "result": "OBSERVED", "nativeMismatchIds": ["stock-false", "stock-true", "direct-true"]}
+{"name": "same-window/named-true-enter-20", "result": "OBSERVED", "nativeMismatchIds": ["stock-false", "stock-true", "named-true", "direct-true"]}
+{"name": "same-window/named-true-mouse-0", "result": "OBSERVED", "nativeMismatchIds": ["stock-false", "stock-true", "named-true", "direct-true"]}
+{"name": "same-window/named-true-mouse-1", "result": "OBSERVED", "nativeMismatchIds": ["stock-false", "stock-true", "named-true", "direct-true"]}
+{"name": "same-window/direct-true-set-false", "result": "OBSERVED", "nativeMismatchIds": ["stock-false", "stock-true", "named-true"]}
+{"name": "same-window/direct-true-set-true", "result": "OBSERVED", "nativeMismatchIds": ["stock-false", "stock-true", "named-true", "direct-true"]}
+{"name": "same-window/direct-true-set-repeat-true", "result": "OBSERVED", "nativeMismatchIds": ["stock-false", "stock-true", "named-true", "direct-true"]}
+{"name": "same-window/direct-true-space-25", "result": "OBSERVED", "nativeMismatchIds": ["stock-false", "stock-true", "named-true"]}
+{"name": "same-window/direct-true-space-26", "result": "OBSERVED", "nativeMismatchIds": ["stock-false", "stock-true", "named-true", "direct-true"]}
+{"name": "same-window/direct-true-enter-27", "result": "OBSERVED", "nativeMismatchIds": ["stock-false", "stock-true", "named-true"]}
+{"name": "same-window/direct-true-enter-28", "result": "OBSERVED", "nativeMismatchIds": ["stock-false", "stock-true", "named-true", "direct-true"]}
+{"name": "same-window/direct-true-mouse-0", "result": "OBSERVED", "nativeMismatchIds": ["stock-false", "stock-true", "named-true", "direct-true"]}
+{"name": "same-window/direct-true-mouse-1", "result": "OBSERVED", "nativeMismatchIds": ["stock-false", "stock-true", "named-true", "direct-true"]}
+{"name": "same-window/html-mouse-false", "result": "OBSERVED", "nativeMismatchIds": ["stock-false", "stock-true", "named-true", "direct-true"]}
+{"name": "same-window/html-space-true", "result": "OBSERVED", "nativeMismatchIds": ["stock-false", "stock-true", "named-true", "direct-true"]}
+{"name": "popout/initial", "result": "OBSERVED", "nativeMismatchIds": ["stock-true", "named-true", "direct-true"]}
+{"name": "popout/stock-false-set-false", "result": "OBSERVED", "nativeMismatchIds": ["stock-true", "named-true", "direct-true"]}
+{"name": "popout/stock-false-set-true", "result": "OBSERVED", "nativeMismatchIds": ["stock-false", "stock-true", "named-true", "direct-true"]}
+{"name": "popout/stock-false-set-repeat-true", "result": "OBSERVED", "nativeMismatchIds": ["stock-false", "stock-true", "named-true", "direct-true"]}
+{"name": "popout/stock-false-space-1", "result": "OBSERVED", "nativeMismatchIds": ["stock-true", "named-true", "direct-true"]}
+{"name": "popout/stock-false-space-2", "result": "OBSERVED", "nativeMismatchIds": ["stock-false", "stock-true", "named-true", "direct-true"]}
+{"name": "popout/stock-false-enter-3", "result": "OBSERVED", "nativeMismatchIds": ["stock-true", "named-true", "direct-true"]}
+{"name": "popout/stock-false-enter-4", "result": "OBSERVED", "nativeMismatchIds": ["stock-false", "stock-true", "named-true", "direct-true"]}
+{"name": "popout/stock-false-mouse-0", "result": "OBSERVED", "nativeMismatchIds": ["stock-false", "stock-true", "named-true", "direct-true"]}
+{"name": "popout/stock-false-mouse-1", "result": "OBSERVED", "nativeMismatchIds": ["stock-false", "stock-true", "named-true", "direct-true"]}
+{"name": "popout/stock-true-set-false", "result": "OBSERVED", "nativeMismatchIds": ["stock-false", "named-true", "direct-true"]}
+{"name": "popout/stock-true-set-true", "result": "OBSERVED", "nativeMismatchIds": ["stock-false", "stock-true", "named-true", "direct-true"]}
+{"name": "popout/stock-true-set-repeat-true", "result": "OBSERVED", "nativeMismatchIds": ["stock-false", "stock-true", "named-true", "direct-true"]}
+{"name": "popout/stock-true-space-9", "result": "OBSERVED", "nativeMismatchIds": ["stock-false", "named-true", "direct-true"]}
+{"name": "popout/stock-true-space-10", "result": "OBSERVED", "nativeMismatchIds": ["stock-false", "stock-true", "named-true", "direct-true"]}
+{"name": "popout/stock-true-enter-11", "result": "OBSERVED", "nativeMismatchIds": ["stock-false", "named-true", "direct-true"]}
+{"name": "popout/stock-true-enter-12", "result": "OBSERVED", "nativeMismatchIds": ["stock-false", "stock-true", "named-true", "direct-true"]}
+{"name": "popout/stock-true-mouse-0", "result": "OBSERVED", "nativeMismatchIds": ["stock-false", "stock-true", "named-true", "direct-true"]}
+{"name": "popout/stock-true-mouse-1", "result": "OBSERVED", "nativeMismatchIds": ["stock-false", "stock-true", "named-true", "direct-true"]}
+{"name": "popout/named-true-set-false", "result": "OBSERVED", "nativeMismatchIds": ["stock-false", "stock-true", "direct-true"]}
+{"name": "popout/named-true-set-true", "result": "OBSERVED", "nativeMismatchIds": ["stock-false", "stock-true", "named-true", "direct-true"]}
+{"name": "popout/named-true-set-repeat-true", "result": "OBSERVED", "nativeMismatchIds": ["stock-false", "stock-true", "named-true", "direct-true"]}
+{"name": "popout/named-true-space-17", "result": "OBSERVED", "nativeMismatchIds": ["stock-false", "stock-true", "direct-true"]}
+{"name": "popout/named-true-space-18", "result": "OBSERVED", "nativeMismatchIds": ["stock-false", "stock-true", "named-true", "direct-true"]}
+{"name": "popout/named-true-enter-19", "result": "OBSERVED", "nativeMismatchIds": ["stock-false", "stock-true", "direct-true"]}
+{"name": "popout/named-true-enter-20", "result": "OBSERVED", "nativeMismatchIds": ["stock-false", "stock-true", "named-true", "direct-true"]}
+{"name": "popout/named-true-mouse-0", "result": "OBSERVED", "nativeMismatchIds": ["stock-false", "stock-true", "named-true", "direct-true"]}
+{"name": "popout/named-true-mouse-1", "result": "OBSERVED", "nativeMismatchIds": ["stock-false", "stock-true", "named-true", "direct-true"]}
+{"name": "popout/direct-true-set-false", "result": "OBSERVED", "nativeMismatchIds": ["stock-false", "stock-true", "named-true"]}
+{"name": "popout/direct-true-set-true", "result": "OBSERVED", "nativeMismatchIds": ["stock-false", "stock-true", "named-true", "direct-true"]}
+{"name": "popout/direct-true-set-repeat-true", "result": "OBSERVED", "nativeMismatchIds": ["stock-false", "stock-true", "named-true", "direct-true"]}
+{"name": "popout/direct-true-space-25", "result": "OBSERVED", "nativeMismatchIds": ["stock-false", "stock-true", "named-true"]}
+{"name": "popout/direct-true-space-26", "result": "OBSERVED", "nativeMismatchIds": ["stock-false", "stock-true", "named-true", "direct-true"]}
+{"name": "popout/direct-true-enter-27", "result": "OBSERVED", "nativeMismatchIds": ["stock-false", "stock-true", "named-true"]}
+{"name": "popout/direct-true-enter-28", "result": "OBSERVED", "nativeMismatchIds": ["stock-false", "stock-true", "named-true", "direct-true"]}
+{"name": "popout/direct-true-mouse-0", "result": "OBSERVED", "nativeMismatchIds": ["stock-false", "stock-true", "named-true", "direct-true"]}
+{"name": "popout/direct-true-mouse-1", "result": "OBSERVED", "nativeMismatchIds": ["stock-false", "stock-true", "named-true", "direct-true"]}
+{"name": "popout/html-mouse-false", "result": "OBSERVED", "nativeMismatchIds": ["stock-false", "stock-true", "named-true", "direct-true"]}
+{"name": "popout/html-space-true", "result": "OBSERVED", "nativeMismatchIds": ["stock-false", "stock-true", "named-true", "direct-true"]}
+{
+  "observations": 78,
+  "byMode": {
+    "same-window": 39,
+    "popout": 39
+  },
+  "observationsWithMismatch": 78,
+  "classification": "Stock host discrepancy; OBSERVED is not accessibility acceptance"
+}

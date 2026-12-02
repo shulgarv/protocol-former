@@ -1,0 +1,32 @@
+{
+  "version": "1.15.1",
+  "constructor": "class extends Ad{constructor(e){super();this.on=!1;this.toggleEl=e.createEl(\"label\",{cls:\"checkbox-container\",attr:{tabIndex:0}},i=>{i.createEl(\"input\",{attr:{type:\"checkbox\",tabIndex:-1}}),i.addEventListener(\"change\",this.onClick.bind(this)),i.addEventListener(\"keydown\",r=>{(r.key===\" \"||r.key===\"Enter\")&&(r.preventDefault(),this.onClick())})})}setDisabled(e){return super.setDisabled(e),this.toggleEl.toggleClass(\"is-disabled\",e),this}getValue(){return this.on}setValue(e){return this.on!==e&&(this.on=e,this.toggleEl.toggleClass(\"is-enabled\",e),this.changeCallback?.(e)),this}setSmall(){return this.toggleEl.addClass(\"mod-small\"),this}setTooltip(e,i){return W(this.toggleEl,e,i),this}onClick(){this.disabled||(navigator.vibrate(100),this.setValue(!this.getValue()))}onChange(e){return this.changeCallback=e,this}}",
+  "methods": {
+    "constructor": "class extends Ad{constructor(e){super();this.on=!1;this.toggleEl=e.createEl(\"label\",{cls:\"checkbox-container\",attr:{tabIndex:0}},i=>{i.createEl(\"input\",{attr:{type:\"checkbox\",tabIndex:-1}}),i.addEventListener(\"change\",this.onClick.bind(this)),i.addEventListener(\"keydown\",r=>{(r.key===\" \"||r.key===\"Enter\")&&(r.preventDefault(),this.onClick())})})}setDisabled(e){return super.setDisabled(e),this.toggleEl.toggleClass(\"is-disabled\",e),this}getValue(){return this.on}setValue(e){return this.on!==e&&(this.on=e,this.toggleEl.toggleClass(\"is-enabled\",e),this.changeCallback?.(e)),this}setSmall(){return this.toggleEl.addClass(\"mod-small\"),this}setTooltip(e,i){return W(this.toggleEl,e,i),this}onClick(){this.disabled||(navigator.vibrate(100),this.setValue(!this.getValue()))}onChange(e){return this.changeCallback=e,this}}",
+    "setDisabled": "setDisabled(e){return super.setDisabled(e),this.toggleEl.toggleClass(\"is-disabled\",e),this}",
+    "getValue": "getValue(){return this.on}",
+    "setValue": "setValue(e){return this.on!==e&&(this.on=e,this.toggleEl.toggleClass(\"is-enabled\",e),this.changeCallback?.(e)),this}",
+    "setSmall": "setSmall(){return this.toggleEl.addClass(\"mod-small\"),this}",
+    "setTooltip": "setTooltip(e,i){return W(this.toggleEl,e,i),this}",
+    "onClick": "onClick(){this.disabled||(navigator.vibrate(100),this.setValue(!this.getValue()))}",
+    "onChange": "onChange(e){return this.changeCallback=e,this}"
+  },
+  "dom": [
+    {
+      "html": "<label class=\"checkbox-container\" tabindex=\"0\" data-probe-id=\"stock-false\"><input type=\"checkbox\" tabindex=\"-1\"></label>",
+      "checked": false
+    },
+    {
+      "html": "<label class=\"checkbox-container is-enabled\" tabindex=\"0\" data-probe-id=\"stock-true\"><input type=\"checkbox\" tabindex=\"-1\"></label>",
+      "checked": false
+    },
+    {
+      "html": "<label class=\"checkbox-container is-enabled\" tabindex=\"0\" data-probe-id=\"named-true\" aria-label=\"Named true\"><input type=\"checkbox\" tabindex=\"-1\"></label>",
+      "checked": false
+    },
+    {
+      "html": "<label class=\"checkbox-container is-enabled\" tabindex=\"0\" data-probe-id=\"direct-true\" aria-label=\"Direct true\"><input type=\"checkbox\" tabindex=\"-1\"></label>",
+      "checked": false
+    }
+  ]
+}
