@@ -1,0 +1,37 @@
+{
+  "schema": "radiprotocol.protocol",
+  "version": 1,
+  "id": "pf13-storage-namespace1-interrupted",
+  "title": "Synthetic storage interrupted",
+  "createdAt": "2026-01-01T00:00:00.000Z",
+  "updatedAt": "2026-01-01T00:00:00.000Z",
+  "nodes": [
+    {
+      "id": "start",
+      "kind": "start",
+      "x": 0,
+      "y": 0,
+      "width": 200,
+      "height": 100,
+      "fields": {}
+    },
+    {
+      "id": "snippet",
+      "kind": "snippet",
+      "x": 300,
+      "y": 0,
+      "width": 200,
+      "height": 100,
+      "fields": {
+        "snippetPath": "library/pf13-storage-namespace1-interrupted-60f551449503/1-0-0/nested/example.md"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "edge",
+      "fromNodeId": "start",
+      "toNodeId": "snippet"
+    }
+  ]
+}

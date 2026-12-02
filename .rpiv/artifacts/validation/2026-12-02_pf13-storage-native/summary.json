@@ -1,0 +1,36 @@
+{
+  "baseline": "58e91c7ef418d2b1e0db99286e56473088d33608",
+  "runtimeSourceCommit": "6cda4ce9cf19d15f99468db4a12c9ef7b4274250",
+  "runs": {
+    "apply1": {
+      "passed": 7,
+      "names": [
+        "prewrite-rejection",
+        "prewrite-keyboard-retry",
+        "postwrite-rejection-unknown-outcome",
+        "retry-forces-save-of-old-in-memory-roots",
+        "rebuild-rejection-after-save",
+        "rebuild-only-retry",
+        "gated-save-rerender-no-duplicate-and-newer-draft"
+      ]
+    },
+    "namespace1": {
+      "passed": 5,
+      "names": [
+        "old-package-local-install",
+        "protocol-root-installed-and-interrupted-namespaces",
+        "snippet-root-installed-and-interrupted-namespaces",
+        "both-roots-installed-and-interrupted-namespaces",
+        "new-package-installs-only-under-new-roots"
+      ]
+    }
+  },
+  "totalPassed": 12,
+  "shutdown": {
+    "checkedAtMsk": "2026-12-02T15:41:00+03:00",
+    "hostPidGone": true,
+    "xvfbPidGone": true,
+    "port9233Free": true,
+    "settingsUnchanged": true
+  }
+}

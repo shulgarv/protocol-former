@@ -1,0 +1,16 @@
+{
+  "schema": "radiprotocol.installed-record",
+  "version": 1,
+  "packageId": "pf13-storage-namespace1-old",
+  "releaseVersion": "1.0.0",
+  "installedAt": "2026-12-02T12:37:48.537Z",
+  "protocolPath": "Protocols/library/pf13-storage-namespace1-old-d2c8c80f4803/1-0-0/pf13-storage-namespace1-old-d2c8c80f4803.rp.json",
+  "snippetNamespace": "Snippets/library/pf13-storage-namespace1-old-d2c8c80f4803/1-0-0",
+  "snippetFiles": [
+    {
+      "relPath": "nested/example.md",
+      "sha256": "a5371a8d104dc95975f86b873039255647b5d26f459f5f89c984ca9364a0b7da"
+    }
+  ],
+  "protocolSha256": "04787a3c3c4b838af53d79230d1c516aaf5e8a80e1315c76044a111f440612cc"
+}

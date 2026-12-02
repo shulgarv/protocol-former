@@ -33,9 +33,11 @@ Graceful host quit; tracked wrapper **`proc_01ea3b553e1d` exit0**. At11:04:03MSK
 
 **Local only: no push/tag/bump/release/catalogue, real-vault install/access, production Library transport, backend/web/production, system/Hermes/other-profile changes.** Keep-all-stable/no-overwrite unchanged. No clinical autosave/new clinical persistence. Normal builds/tests use `OBSIDIAN_DEV_VAULT_COPY=0 PROTOCOL_FORMER_TEST_PROTOCOL_PATH=`. Package/lock/manifest/150frozen mappings/release workflow unchanged. Source minimum1.7.2 versus published3.7.2 history1.5.7 is still a publication blocker; no bump chosen.
 
-## Next bounded step
+## Next bounded step from this checkpoint
 
-Continue PF-13 with **native storage-path Apply failure/namespace scenarios**: persistence rejection/unknown outcome, rebuild failure/retry, and installed roots/namespace boundaries using correct synthetic fixtures and existing source/tests. Then remaining target-delete and fake/local Library GET-reconciliation checks. Do not repeat already fixed recovery visibility/names/folder-focus/stock ToggleComponent diagnosis.
+The storage follow-up was subsequently completed; resume from the [newer storage checkpoint](2026-12-02_pf13-storage-native-checkpoint.md).
+
+Original next step: continue PF-13 with **native storage-path Apply failure/namespace scenarios**: persistence rejection/unknown outcome, rebuild failure/retry, and installed roots/namespace boundaries using correct synthetic fixtures and existing source/tests. Then remaining target-delete and fake/local Library GET-reconciliation checks. Do not repeat already fixed recovery visibility/names/folder-focus/stock ToggleComponent diagnosis.
 
 Overall PF-13 remains OPEN: exact minimum1.7.2 unavailable/untested, actual screen reader/native stock checked-state limitation, physical sync, full editor/type/language/theme/installed-package matrix and other root checklist scenarios. Do not infer publication/catalogue readiness or user-verified production behavior from this bounded milestone.
 

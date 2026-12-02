@@ -1,0 +1,21 @@
+{
+  "schema": "radiprotocol.transaction-journal",
+  "version": 1,
+  "packageId": "pf13-storage-namespace1-interrupted",
+  "releaseVersion": "1.0.0",
+  "startedAt": "2026-12-02T12:37:48.563Z",
+  "entries": [
+    {
+      "path": "Snippets/library/pf13-storage-namespace1-interrupted-60f551449503/1-0-0/nested/example.md",
+      "kind": "owned"
+    },
+    {
+      "path": "Protocols/library/pf13-storage-namespace1-interrupted-60f551449503/1-0-0/pf13-storage-namespace1-interrupted-60f551449503.rp.json",
+      "kind": "owned"
+    },
+    {
+      "path": ".radiprotocol/library/installed/pf13-storage-namespace1-interrupted-60f551449503/1-0-0.json",
+      "kind": "marker"
+    }
+  ]
+}

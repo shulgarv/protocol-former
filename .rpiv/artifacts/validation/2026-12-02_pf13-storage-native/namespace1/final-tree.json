@@ -1,0 +1,16 @@
+{
+  ".radiprotocol/library/installed/pf13-storage-namespace1-new-6d503700e737/1-0-0.json": "d3e6f65af3df0e62662ff3ddcfd652035884938be3dcb799697023e5ff56c179",
+  ".radiprotocol/library/installed/pf13-storage-namespace1-old-d2c8c80f4803/1-0-0.json": "c7993b46e898bff4601a79131fa5ce6cb94ce309939fd6cf2b5fae0cdf92b67c",
+  ".radiprotocol/library/transactions/pf13-storage-namespace1-interrupted-60f551449503@1-0-0.json": "906f9197b2091343866eb6eb22b2b2e7148d8a57288ecb3e4366289ec203ef37",
+  "Protocols/library/pf13-storage-namespace1-interrupted-60f551449503/1-0-0/pf13-storage-namespace1-interrupted-60f551449503.rp.json": "d1885e4555bffb7b045543696ad65a4e7bce24693af442592bf0e53425a3d357",
+  "Protocols/library/pf13-storage-namespace1-old-d2c8c80f4803/1-0-0/pf13-storage-namespace1-old-d2c8c80f4803.rp.json": "04787a3c3c4b838af53d79230d1c516aaf5e8a80e1315c76044a111f440612cc",
+  "Snippets/library/pf13-storage-namespace1-interrupted-60f551449503/1-0-0/nested/example.md": "163c4fc978189055ae75e577e99b4076d127d1a812258d48a55b26f024556478",
+  "Snippets/library/pf13-storage-namespace1-old-d2c8c80f4803/1-0-0/nested/example.md": "a5371a8d104dc95975f86b873039255647b5d26f459f5f89c984ca9364a0b7da",
+  "Snippets/library-neighbor/Unrelated.md": "3472a0ea93ad38736c47c0dd6d120b7e7c45bb0579312d3f30cea68bffe91403",
+  "StorageNextProtocols/library/pf13-storage-namespace1-new-6d503700e737/1-0-0/pf13-storage-namespace1-new-6d503700e737.rp.json": "87da058e3e9f84c49622cdef69f0807972c5677d07c7a112340d8463dd792955",
+  "StorageNextSnippets/library/pf13-storage-namespace1-new-6d503700e737/1-0-0/nested/example.md": "6d7691ecf331c948ff1fafe46005e9ce28834b3ae08992d372485841d4fb195d",
+  "Synthetic.md": "6731474ae8204a5ecffe722373f84f4939496fe903162958889dda569364fc32",
+  "pf13-storage-namespace1-interrupted.json": "dcfd922c44e0492bb402e0e2a1d8c4659a54fcd92ca6bf0fc12e21fc5be643a9",
+  "pf13-storage-namespace1-new.json": "a2bd7cc124fa69a53442028a1502107846b7731704487c78d500bbeb6a49c86b",
+  "pf13-storage-namespace1-old.json": "5906fbb0200e1d5b74da1a0d88abaf29ed8951b10f298a733f5eeb2eba5ff733"
+}

@@ -1,0 +1,18 @@
+{
+  "snippetFolderPath": "Snippets",
+  "snippetTreeExpandedPaths": [],
+  "protocolFolderPath": "Protocols",
+  "textSeparator": "newline",
+  "useSidebarRunner": false,
+  "enableRunnerDraft": true,
+  "showRunnerKeyHints": true,
+  "inlineRunnerPosition": null,
+  "locale": "en",
+  "libraryRegistryUrl": "http://127.0.0.1:1",
+  "libraryLastSubmittedVersions": {},
+  "librarySubmissionBindings": {},
+  "libraryLastExportFolder": "",
+  "textExpansionEnabled": false,
+  "textExpansionPhrases": [],
+  "textExpansionInEditor": true
+}

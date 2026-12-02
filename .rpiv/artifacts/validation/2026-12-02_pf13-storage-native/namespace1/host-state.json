@@ -1,0 +1,9 @@
+{
+  "version": "New tab - vault - Obsidian 1.15.1",
+  "plugins": [
+    "radiprotocol"
+  ],
+  "registryUrl": "http://127.0.0.1:1",
+  "vault": "/home/hermes/.hermes/cache/scratch/pf13-storage-20261202.fkiMXv/vault",
+  "hooksRestored": true
+}
