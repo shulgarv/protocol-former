@@ -79,7 +79,7 @@ function fixture() {
   return { cwd, read, write, snapshot, run: (args: string[] = []) => run(cwd, 'scripts/check-release-readiness.mjs', args) };
 }
 
-function futureVersion(f: ReturnType<typeof fixture>, version = '3.7.3') {
+function setFixtureVersion(f: ReturnType<typeof fixture>, version: string) {
   const manifest = JSON.parse(f.read('manifest.json'));
   manifest.version = version;
   f.write('manifest.json', JSON.stringify(manifest));
@@ -90,8 +90,13 @@ function futureVersion(f: ReturnType<typeof fixture>, version = '3.7.3') {
   lock.version = version;
   lock.packages[''].version = version;
   f.write('package-lock.json', JSON.stringify(lock));
+  return manifest.minAppVersion;
+}
+
+function futureVersion(f: ReturnType<typeof fixture>, version = '99.0.0') {
+  const minimum = setFixtureVersion(f, version);
   const versions = JSON.parse(f.read('versions.json'));
-  versions[version] = manifest.minAppVersion;
+  versions[version] = minimum;
   f.write('versions.json', JSON.stringify(versions));
 }
 
@@ -100,14 +105,15 @@ function futureVersion(f: ReturnType<typeof fixture>, version = '3.7.3') {
 describe('PF-12 real read-only local prerequisites and publication preflight', { timeout: 20_000 }, () => {
   it('passes local source prerequisites but clearly reports publication blocks, without writing', () => {
     const f = fixture();
+    // Reproduce the historical source-only transition even after a release bump.
+    setFixtureVersion(f, '3.7.2');
     const before = f.snapshot();
     const result = f.run();
     expect(result.status, result.output).toBe(0);
     expect(result.output).toContain('Local prerequisites passed');
     expect(result.output).toContain('NOT publication readiness');
-    expect(result.output).toContain('BLOCKED');
-    expect(result.output).toContain('retention');
-    expect(result.output).toContain('versions.json');
+    expect(result.output).toContain('Publication BLOCKED: versions.json[3.7.2]');
+    expect(result.output).toContain('Release retention verified');
     expect(result.output).toContain('Native acceptance: OPEN');
     for (const file of ['main.js', 'styles.css', 'manifest.json']) {
       const hash = createHash('sha256').update(f.read(file)).digest('hex');
@@ -118,10 +124,11 @@ describe('PF-12 real read-only local prerequisites and publication preflight', {
 
   it('still fails strict publication preflight for the unversioned minimum, not approved retention', () => {
     const f = fixture();
+    setFixtureVersion(f, '3.7.2');
     const before = f.snapshot();
     const result = f.run(['--publication']);
     expect(result.status).toBe(1);
-    expect(result.output).toContain('versions.json');
+    expect(result.output).toContain('Publication BLOCKED: versions.json[3.7.2]');
     expect(result.output).toContain('Release retention verified');
     expect(result.output).not.toContain('Publication BLOCKED: Release retention');
     expect(result.output).toContain('not a remote trigger interlock');
@@ -143,7 +150,7 @@ describe('PF-12 real read-only local prerequisites and publication preflight', {
 
   it('rejects prerelease catalogue metadata even though the version lifecycle supports it', () => {
     const f = fixture();
-    futureVersion(f, '3.7.3-beta.1');
+    futureVersion(f, '99.0.0-beta.1');
     expect(f.run().status).toBe(0);
     expect(f.run(['--publication']).output).toContain('stable x.y.z');
   });
