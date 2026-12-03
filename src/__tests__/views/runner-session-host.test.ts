@@ -1105,7 +1105,7 @@ describe('RunnerSessionHost note deltas and snippets', () => {
     firstRead.resolve('');
     await flushMicrotasks(12);
     expect(targetReads).toBe(2);
-    expect(noteContent).toBe('A\nTailB\nTail');
+    expect(noteContent).toBe('A\nTail\nB\nTail');
   });
 
   it('keeps picker selection on the accumulator path and preserves first-chunk behavior', async () => {
@@ -1378,6 +1378,47 @@ describe('RunnerSessionHost completion and stale async suppression', () => {
   });
 });
 
+describe('RunnerSessionHost output after a textless loop exit', () => {
+  it.each([
+    { setting: 'newline', override: undefined, seed: 'Existing.', expected: 'Existing.\nFinding.' },
+    { setting: 'space', override: undefined, seed: 'Existing.', expected: 'Existing. Finding.' },
+    { setting: 'newline', override: 'space', seed: 'Existing.', expected: 'Existing. Finding.' },
+    { setting: 'space', override: 'newline', seed: 'Existing.', expected: 'Existing.\nFinding.' },
+    { setting: 'newline', override: undefined, seed: 'Existing.\n', expected: 'Existing.\nFinding.' },
+    { setting: 'space', override: undefined, seed: 'Existing. ', expected: 'Existing. Finding.' },
+    { setting: 'space', override: undefined, seed: 'Existing.\n', expected: 'Existing.\nFinding.' },
+    { setting: 'newline', override: undefined, seed: '', expected: 'Finding.' },
+  ] as const)('uses $setting (node override: $override) with note $seed', async ({
+    setting, override, seed, expected,
+  }) => {
+    const runtimeGraph = graph([
+      { ...base, id: 'start', kind: 'start' },
+      { ...base, id: 'loop', kind: 'question', questionText: 'Repeat?', loop: true },
+      { ...base, id: 'body', kind: 'answer', answerText: 'Loop text' },
+      { ...base, id: 'question', kind: 'question', questionText: 'Next question?' },
+      { ...base, id: 'answer', kind: 'answer', answerText: 'Finding.', radiprotocol_separator: override },
+    ], [
+      { id: 'start-loop', fromNodeId: 'start', toNodeId: 'loop' },
+      { id: 'loop-body', fromNodeId: 'loop', toNodeId: 'body' },
+      { id: 'body-loop', fromNodeId: 'body', toNodeId: 'loop' },
+      { id: 'loop-exit', fromNodeId: 'loop', toNodeId: 'question', label: 'Continue', isLoopExit: true },
+      { id: 'question-answer', fromNodeId: 'question', toNodeId: 'answer' },
+    ]);
+    const h = harness(runtimeGraph, '{}', false, { getTextSeparator: () => setting });
+    h.app.vault.read.mockImplementation(async (file: { path: string }) =>
+      file.path === h.protocolFile.path ? '{}' : seed);
+    expect(await h.host.mount(h.root as unknown as HTMLElement)).toBe(true);
+    h.root.querySelector('.rp-loop-exit-btn')!.dispatchEvent({ type: 'click' });
+    await flushMicrotasks();
+    expect(h.app.vault.process).not.toHaveBeenCalled();
+    expect(h.withTargetNoteLock).not.toHaveBeenCalled();
+    h.root.querySelector('.rp-answer-btn')!.dispatchEvent({ type: 'click' });
+    await flushMicrotasks();
+    expect(h.app.vault.modify).toHaveBeenCalledExactlyOnceWith(h.targetNote, expected);
+    h.host.dispose();
+  });
+});
+
 describe('RunnerSessionHost free-text drafts and submission', () => {
   it('retains independent Answer-ID drafts across destructive rerenders', async () => {
     const h = harness(freeTextDraftGraph());
@@ -1461,6 +1502,20 @@ describe('RunnerSessionHost free-text drafts and submission', () => {
       h.targetNote,
       'Existing\n\nleading\nTail',
     );
+  });
+
+  it('uses the first emitting node’s separator when one action produces several chunks', async () => {
+    const h = harness(freeTextWithDownstreamGraph());
+    h.app.vault.read.mockImplementation(async (file: { path: string }) =>
+      file.path === h.protocolFile.path ? '{}' : 'Existing.');
+    expect(await h.host.mount(h.root as unknown as HTMLElement)).toBe(true);
+    const textarea = h.root.querySelector('.rp-free-text-answer-textarea')!;
+    textarea.value = 'Custom text';
+    textarea.dispatchEvent({ type: 'input' });
+    h.root.querySelector('.rp-free-text-answer-submit')!.dispatchEvent({ type: 'click' });
+    await flushMicrotasks();
+    expect(h.app.vault.modify).toHaveBeenCalledExactlyOnceWith(h.targetNote, 'Existing. Custom text\nTail');
+    h.host.dispose();
   });
 
   it('rejects blank text without runner state/history, lock, note-read, or note-write mutation', async () => {

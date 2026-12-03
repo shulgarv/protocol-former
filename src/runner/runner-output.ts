@@ -1,5 +1,8 @@
+import type { TextSeparator } from './text-accumulator';
+
 export interface AccumulatorDelta {
   text: string;
+  separator: TextSeparator;
   hasSyntheticLeadingSeparator: boolean;
 }
 
@@ -8,7 +11,6 @@ interface OutputAdapter {
   read(): Promise<string>;
   process(transform: (content: string) => string): Promise<void>;
   recoverApplied?(): Promise<boolean>;
-  separator(): string;
   isCurrent(): boolean;
 }
 
@@ -47,13 +49,18 @@ export class RunnerOutput {
           this.attemptedContent = null;
           return;
         }
-        const { text, hasSyntheticLeadingSeparator } = this.pending;
-        const separator = this.adapter.separator();
+        const { text, separator, hasSyntheticLeadingSeparator } = this.pending;
         await this.adapter.process(current => {
           if (!this.adapter.isCurrent()) throw new Error('Runner session closed');
-          const appended = hasSyntheticLeadingSeparator
-            && current.endsWith(separator) && text.startsWith(separator)
-            ? text.slice(separator.length) : text;
+          let appended = text;
+          if (hasSyntheticLeadingSeparator) {
+            if (current.endsWith(separator) && text.startsWith(separator)) appended = text.slice(1);
+          } else if (current !== '' && !current.endsWith(separator) && !current.endsWith('\n')
+            && !text.startsWith(separator) && !/^\r?\n/.test(text)) {
+            // The first accumulator chunk has no generated prefix. Join it to
+            // a nonempty note without inserting a second boundary or trimming authored text.
+            appended = separator + text;
+          }
           this.attemptedContent = current + appended;
           return this.attemptedContent;
         });

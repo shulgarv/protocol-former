@@ -1,6 +1,8 @@
 // runner/text-accumulator.ts
 // Pure module — zero Obsidian API imports (NFR-01)
 
+export type TextSeparator = '\n' | ' ';
+
 /**
  * Append-only text buffer with O(1) full-snapshot undo support (RUN-07, D-04).
  *
@@ -10,6 +12,12 @@
  */
 export class TextAccumulator {
   private buffer = '';
+  private firstSeparator: TextSeparator | null = null;
+
+  /** Separator omitted when text is appended to an empty accumulator. */
+  get initialSeparator(): TextSeparator | null {
+    return this.firstSeparator;
+  }
 
   /** Append text to the end of the buffer. */
   append(text: string): void {
@@ -24,10 +32,12 @@ export class TextAccumulator {
    * @param separator 'newline' inserts '\n'; 'space' inserts ' '.
    */
   appendWithSeparator(text: string, separator: 'newline' | 'space'): void {
+    const prefix = separator === 'newline' ? '\n' : ' ';
     if (this.buffer === '') {
+      if (text !== '') this.firstSeparator = prefix;
       this.buffer += text;
     } else {
-      this.buffer += (separator === 'newline' ? '\n' : ' ') + text;
+      this.buffer += prefix + text;
     }
   }
 
@@ -51,6 +61,7 @@ export class TextAccumulator {
    */
   restoreTo(snapshot: string): void {
     this.buffer = snapshot;
+    this.firstSeparator = null;
   }
 
   /**
@@ -60,6 +71,6 @@ export class TextAccumulator {
    * the undo snapshot is captured inside the advance action immediately after.
    */
   overwrite(text: string): void {
-    this.buffer = text;
+    this.restoreTo(text);
   }
 }

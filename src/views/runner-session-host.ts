@@ -247,7 +247,6 @@ export class RunnerSessionHost {
         appliedContent = null;
         return true;
       },
-      separator: () => this.options.getTextSeparator() === 'newline' ? '\n' : ' ',
       isCurrent: () => this.isLifecycleCurrent(lifecycleGeneration),
     });
     this.rootEl = rootEl;
@@ -325,9 +324,8 @@ export class RunnerSessionHost {
     // the accumulator without a user action, so the host must flush the initial
     // buffer to the target note itself — normal writes are deltas only. Regular
     // start-of-protocol sessions keep their lazy first-action delta semantics.
-    const initialDelta = this.options.startNodeId === undefined
-      ? { text: '', hasSyntheticLeadingSeparator: false } : this.captureAccumulatorDelta('');
-    if (initialDelta.text !== '') {
+    const initialDelta = this.options.startNodeId === undefined ? null : this.captureAccumulatorDelta('');
+    if (initialDelta !== null) {
       await this.appendToTargetNote(initialDelta, lifecycleGeneration);
     } else {
       this.render();
@@ -1400,29 +1398,32 @@ export class RunnerSessionHost {
     }
   }
 
-  private captureAccumulatorDelta(beforeText: string): AccumulatorDelta {
+  private captureAccumulatorDelta(beforeText: string): AccumulatorDelta | null {
     const afterText = this.extractAccumulatedText(this.runner.getState());
-    if (afterText.length <= beforeText.length) {
-      return { text: '', hasSyntheticLeadingSeparator: false };
-    }
+    if (afterText.length <= beforeText.length) return null;
     if (!afterText.startsWith(beforeText)) {
       console.warn('[Protocol Former] Text changed non-monotonically, skipping append');
-      return { text: '', hasSyntheticLeadingSeparator: false };
+      return null;
     }
+    const text = afterText.slice(beforeText.length);
+    const hasSyntheticLeadingSeparator = beforeText.length > 0;
     return {
-      text: afterText.slice(beforeText.length),
+      text,
       // TextAccumulator prefixes every non-first chunk with its effective
       // separator. A first chunk has no generated prefix, so any leading
       // whitespace there is authored and must never be de-duplicated.
-      hasSyntheticLeadingSeparator: beforeText.length > 0,
+      hasSyntheticLeadingSeparator,
+      separator: hasSyntheticLeadingSeparator
+        ? (text.startsWith('\n') ? '\n' : ' ')
+        : this.runner.getInitialTextSeparator(),
     };
   }
 
   private async appendToTargetNote(
-    delta: AccumulatorDelta,
+    delta: AccumulatorDelta | null,
     lifecycleGeneration: number,
   ): Promise<void> {
-    if (delta.text === '' || !this.isLifecycleCurrent(lifecycleGeneration)) return;
+    if (delta === null || !this.isLifecycleCurrent(lifecycleGeneration)) return;
     this.output?.accept(delta);
     await this.flushOutput(lifecycleGeneration);
   }

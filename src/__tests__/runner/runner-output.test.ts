@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { RunnerOutput } from '../../runner/runner-output';
+import { RunnerOutput, type AccumulatorDelta } from '../../runner/runner-output';
 
 function harness(content = 'Seed\n') {
   let note = content;
@@ -12,14 +12,13 @@ function harness(content = 'Seed\n') {
       const current = await adapter.read();
       if (adapter.isCurrent()) await adapter.write(transform(current));
     }),
-    separator: () => '\n',
     isCurrent: () => current,
   };
   return { adapter, output: new RunnerOutput(adapter), note: () => note,
     dispose: () => { current = false; } };
 }
 
-const delta = { text: '\nFinding', hasSyntheticLeadingSeparator: true };
+const delta: AccumulatorDelta = { text: '\nFinding', separator: '\n', hasSyntheticLeadingSeparator: true };
 
 describe('RunnerOutput acknowledgement', () => {
   it('retains output on a read failure, then retries against fresh note contents', async () => {
@@ -86,7 +85,7 @@ describe('RunnerOutput acknowledgement', () => {
 
   it('preserves authored leading whitespace on the first output chunk', async () => {
     const h = harness('Seed\n');
-    h.output.accept({ text: '\nFinding', hasSyntheticLeadingSeparator: false });
+    h.output.accept({ text: '\nFinding', separator: '\n', hasSyntheticLeadingSeparator: false });
     await h.output.flush();
     expect(h.note()).toBe('Seed\n\nFinding');
   });

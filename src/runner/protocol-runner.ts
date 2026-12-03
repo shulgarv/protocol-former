@@ -3,7 +3,7 @@
 import type { ProtocolGraph, LoopContext } from '../graph/graph-model';
 import { orderedOutgoingEdges } from '../graph/edge-order';
 import type { RunnerState, UndoEntry, RedoEntry } from './runner-state';
-import { TextAccumulator } from './text-accumulator';
+import { TextAccumulator, type TextSeparator } from './text-accumulator';
 import { RUNNER_STATUS } from '../constants/runner-states';
 import { defaultT, type Translator } from '../i18n';
 
@@ -65,6 +65,11 @@ export class ProtocolRunner {
   }
 
   // ── Public API ──────────────────────────────────────────────────────────────
+
+  /** Separator for the bound note when the last action grew the accumulator from empty. */
+  getInitialTextSeparator(): TextSeparator {
+    return this.accumulator.initialSeparator ?? (this.defaultSeparator === 'newline' ? '\n' : ' ');
+  }
 
   /**
    * Start a new protocol session.

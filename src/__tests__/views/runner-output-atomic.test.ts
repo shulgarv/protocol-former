@@ -8,9 +8,9 @@ describe('atomic runner output', () => {
       withLock: async operation => operation(),
       read: async () => 'old',
       process: async (transform: (content: string) => string) => { note = transform('concurrent edit'); },
-      separator: () => '\n', isCurrent: () => true,
+      isCurrent: () => true,
     });
-    output.accept({ text: '\nFinding', hasSyntheticLeadingSeparator: true });
+    output.accept({ text: 'Finding', separator: '\n', hasSyntheticLeadingSeparator: false });
     await output.flush();
     expect(note).toBe('concurrent edit\nFinding');
   });
@@ -22,9 +22,9 @@ describe('atomic runner output', () => {
       process: async (transform: (content: string) => string) => {
         note = transform(note); throw new Error('late failure');
       },
-      separator: () => '\n', isCurrent: () => true,
+      isCurrent: () => true,
     });
-    output.accept({ text: '\nFinding', hasSyntheticLeadingSeparator: true });
+    output.accept({ text: '\nFinding', separator: '\n', hasSyntheticLeadingSeparator: true });
     await expect(output.flush()).rejects.toThrow();
     note += '\nmanual';
     await expect(output.flush()).rejects.toThrow();

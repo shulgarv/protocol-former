@@ -56,9 +56,8 @@ describe('opt-in synthetic demo', () => {
       read: async () => files[note.path]!,
       process: async transform => { files[note.path] = transform(files[note.path]!); },
       isCurrent: () => true,
-      separator: () => '\n',
     });
-    output.accept({ text: state.finalText, hasSyntheticLeadingSeparator: false });
+    output.accept({ text: state.finalText, separator: runner.getInitialTextSeparator(), hasSyntheticLeadingSeparator: false });
     await output.flush(); await output.flush();
     expect(files[note.path]).toBe(original + state.finalText);
     expect(files['unrelated.md']).toBe('untouched'); expect(output.isBlocked()).toBe(false);
