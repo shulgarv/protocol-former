@@ -1,0 +1,5 @@
+2026-12-03 08:45:27 Loading main app package /home/hermes/.hermes/cache/scratch/pf13-public-floor.3gA7cc/obsidian-1.7.4-arm64/resources/obsidian.asar
+Updates disabled.
+
+DevTools listening on ws://127.0.0.1:9233/devtools/browser/1928e90c-8ddb-4810-b807-439e572b8078
+Ignored: Error: ENOENT: no such file or directory, open '/home/hermes/.hermes/cache/scratch/pf13-first-run.pKAQba/config/obsidian/pf13-first-run.pKAQba.json'

@@ -1,0 +1,7 @@
+{
+  "native_driver": 0,
+  "check:release": 0,
+  "check:publication": 1,
+  "passed": 2030,
+  "optInSkipped": 2
+}

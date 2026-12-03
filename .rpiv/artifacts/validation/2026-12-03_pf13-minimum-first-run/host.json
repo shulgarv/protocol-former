@@ -1,0 +1,24 @@
+{
+  "title": "New tab - vault - Obsidian v1.7.4",
+  "vault": "/home/hermes/.hermes/cache/scratch/pf13-first-run.pKAQba/vault",
+  "electron": "31.6.0",
+  "chrome": "126.0.6478.234",
+  "plugins": [
+    "radiprotocol"
+  ],
+  "registry": [],
+  "online": false,
+  "theme": "light",
+  "locale": "en",
+  "sidebar": false,
+  "protocolRoot": "Protocols",
+  "snippetRoot": "Snippets",
+  "cdp": {
+    "Browser": "Chrome/126.0.6478.234",
+    "Protocol-Version": "1.3",
+    "User-Agent": "Mozilla/5.0 (X11; Linux aarch64) AppleWebKit/537.36 (KHTML, like Gecko) obsidian/1.7.4 Chrome/126.0.6478.234 Electron/31.6.0 Safari/537.36",
+    "V8-Version": "12.6.228.30",
+    "WebKit-Version": "537.36 (@724f4e373a93651d1bf0c68fce6e9ce15e0c8485)",
+    "webSocketDebuggerUrl": "ws://127.0.0.1:9233/devtools/browser/1928e90c-8ddb-4810-b807-439e572b8078"
+  }
+}
