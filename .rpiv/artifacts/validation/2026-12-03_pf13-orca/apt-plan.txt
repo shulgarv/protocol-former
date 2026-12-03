@@ -1,0 +1,106 @@
+NOTE: This is only a simulation!
+      apt-get needs root privileges for real execution.
+      Keep also in mind that locking is deactivated,
+      so don't depend on the relevance to the real current situation!
+Reading package lists...
+Building dependency tree...
+Reading state information...
+The following packages were automatically installed and are no longer required:
+  libmsgpack-c2 libunibilium4 libvterm0 lua-lpeg lua-luv python3-greenlet
+  python3-msgpack python3-pynvim
+Use 'apt autoremove' to remove them.
+The following additional packages will be installed:
+  espeak-ng-data gir1.2-atspi-2.0 gir1.2-gstreamer-1.0 gir1.2-wnck-3.0
+  libao-common libao4 libasound2-plugins libatk-adaptor libaudio2 libbrlapi0.8
+  libdotconf0 libespeak-ng1 libpcaudio0 libpulsedsp libsonic0 libwnck-3-0
+  libwnck-3-common libxdo3 libxres1 python3-brlapi python3-louis
+  python3-setproctitle python3-xdg xkbset
+Suggested packages:
+  libsndio6.1 nas brltty pavumeter pavucontrol paprefs python-pyxdg-doc
+  libttspico-utils espeak mbrola speech-dispatcher-doc-cs
+  speech-dispatcher-festival speech-dispatcher-cicero speech-dispatcher-flite
+  speech-dispatcher-espeak
+Recommended packages:
+  xbrlapi rtkit sound-icons perl-tk
+The following NEW packages will be installed:
+  at-spi2-core espeak-ng-data gir1.2-atspi-2.0 gir1.2-gstreamer-1.0
+  gir1.2-wnck-3.0 libao-common libao4 libasound2-plugins libatk-adaptor
+  libaudio2 libbrlapi0.8 libdotconf0 libespeak-ng1 libpcaudio0 libpulsedsp
+  libsonic0 libspeechd-module0 libspeechd2 libwnck-3-0 libwnck-3-common
+  libxdo3 libxres1 orca pulseaudio pulseaudio-utils python3-brlapi
+  python3-louis python3-pyatspi python3-setproctitle python3-speechd
+  python3-xdg speech-dispatcher speech-dispatcher-audio-plugins
+  speech-dispatcher-espeak-ng xdotool xkbset
+0 upgraded, 36 newly installed, 0 to remove and 162 not upgraded.
+Inst at-spi2-core (2.56.2-1+deb13u2 Debian:13.8/stable [arm64])
+Inst espeak-ng-data (1.52.0+dfsg-5 Debian:13.8/stable [arm64])
+Inst gir1.2-atspi-2.0 (2.56.2-1+deb13u2 Debian:13.8/stable [arm64])
+Inst gir1.2-gstreamer-1.0 (1.26.2-2 Debian:13.8/stable [arm64])
+Inst libxres1 (2:1.2.1-1+b2 Debian:13.8/stable [arm64])
+Inst libwnck-3-common (43.2-1 Debian:13.8/stable [all])
+Inst libwnck-3-0 (43.2-1 Debian:13.8/stable [arm64])
+Inst gir1.2-wnck-3.0 (43.2-1 Debian:13.8/stable [arm64])
+Inst libao-common (1.2.2+20180113-1.2 Debian:13.8/stable [all])
+Inst libao4 (1.2.2+20180113-1.2 Debian:13.8/stable [arm64])
+Inst libasound2-plugins (1.2.12-2+b1 Debian:13.8/stable [arm64])
+Inst libatk-adaptor (2.56.2-1+deb13u2 Debian:13.8/stable [arm64])
+Inst libaudio2 (1.9.4-9 Debian:13.8/stable [arm64])
+Inst libbrlapi0.8 (6.7-3.1+deb13u5 Debian:13.8/stable [arm64])
+Inst libdotconf0 (1.4.1-1 Debian:13.8/stable [arm64])
+Inst libpcaudio0 (1.3-1 Debian:13.8/stable [arm64])
+Inst libsonic0 (0.2.0-13+b1 Debian:13.8/stable [arm64])
+Inst libespeak-ng1 (1.52.0+dfsg-5 Debian:13.8/stable [arm64])
+Inst libpulsedsp (17.0+dfsg1-2+rpt1 Raspberry Pi Foundation:stable [arm64])
+Inst libspeechd-module0 (0.12.0-5 Debian:13.8/stable [arm64])
+Inst libspeechd2 (0.12.0-5 Debian:13.8/stable [arm64])
+Inst libxdo3 (1:3.20160805.1-5.1 Debian:13.8/stable [arm64])
+Inst python3-brlapi (6.7-3.1+deb13u5 Debian:13.8/stable [arm64])
+Inst python3-louis (3.33.0-1 Debian:13.8/stable [all])
+Inst python3-xdg (0.28-2 Debian:13.8/stable [all])
+Inst python3-speechd (0.12.0-5 Debian:13.8/stable [all])
+Inst python3-setproctitle (1.3.6-2 Debian:13.8/stable [arm64])
+Inst speech-dispatcher-audio-plugins (0.12.0-5 Debian:13.8/stable [arm64])
+Inst speech-dispatcher (0.12.0-5 Debian:13.8/stable [arm64])
+Inst xkbset (0.8-1+b1 Debian:13.8/stable [arm64])
+Inst orca (48.1-1+deb13u2 Debian:13.8/stable [all])
+Inst pulseaudio-utils (17.0+dfsg1-2+rpt1 Raspberry Pi Foundation:stable [arm64])
+Inst pulseaudio (17.0+dfsg1-2+rpt1 Raspberry Pi Foundation:stable [arm64])
+Inst python3-pyatspi (2.46.1-1 Debian:13.8/stable [all])
+Inst speech-dispatcher-espeak-ng (0.12.0-5 Debian:13.8/stable [arm64])
+Inst xdotool (1:3.20160805.1-5.1 Debian:13.8/stable [arm64])
+Conf at-spi2-core (2.56.2-1+deb13u2 Debian:13.8/stable [arm64])
+Conf espeak-ng-data (1.52.0+dfsg-5 Debian:13.8/stable [arm64])
+Conf gir1.2-atspi-2.0 (2.56.2-1+deb13u2 Debian:13.8/stable [arm64])
+Conf gir1.2-gstreamer-1.0 (1.26.2-2 Debian:13.8/stable [arm64])
+Conf libxres1 (2:1.2.1-1+b2 Debian:13.8/stable [arm64])
+Conf libwnck-3-common (43.2-1 Debian:13.8/stable [all])
+Conf libwnck-3-0 (43.2-1 Debian:13.8/stable [arm64])
+Conf gir1.2-wnck-3.0 (43.2-1 Debian:13.8/stable [arm64])
+Conf libao-common (1.2.2+20180113-1.2 Debian:13.8/stable [all])
+Conf libao4 (1.2.2+20180113-1.2 Debian:13.8/stable [arm64])
+Conf libasound2-plugins (1.2.12-2+b1 Debian:13.8/stable [arm64])
+Conf libatk-adaptor (2.56.2-1+deb13u2 Debian:13.8/stable [arm64])
+Conf libaudio2 (1.9.4-9 Debian:13.8/stable [arm64])
+Conf libbrlapi0.8 (6.7-3.1+deb13u5 Debian:13.8/stable [arm64])
+Conf libdotconf0 (1.4.1-1 Debian:13.8/stable [arm64])
+Conf libpcaudio0 (1.3-1 Debian:13.8/stable [arm64])
+Conf libsonic0 (0.2.0-13+b1 Debian:13.8/stable [arm64])
+Conf libespeak-ng1 (1.52.0+dfsg-5 Debian:13.8/stable [arm64])
+Conf libpulsedsp (17.0+dfsg1-2+rpt1 Raspberry Pi Foundation:stable [arm64])
+Conf libspeechd-module0 (0.12.0-5 Debian:13.8/stable [arm64])
+Conf libspeechd2 (0.12.0-5 Debian:13.8/stable [arm64])
+Conf libxdo3 (1:3.20160805.1-5.1 Debian:13.8/stable [arm64])
+Conf python3-brlapi (6.7-3.1+deb13u5 Debian:13.8/stable [arm64])
+Conf python3-louis (3.33.0-1 Debian:13.8/stable [all])
+Conf python3-xdg (0.28-2 Debian:13.8/stable [all])
+Conf python3-speechd (0.12.0-5 Debian:13.8/stable [all])
+Conf python3-setproctitle (1.3.6-2 Debian:13.8/stable [arm64])
+Conf speech-dispatcher-audio-plugins (0.12.0-5 Debian:13.8/stable [arm64])
+Conf speech-dispatcher (0.12.0-5 Debian:13.8/stable [arm64])
+Conf xkbset (0.8-1+b1 Debian:13.8/stable [arm64])
+Conf orca (48.1-1+deb13u2 Debian:13.8/stable [all])
+Conf pulseaudio-utils (17.0+dfsg1-2+rpt1 Raspberry Pi Foundation:stable [arm64])
+Conf pulseaudio (17.0+dfsg1-2+rpt1 Raspberry Pi Foundation:stable [arm64])
+Conf python3-pyatspi (2.46.1-1 Debian:13.8/stable [all])
+Conf speech-dispatcher-espeak-ng (0.12.0-5 Debian:13.8/stable [arm64])
+Conf xdotool (1:3.20160805.1-5.1 Debian:13.8/stable [arm64])

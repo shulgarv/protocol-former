@@ -1,0 +1,23 @@
+[
+  {
+    "case": "idle",
+    "start": "11:26:01.876929",
+    "end": "11:26:03.877018",
+    "frames": 50706,
+    "peak": 0,
+    "voicedFrames": 0,
+    "speech": []
+  },
+  {
+    "case": "calibration",
+    "start": "11:26:04.371508",
+    "end": "11:26:08.388748",
+    "frames": 95601,
+    "peak": 32764,
+    "voicedFrames": 27909,
+    "speech": [
+      "11:26:04.384512 - SPEECH OUTPUT: 'Tab' {'established': False}",
+      "11:26:04.417555 - SPEECH OUTPUT: 'Calibration beacon button.' {'established': False, 'family': {'name': None, 'gender': None, 'lang': None, 'dialect': None, 'variant': None}}"
+    ]
+  }
+]

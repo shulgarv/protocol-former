@@ -1,0 +1,146 @@
+{
+  "cases": [
+    {
+      "case": "runner-entry",
+      "start": "11:26:45.250624",
+      "end": "11:26:49.265662",
+      "frames": 95554,
+      "peak": 32729,
+      "voicedFrames": 66892,
+      "expectedSpeech": "Describe synthetic finding",
+      "focus": {
+        "tag": "TEXTAREA",
+        "text": "",
+        "label": null,
+        "html": "<textarea class=\"rp-free-text-answer-textarea\" spellcheck=\"false\" rows=\"1\" aria-keyshortcuts=\"1\" style=\"height: 29px;\"></textarea>",
+        "windowFocused": true
+      },
+      "state": {
+        "focusedField": "Describe synthetic finding",
+        "question": "Synthetic speech prompt",
+        "noteUnchanged": true
+      },
+      "speech": [
+        "11:26:45.262113 - SPEECH OUTPUT: 'return' {'established': False}",
+        "11:26:45.502062 - SPEECH OUTPUT: 'Describe synthetic finding entry.' {'established': False, 'family': {'name': None, 'gender': None, 'lang': None, 'dialect': None, 'variant': None}}",
+        "11:26:45.512211 - SPEECH OUTPUT: 'Focus mode' {'established': False, 'family': {'name': None, 'gender': None, 'lang': None, 'dialect': None, 'variant': None}}",
+        "11:26:45.578237 - SPEECH OUTPUT: '50 percent.' {'established': False, 'family': {'name': None, 'gender': None, 'lang': None, 'dialect': None, 'variant': None}}"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "case": "blank-submit",
+      "start": "11:26:49.634938",
+      "end": "11:26:53.666736",
+      "frames": 95947,
+      "peak": 32738,
+      "voicedFrames": 66517,
+      "expectedSpeech": "Enter a value before submitting.",
+      "focus": {
+        "tag": "TEXTAREA",
+        "text": "",
+        "label": null,
+        "html": "<textarea class=\"rp-free-text-answer-textarea\" spellcheck=\"false\" rows=\"1\" aria-invalid=\"true\" aria-keyshortcuts=\"1\" style=\"height: 29px;\"></textarea>",
+        "windowFocused": true
+      },
+      "state": {
+        "invalid": true,
+        "alert": "Enter a value before submitting.",
+        "noteUnchanged": true
+      },
+      "speech": [
+        "11:26:49.648023 - SPEECH OUTPUT: 'left shift' {'established': False}",
+        "11:26:49.660945 - SPEECH OUTPUT: 'return' {'established': False}",
+        "11:26:49.845158 - SPEECH OUTPUT: 'Describe synthetic finding entry.' {'established': False, 'family': {'name': None, 'gender': None, 'lang': None, 'dialect': None, 'variant': None}}",
+        "11:26:49.845904 - SPEECH OUTPUT: 'invalid entry.' {'established': False, 'family': {'name': None, 'gender': None, 'lang': None, 'dialect': None, 'variant': None}}",
+        "11:26:49.978914 - SPEECH OUTPUT: 'Enter a value before submitting.' {'established': False, 'family': {'name': None, 'gender': None, 'lang': None, 'dialect': None, 'variant': None}}"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "case": "valid-submit",
+      "start": "11:26:58.411738",
+      "end": "11:27:10.441874",
+      "frames": 272404,
+      "peak": 32765,
+      "voicedFrames": 210803,
+      "expectedSpeech": "Protocol complete",
+      "focus": {
+        "tag": "DIV",
+        "text": "Synthetic speech flow\n100%\nProtocol complete\nSelf-check checklist\nReview synthetic summary\nReview synthetic close\nNew conclusion item\nInsert conclusion\nC\nDraft\nH\nKeys\nEsc\nClose",
+        "label": null,
+        "html": "<div class=\"rp-sidebar-runner-session rp-runner-session-root rp-state-content-only\" tabindex=\"-1\"><div class=\"rp-runner-session-header\"><div class=\"rp-runner-session-title\"><span class=\"rp-runner-session-title-text\" title=\"Protocols/Synthetic speech flow.rp.json\">Synthetic speech flow</span></div><div class=\"rp-runner-session-progress\" role=\"progressbar\" aria-valuemin=\"0\" aria-valuemax=\"100\" aria-valuenow=\"100\" aria-label=\"Protocol progress 100%\"><div class=\"rp-runner-session",
+        "windowFocused": true
+      },
+      "state": {
+        "completeVisible": true,
+        "firstReviewChecked": false,
+        "noteAppended": true
+      },
+      "speech": [
+        "11:26:58.422958 - SPEECH OUTPUT: 'left shift' {'established': False}",
+        "11:26:58.435447 - SPEECH OUTPUT: 'return' {'established': False}",
+        "11:26:58.634276 - SPEECH OUTPUT: 'Synthetic speech flow 100 Protocol complete Self-check checklist Review synthetic summary Review synthetic close New conclusion item Insert conclusion Keyboard shortcuts Close protocol (Esc)' {'established': False, 'family': {'name': None, 'gender': None, 'lang': None, 'dialect': None, 'variant': None}}",
+        "11:26:58.635358 - SPEECH OUTPUT: 'clickable.' {'established': False, 'family': {'name': None, 'gender': None, 'lang': None, 'dialect': None, 'variant': None}}",
+        "11:26:58.644009 - SPEECH OUTPUT: 'Browse mode' {'established': False, 'family': {'name': None, 'gender': None, 'lang': None, 'dialect': None, 'variant': None}}",
+        "11:26:58.730826 - SPEECH OUTPUT: '100 percent.' {'established': False, 'family': {'name': None, 'gender': None, 'lang': None, 'dialect': None, 'variant': None}}"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "case": "review-checkbox-label",
+      "start": "11:27:10.851878",
+      "end": "11:27:14.866834",
+      "frames": 95568,
+      "peak": 32757,
+      "voicedFrames": 50479,
+      "expectedSpeech": "Review synthetic summary check box not checked.",
+      "focus": {
+        "tag": "INPUT",
+        "text": "",
+        "label": null,
+        "html": "<input type=\"checkbox\">",
+        "windowFocused": true
+      },
+      "state": {
+        "reviewFocused": "Review synthetic summary",
+        "reviewChecked": false
+      },
+      "speech": [
+        "11:27:10.859586 - SPEECH OUTPUT: 'tab' {'established': False}",
+        "11:27:10.949977 - SPEECH OUTPUT: 'Review synthetic summary check box not checked.' {'established': False, 'family': {'name': None, 'gender': None, 'lang': None, 'dialect': None, 'variant': None}}"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "case": "review-checkbox-state",
+      "start": "11:27:15.215904",
+      "end": "11:27:19.231030",
+      "frames": 95567,
+      "peak": 32620,
+      "voicedFrames": 13239,
+      "expectedSpeech": "checked",
+      "focus": {
+        "tag": "INPUT",
+        "text": "",
+        "label": null,
+        "html": "<input type=\"checkbox\">",
+        "windowFocused": true
+      },
+      "state": {
+        "reviewFocused": "Review synthetic summary",
+        "reviewChecked": true
+      },
+      "speech": [
+        "11:27:15.224005 - SPEECH OUTPUT: 'space' {'established': False}",
+        "11:27:15.297277 - SPEECH OUTPUT: 'checked' {'established': False, 'family': {'name': None, 'gender': None, 'lang': None, 'dialect': None, 'variant': None}}"
+      ],
+      "verdict": "PASS"
+    }
+  ],
+  "postQuitNote": "acea7563aa5815a90e7dfc99b94df45d1e6d02b04c0b19c485096d1f60b346ad",
+  "unchangedProtocol": "bfae2bd14c0717ea45daf95ac72538d8eed973007049543eb1454a1088e2efd2",
+  "unchangedSettings": "0869841a9fa8222562d97849cc8cb790f09f195c412c8c130d22f37795530b8f",
+  "hostExit": 0,
+  "cdpFree": true
+}

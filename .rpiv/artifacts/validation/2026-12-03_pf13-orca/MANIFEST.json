@@ -1,0 +1,58 @@
+{
+  "README.md": {
+    "size": 2048,
+    "sha256": "2763e06232b5847f2164bc52f2531d1d098651e6542a078f4a4185066e65eb70"
+  },
+  "apt-plan.txt": {
+    "size": 6265,
+    "sha256": "92acb69c6bab7db134172a8c170e1632c23867c8575133c403408b6113134e67"
+  },
+  "calibration.json": {
+    "size": 611,
+    "sha256": "8e1e7140f92c25c2ddd3a411627542571e2af222d85bcc15c535a3db6214fca4"
+  },
+  "cases.jsonl": {
+    "size": 5754,
+    "sha256": "9eea5ae605227b61967ad902ac4b86182de0ce3d58fda6dc176dc71e92b3b71d"
+  },
+  "deb.sha256": {
+    "size": 3685,
+    "sha256": "a403d09727b3cd7fa6ea228b38ad07440ace8620ae6a045105984cffe039d7a3"
+  },
+  "diagnostics.zip": {
+    "size": 189010,
+    "sha256": "bfa8731b58eb860bd1e054583ee76ae744725ab9590cc3b66a4066208a9b6ba7"
+  },
+  "host.json": {
+    "size": 972,
+    "sha256": "e28610948213871e49b13b0ebb7fa0d6e94caee2858e9521543a61e7287ff861"
+  },
+  "isolated_reader.py": {
+    "size": 13589,
+    "sha256": "851456a7480d1aa84f504372981175c13ad38b62f9fa553af5c7b1c855055b88"
+  },
+  "launch.json": {
+    "size": 1557,
+    "sha256": "17d3e671866b772798842e48f0a930d50e44b7a1278706bc2f39b8f99f179998"
+  },
+  "native_orca.py": {
+    "size": 11675,
+    "sha256": "ed4abe41fabcfb526a6ec5532f83833e1aa45144c6bb3fb63a6bb9a5cbcb7c60"
+  },
+  "recordings.zip": {
+    "size": 1531902,
+    "sha256": "fa653d329c60b941265fc2d9d61f61a91679270b05f3d7d90028830a128d7bd3"
+  },
+  "renderer.json": {
+    "size": 41,
+    "sha256": "0cf426411bb51d99dc76d29ed467846dab8b6c0103865266b1349913f43b96d2"
+  },
+  "summary.json": {
+    "size": 7039,
+    "sha256": "8509219189d2b96039511ab7a8112a002a5d85e66f6c69e022b144e6ed48abaa"
+  },
+  "verify_evidence.py": {
+    "size": 6037,
+    "sha256": "dec71c5a00d7ae552d74bc1e716dfda039f2bec16b8279b3789879623d044ba7"
+  }
+}
