@@ -16,7 +16,7 @@ function fixture() {
   const cwd = mkdtempSync(join(scratch, 'pf10-metadata-'));
   roots.push(cwd);
   const manifest: Record<string, unknown> = {
-    id: 'radiprotocol', name: 'Protocol Former', version: '3.7.2', minAppVersion: '1.7.2',
+    id: 'radiprotocol', name: 'Protocol Former', version: '3.7.2', minAppVersion: '1.7.4',
     description: 'Guided structured radiology protocol runner for radiologists.',
     author: 'shulgarv', authorUrl: 'https://github.com/shulgarv', isDesktopOnly: true,
   };
@@ -86,7 +86,8 @@ describe('PF-10 metadata gates (real CLI, synthetic fixture)', () => {
     ['fundingUrl', 'https://user:pass@example.com', 'fundingUrl'],
     ['version', 'v3.7.2', 'version'],
     ['minAppVersion', '1.6.6', 'minAppVersion'],
-    ['minAppVersion', '1.7.2-beta.1', 'minAppVersion'],
+    ['minAppVersion', '1.7.2', 'minAppVersion'],
+    ['minAppVersion', '1.7.4-beta.1', 'minAppVersion'],
   ])('rejects invalid manifest %s=%s', (key, value, message) => {
     const f = fixture();
     f.manifest[key] = value;
@@ -135,7 +136,7 @@ describe('PF-10 metadata gates (real CLI, synthetic fixture)', () => {
 
   it('does not make the baseline publishable by rewriting its historical minimum', () => {
     const f = fixture();
-    f.versions['3.7.2'] = '1.7.2';
+    f.versions['3.7.2'] = '1.7.4';
     f.write('versions.json', f.versions);
     for (const args of [[], ['--release']]) {
       const result = f.run('metadata', args);
@@ -146,7 +147,7 @@ describe('PF-10 metadata gates (real CLI, synthetic fixture)', () => {
 
   it.each(['change', 'delete'])('rejects %s of an older published entry in source and strict future-release mode', action => {
     const f = fixture();
-    if (action === 'change') f.versions['1.0.0'] = '1.7.2';
+    if (action === 'change') f.versions['1.0.0'] = '1.7.4';
     else delete f.versions['1.0.0'];
     f.write('versions.json', f.versions);
     const source = f.run('metadata');
@@ -156,7 +157,7 @@ describe('PF-10 metadata gates (real CLI, synthetic fixture)', () => {
     f.write('manifest.json', f.manifest);
     f.write('package.json', { version: '3.7.3' });
     f.write('package-lock.json', { version: '3.7.3', packages: { '': { version: '3.7.3' } } });
-    f.write('versions.json', { ...f.versions, '3.7.3': '1.7.2' });
+    f.write('versions.json', { ...f.versions, '3.7.3': '1.7.4' });
     const strict = f.run('metadata', ['--release']);
     expect(strict.status).toBe(1);
     expect(strict.output).toContain('historical');
@@ -189,7 +190,7 @@ describe('PF-10 version-bump (actual script, isolated filesystem)', () => {
     const result = f.run('bump', [], version);
     expect(result.status, result.output).toBe(0);
     expect(f.read('manifest.json')).toEqual({ ...f.manifest, version });
-    expect(f.read('versions.json')).toEqual({ ...f.versions, [version]: '1.7.2' });
+    expect(f.read('versions.json')).toEqual({ ...f.versions, [version]: '1.7.4' });
     expect(f.read('package.json')).toEqual(f.pkg);
     expect(f.read('package-lock.json')).toEqual(f.lock);
   });
@@ -214,7 +215,7 @@ describe('PF-10 version-bump (actual script, isolated filesystem)', () => {
 
   it('allows idempotent invocation with an identical recorded minimum', () => {
     const f = fixture();
-    f.versions['3.7.3'] = '1.7.2';
+    f.versions['3.7.3'] = '1.7.4';
     f.write('versions.json', f.versions);
     expect(f.run('bump', [], '3.7.3').status).toBe(0);
     expect(f.read('versions.json')).toEqual(f.versions);

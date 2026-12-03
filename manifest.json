@@ -1,7 +1,7 @@
 {
 	"id": "radiprotocol",
 	"name": "Protocol Former",
-	"minAppVersion": "1.7.2",
+	"minAppVersion": "1.7.4",
 	"description": "Guided structured radiology protocol runner for radiologists.",
 	"author": "shulgarv",
 	"authorUrl": "https://github.com/shulgarv",

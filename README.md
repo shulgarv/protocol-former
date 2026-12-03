@@ -30,7 +30,7 @@ Protocol Former is a documentation aid. The radiologist remains responsible for 
 
 Protocol Former is a desktop-only plugin.
 
-**Current source compatibility:** Obsidian **1.7.2 or newer**, based on the public APIs used by the code (including deferred-view loading). This is an API-based minimum, not a completed runtime test matrix: synthetic-vault testing on the minimum and current stable host is still pending. See the [API inventory and limitations](.rpiv/artifacts/research/2026-12-01_pf10-host-api-inventory.md). Published assets keep their own manifest and historical minimum; this unreleased source change does not revise older releases.
+**Current source compatibility:** Obsidian Desktop **1.7.4 or newer**. The first public 1.7 release passed the [bounded native checks on Linux ARM64](.rpiv/artifacts/validation/2026-12-03_pf13-public-minimum.md), including sidebar and floating Runner launch. The [API inventory](.rpiv/artifacts/research/2026-12-01_pf10-host-api-inventory.md) records why the API floor was 1.7.2; its Early Access runtime was not tested. See [release readiness](RELEASE_READINESS.md) for what remains unverified. Published assets keep their own manifests and historical minimums.
 
 ### BRAT (recommended)
 
@@ -269,7 +269,7 @@ Builds check their actual esbuild input inventory before optional dev-vault copy
 
 After an intentional dependency change, inspect its actual bundled inputs and original license headers/files, then update `scripts/third-party-notices.json` with reviewed versions and source SHA-256 values before running `npm run notices:generate`, build, and `npm run check:release`. Generation does not approve unknown license changes. Do not copy every development dependency into the runtime notices inventory or edit generated main.js by hand.
 
-Source metadata checks explicitly allow only the pending transition for version `3.7.2`: current source minimum `1.7.2`, historical release mapping `3.7.2 → 1.5.7`. Do not rewrite that historical entry or hand-edit automatically managed versions. `npm run check:metadata:release` is the separate **strict publication metadata gate**; it intentionally fails in this unversioned source state and runs before the existing tag-workflow checks. A passing source `check:release` does not waive this gate or the pending runtime and release-readiness work.
+Source metadata checks explicitly allow only the pending transition for version `3.7.2`: current source minimum `1.7.4`, historical release mapping `3.7.2 → 1.5.7`. Do not rewrite that historical entry or hand-edit automatically managed versions. `npm run check:metadata:release` is the separate **strict publication metadata gate**; it intentionally fails in this unversioned source state and runs before the existing tag-workflow checks. A passing source `check:release` does not waive this gate or the pending runtime and release-readiness work.
 
 Only for a separately authorized release, use `npm version X.Y.Z` so the validated version lifecycle carries the current minimum into a new history entry and refuses conflicting historical remaps. Git tags are numeric because `.npmrc` sets an empty tag prefix. **Approved retention: preserve all stable releases, exact tags and assets indefinitely.** The locally edited workflow has no pruning step and sets `overwrite_files: false` to preserve existing assets on reruns. This decision authorizes no push, tag, release, installation or catalog submission; the remote workflow remains unchanged until an authorized push.
 

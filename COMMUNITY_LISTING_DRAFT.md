@@ -9,7 +9,7 @@ Prepared 2026-12-01 for PF-12. **Draft text only.** No account login, submission
 - Repository: `shulgarv/protocol-former`
 - Author: `shulgarv`
 - Candidate short description: **Run structured radiology protocols and insert prepared report text into your notes.**
-- Desktop only. Current source minimum 1.7.2 is API-based; native minimum/current host testing is OPEN. Do not copy that minimum into a listing as verified compatibility until PF-13 is complete. Published historical releases retain their own manifests.
+- Desktop only. Current source minimum is 1.7.4, with bounded native evidence on Linux ARM64. Overall PF-13 is still OPEN. Use the actual authorized public release's manifest for any listing; published historical releases retain their own manifests.
 
 The candidate description is not applied to manifest.json. Do not select or advertise a new version number until a separately authorized version/release task.
 

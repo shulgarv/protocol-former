@@ -1,0 +1,138 @@
+{
+  ".gitattributes": {
+    "size": 95,
+    "sha256": "2cbe6661dee9e22eab6ad70d90ef6f3166f8393e29c7835fd96e228c54e9aa3c"
+  },
+  "README.md": {
+    "size": 1555,
+    "sha256": "9fe53567860ebed3d7d3217153c2dc25936e7eade20279d12d93e5ba8c875623"
+  },
+  "approach-diagnostics.zip": {
+    "size": 246285,
+    "sha256": "405fce85f1e14f2e697918cb17e80da406319073c6097bda8e023f2cd19fd5bd"
+  },
+  "build.log": {
+    "size": 98,
+    "sha256": "64aaf3d97365e89bedf8929e4ab0b9bf6b69dc9545ec9f19566ccbb8fa73ac58"
+  },
+  "check-publication.log": {
+    "size": 1300,
+    "sha256": "b361c3e2bef8b940bc40f958dba64dfe298490f0f867cb1f47b3804b78ac986b"
+  },
+  "check-release.log": {
+    "size": 4695,
+    "sha256": "da058471bdcbac5afcc93a1e582877ed3bbbdb5845644eafef4d8d61b8463549"
+  },
+  "desktop-tag-feed.json": {
+    "size": 1252,
+    "sha256": "580d270388618e850595dc66bd9c9ed22f6446e9fdc222514ed1abf7dabb37b9"
+  },
+  "editor-existing.png": {
+    "size": 61188,
+    "sha256": "1a01d43e2bf44ef9aa57ce41eb8304c75d9bc24233ee17445251f8d564e20689"
+  },
+  "editor-metadata.json": {
+    "size": 161,
+    "sha256": "f8f3a0c03bf9211119eb1187f99abece1afc3d16f0bdf3effdb9b2a34e575557"
+  },
+  "exit.json": {
+    "size": 92,
+    "sha256": "18262d195d35677da7a5beecc894e206b81d1615f998b8243234c0def9eac633"
+  },
+  "explicit-dirty-checked.png": {
+    "size": 71443,
+    "sha256": "2446fa34a79dbf2de41799a6020873d6ecfef23454de0233dcd960a65bf6da98"
+  },
+  "explicit-start.png": {
+    "size": 46007,
+    "sha256": "ea0be67fefa9a49d9961a0d6ffec746c00723c450ce176fe5ed78869238acbf6"
+  },
+  "fixture.json": {
+    "size": 850,
+    "sha256": "ba18a14f067a9c0ce484fac398852e030d6794981370f8112b6530d2e0dd3ce3"
+  },
+  "floating-completion.png": {
+    "size": 70752,
+    "sha256": "a0d62ca3be6f59ae76ac70c8fa0bef2a873e685b095fdef5a111b82de17ad66e"
+  },
+  "focused.log": {
+    "size": 601,
+    "sha256": "ef8713215f6ed48ad0b66189a6e939b62ac5c018a5792b6078ebea91148fdb65"
+  },
+  "gates.json": {
+    "size": 51,
+    "sha256": "49c0a1a2617977e878626f706a25afc7f0bcc900382bb5ab834c7b2701ed51f4"
+  },
+  "history-back.png": {
+    "size": 59457,
+    "sha256": "e9762c9ebfeeba0a6b0e135cb4ba274bd3ce1e7d2b4eb930911524cdd9665a8a"
+  },
+  "host.json": {
+    "size": 1287,
+    "sha256": "e4b214a3a424fa54b1ec05e66f73d5698ad47278cb91a04183a91a3165332168"
+  },
+  "installed-manifest.json": {
+    "size": 274,
+    "sha256": "4f57eff605d8f49c5c68340b4d019fdbd29ceabf2fe0e46901c6a6ba34308755"
+  },
+  "launch.json": {
+    "size": 1517,
+    "sha256": "9998220a4a0eff65e5dd29426569d0efbd9b664d09c0fc81d25901ad2860e9b2"
+  },
+  "loop-blank.png": {
+    "size": 65904,
+    "sha256": "c1fcd81f5dacdb677bb7a56da53e3c5fb037aa5bf81bc9220429ba4e7d49c423"
+  },
+  "native-run.log": {
+    "size": 14393,
+    "sha256": "70d5ae7a0de9c20fc36682ec90f6ffa17d691406e33d9b50ee4ff82063ee2551"
+  },
+  "native_public_floor.py": {
+    "size": 17612,
+    "sha256": "f9e64da9bfbb656f05a9e32e5ea4c8998db0c694675cd4df99be0bd8b3c3fefd"
+  },
+  "obsidian.log": {
+    "size": 427,
+    "sha256": "68f6f262de4be3a4f76edcfd4946ee124354ca1f34884b0de41b50a0088054a0"
+  },
+  "post-quit.json": {
+    "size": 618,
+    "sha256": "efa796d42d36db773840a3acfc2efc51edce3b9b7ae6616670737bb57d4bb876"
+  },
+  "raw-ax.zip": {
+    "size": 56305,
+    "sha256": "3cd853b2930262335ba95beb156bc02aa3ee1fe12e361389127f94d6f8a7010f"
+  },
+  "raw-readbacks.zip": {
+    "size": 8368,
+    "sha256": "5d1481ea588d75093aa1e7468684d04996e24cac30c1fe29fb7fdbda3768c839"
+  },
+  "release.json": {
+    "size": 19586,
+    "sha256": "11cd7600fad456eb5af6c4ca73336dec35ec79d83461c6fa9e4dfff996ee16e6"
+  },
+  "renderer.json": {
+    "size": 45,
+    "sha256": "d518775338aa14cd88a29f7834e466099131d888ed65640c7f286401ba27ad7a"
+  },
+  "results.jsonl": {
+    "size": 14393,
+    "sha256": "70d5ae7a0de9c20fc36682ec90f6ffa17d691406e33d9b50ee4ff82063ee2551"
+  },
+  "settings-draft.png": {
+    "size": 122100,
+    "sha256": "033d6aee16f6db8c4ee8bc5bcdfc27b834f6f4ec7377292f2bf16c8263252c4f"
+  },
+  "snippet-before-submit.png": {
+    "size": 62181,
+    "sha256": "f033fe2067b4010cf23feaa0f157f20746d1a90f195e686ab2de6fc31e696c23"
+  },
+  "verify_evidence.py": {
+    "size": 8166,
+    "sha256": "445023735f9529a57d6b67ce37a89af36458d64ab6ce556ac6d9935bcd418121"
+  },
+  "xvfb.log": {
+    "size": 132,
+    "sha256": "09af44186174436345e3e1e8877555c5d6aaa892a7414425cd9c2d8bfea148e7"
+  }
+}

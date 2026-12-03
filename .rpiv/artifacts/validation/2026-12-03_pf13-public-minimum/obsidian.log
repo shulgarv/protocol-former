@@ -1,0 +1,5 @@
+2026-12-03 07:58:33 Loading main app package /home/hermes/.hermes/cache/scratch/pf13-public-floor.3gA7cc/obsidian-1.7.4-arm64/resources/obsidian.asar
+Updates disabled.
+
+DevTools listening on ws://127.0.0.1:9233/devtools/browser/36f7bb28-3d0f-4f3e-aa5b-e85c8a61557c
+Ignored: Error: ENOENT: no such file or directory, open '/home/hermes/.hermes/cache/scratch/pf13-floor-run.LyudGs/sidebar/config/obsidian/pf13-sidebar-flow.json'

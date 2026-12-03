@@ -2,6 +2,8 @@
 
 Date: 2026-12-01 MSK. Baseline `08da68275e4b389060bfca0d1076b4b6b076030a`, `main`. Production TypeScript source is unchanged by PF-10. Owner decision: **source/API-based minimum Obsidian 1.7.2; actual host runtime acceptance remains OPEN**. No latest-stable bump, installation or publication.
 
+**2026-12-03 follow-up:** the inventory below is the historical API analysis. The owner selected the first verifiable public release, **1.7.4**, as the new source minimum after its bounded native runtime check; see [PF-13 public minimum](../validation/2026-12-03_pf13-public-minimum.md). No runtime result for 1.7.2 or change to published history.
+
 ## Method and coverage
 
 - Read latest PF-09 handoff, original UX plan, root/area guidance, metadata/build/version/consistency/release scripts.

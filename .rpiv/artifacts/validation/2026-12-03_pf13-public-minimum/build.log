@@ -1,0 +1,4 @@
+
+> protocol-former@3.7.2 build
+> tsc -noEmit -skipLibCheck && node esbuild.config.mjs production
+

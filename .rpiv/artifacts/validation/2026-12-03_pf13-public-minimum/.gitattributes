@@ -1,0 +1,2 @@
+# Preserve exact captured stdout and stderr, including trailing blank lines.
+*.log -whitespace

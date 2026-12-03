@@ -1,8 +1,8 @@
 import publishedHistory from './published-version-history.json' with { type: 'json' };
 
-// Offline source/release metadata contract. API evidence and owner decision:
-// .rpiv/artifacts/research/2026-12-01_pf10-host-api-inventory.md
-const SOURCE_MIN_APP_VERSION = '1.7.2';
+// Offline source/release contract. The verified public minimum supersedes
+// the API-only floor; see .rpiv/artifacts/validation/2026-12-03_pf13-public-minimum.md.
+const SOURCE_MIN_APP_VERSION = '1.7.4';
 const PUBLISHED_BASELINE = { version: '3.7.2', minimum: '1.5.7' };
 const coreVersion = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 const prereleaseIdentifier = /^(?:0|[1-9]\d*|\d*[A-Za-z-][\dA-Za-z-]*)$/;
