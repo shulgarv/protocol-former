@@ -35,6 +35,7 @@ import {
   createSidebarRunnerEphemeralState,
 } from './views/sidebar-runner-view';
 import { PluginMenuView, PLUGIN_MENU_VIEW_TYPE } from './views/plugin-menu-view';
+import { WorkspaceFocusSwitch } from './views/workspace-focus-switch';
 import { InsertSnippetModal } from './views/insert-snippet-modal';
 import { SnippetEditorModal } from './views/snippet-editor-modal';
 import { ProtocolEditorView, PROTOCOL_EDITOR_VIEW_TYPE } from './views/protocol-editor-view';
@@ -175,12 +176,22 @@ export default class RadiProtocolPlugin extends Plugin {
     // by Obsidian across restarts once the leaf has been created).
     this.registerView(PLUGIN_MENU_VIEW_TYPE, (leaf) => new PluginMenuView(leaf, this));
 
+    const focusSwitch = new WorkspaceFocusSwitch(this.app.workspace,
+      file => this.sidebarRunnersByNote.get(file.path), () => this.getPluginMenuLeaf());
+    this.addCommand({
+      id: 'toggle-note-sidebar-focus',
+      name: this.i18n.t('pluginMenu.toggleFocus'),
+      checkCallback: checking => focusSwitch.check(checking),
+    });
+    this.registerEvent(this.app.workspace.on('active-leaf-change', leaf => focusSwitch.remember(leaf?.view)));
+
     // Surface the sidebar runner bound to a note when that note becomes
     // active. With several parallel runners each living in its own sidebar
     // leaf, the newest launch otherwise keeps hiding older runner tabs even
     // while their notes are being edited. registerEvent cleans this up on
     // unload automatically.
     this.registerEvent(this.app.workspace.on('file-open', (file) => {
+      focusSwitch.remember(this.getActiveMarkdownView());
       if (file === null) return;
       void this.revealSidebarRunnerForNote(file);
     }));
@@ -266,6 +277,7 @@ export default class RadiProtocolPlugin extends Plugin {
     // ready. If the leaf already exists in the saved workspace (normal case on
     // restart), nothing happens and Obsidian restores it as durable state.
     this.app.workspace.onLayoutReady(() => {
+      focusSwitch.remember(this.getActiveMarkdownView());
       void this.activatePluginMenuView();
     });
 
@@ -550,17 +562,22 @@ export default class RadiProtocolPlugin extends Plugin {
 
   /** Get-or-create the persistent right-sidebar plugin menu leaf. Unlike the
    *  transient sidebar runner, this leaf is durable workspace state: it is
-   *  never detached on unload, so Obsidian restores it across restarts. */
-  async activatePluginMenuView(): Promise<void> {
+   *  never detached on unload, so Obsidian restores the leaf across restarts. */
+  private async getPluginMenuLeaf(): Promise<WorkspaceLeaf | null> {
     const { workspace } = this.app;
     const existing = workspace.getLeavesOfType(PLUGIN_MENU_VIEW_TYPE)[0];
     const leaf = existing ?? workspace.getRightLeaf(false);
-    if (leaf === null) return;
+    if (leaf === null) return null;
 
     if (existing === undefined) {
       await leaf.setViewState({ type: PLUGIN_MENU_VIEW_TYPE, active: false });
     }
-    void workspace.revealLeaf(leaf);
+    return leaf;
+  }
+
+  async activatePluginMenuView(): Promise<void> {
+    const leaf = await this.getPluginMenuLeaf();
+    if (leaf !== null) await this.app.workspace.revealLeaf(leaf);
   }
 
   /** Slice 9 — activate the community library view (get-or-create leaf, modeled

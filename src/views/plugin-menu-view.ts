@@ -62,6 +62,10 @@ export class PluginMenuView extends ItemView {
     return 'layout-list';
   }
 
+  focusForKeyboard(): void {
+    this.contentEl.querySelector<HTMLButtonElement>('.rp-plugin-menu-item')?.focus();
+  }
+
   async onOpen(): Promise<void> {
     const t = this.plugin.i18n.t.bind(this.plugin.i18n);
     this.contentEl.empty();

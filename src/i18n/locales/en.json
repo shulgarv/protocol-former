@@ -431,6 +431,7 @@
   },
   "pluginMenu": {
     "title": "Protocol Former menu",
+    "toggleFocus": "Switch focus between note and sidebar",
     "runProtocol": "Run protocol",
     "startFromNode": "Start from specific node",
     "openProtocolEditor": "Open protocol editor",

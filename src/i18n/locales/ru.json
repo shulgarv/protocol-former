@@ -431,6 +431,7 @@
   },
   "pluginMenu": {
     "title": "Меню Protocol Former",
+    "toggleFocus": "Переключить фокус между заметкой и боковой панелью",
     "runProtocol": "Запустить протокол",
     "startFromNode": "Старт с конкретного узла",
     "openProtocolEditor": "Открыть редактор протоколов",

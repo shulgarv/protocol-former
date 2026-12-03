@@ -83,8 +83,11 @@ Protocol Former adds the following commands. No command has a default global hot
 | **Open community library** | Open the community library view. |
 | **Export protocol as library package** | Choose a protocol and open the export modal: save a release bundle to the vault, or submit it to the community library. |
 | **Open plugin menu** | Reveal the persistent Protocol Former menu in the right sidebar. |
+| **Switch focus between note and sidebar** | Toggle between the Markdown editor and its sidebar runner, or the plugin menu when the note has no sidebar runner. Assign a shortcut, e.g. `Ctrl+Shift+J` (`Cmd+Shift+J` on macOS), if it is free. |
 
 To assign a hotkey, open **Settings → Hotkeys**, search for the command name (for example, `Run protocol`), and click the **+** button. Obsidian stores hotkeys separately for each vault.
+
+The accent outline follows keyboard focus, including when you click a text field. Switching back to the note keeps the caret or selection. The shortcut does not open a closed note or switch it out of reading mode.
 
 ### Keyboard shortcuts inside the runner
 

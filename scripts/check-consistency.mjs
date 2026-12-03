@@ -118,18 +118,25 @@ if (missingInRu.length === 0 && missingInEn.length === 0) info(`OK: en/ru i18n k
 console.log('\n▸ Check 8: documented commands');
 const mainSource = readText('src/main.ts');
 const addCommandCount = (mainSource.match(/this\.addCommand\(\{/g) ?? []).length;
-const commandMatches = [...mainSource.matchAll(/id:\s*'([^']+)',\s*\n\s*name:\s*'([^']+)'/g)];
-const commandNames = commandMatches.map((match) => match[2]);
-if (commandNames.length === 0) {
+const commandMatches = [...mainSource.matchAll(/this\.addCommand\(\{\s*id:\s*'([^']+)',\s*name:\s*(?:'([^']+)'|this\.i18n\.t\('([^']+)'\))\s*,/g)];
+const lookupMessage = (locale, key) => key.split('.').reduce((value, part) => value?.[part], locale);
+if (commandMatches.length === 0) {
   fail('Could not extract addCommand names from src/main.ts');
-} else if (commandNames.length !== addCommandCount) {
-  fail(`Extracted ${commandNames.length} command name(s) for ${addCommandCount} addCommand call(s); update the extractor or the command formatting`);
+} else if (commandMatches.length !== addCommandCount) {
+  fail(`Extracted ${commandMatches.length} command name(s) for ${addCommandCount} addCommand call(s); update the extractor or the command formatting`);
 } else {
-  for (const name of commandNames) {
-    if (!readme.includes(name)) fail(`README.md does not mention command "${name}"`);
-    if (!readmeRu.includes(name)) fail(`README.ru.md does not mention command "${name}"`);
+  const commandErrorsBefore = errors.length;
+  for (const [, id, literal, key] of commandMatches) {
+    for (const [locale, text, file] of [[enLocale, readme, 'README.md'], [ruLocale, readmeRu, 'README.ru.md']]) {
+      const name = key === undefined ? literal : lookupMessage(locale, key);
+      if (typeof name !== 'string' || name.trim() === '') {
+        fail(`Cannot resolve command "${id}" (${key}) for ${file}`);
+      } else if (!text.includes(name)) {
+        fail(`${file} does not mention command "${name}"`);
+      }
+    }
   }
-  info(`OK: ${commandNames.length} commands are mentioned in both README files`);
+  if (errors.length === commandErrorsBefore) info(`OK: ${commandMatches.length} commands are mentioned in both README files`);
 }
 
 const staleDocPhrases = ['Run protocol in inline', 'does not ship with a registry endpoint'];

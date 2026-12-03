@@ -35,3 +35,11 @@
 .rp-plugin-menu-item-label {
   overflow-wrap: anywhere;
 }
+
+/* A region-level ring follows actual keyboard focus, not the selected tab. */
+body.is-focused :is(.rp-plugin-menu-view, .rp-sidebar-runner-view):focus-within,
+body.is-focused:has(.rp-plugin-menu-view, .rp-sidebar-runner-view) .markdown-source-view:has(.cm-content:focus) {
+  border-radius: var(--radius-m, 8px);
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: -2px;
+}

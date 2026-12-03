@@ -85,6 +85,15 @@ export class SidebarRunnerView extends ItemView {
     return this.closed;
   }
 
+  get boundNote(): TFile | null {
+    return this.launchContext?.targetNote ?? null;
+  }
+
+  focusForKeyboard(): void {
+    // The session root owns the numbered actions, without activating any option.
+    this.sessionEl?.focus({ preventScroll: true });
+  }
+
   /** No protocol/session data is durable workspace state. */
   getState(): Record<string, unknown> {
     return {};
