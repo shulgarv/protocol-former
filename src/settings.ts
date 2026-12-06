@@ -705,8 +705,9 @@ export class RadiProtocolSettingsTab extends PluginSettingTab {
       min: String(MIN_BUTTON_SCALE), max: String(MAX_BUTTON_SCALE), step: '1', 'aria-label': name,
     };
     const slider = controls.createEl('input', { type: 'range', attr });
-    const number = controls.createEl('input', { type: 'number', attr });
-    controls.createEl('span', { text: '%', attr: { 'aria-hidden': 'true' } });
+    const valueField = controls.createDiv({ cls: 'rp-button-scale-value' });
+    const number = valueField.createEl('input', { type: 'number', attr });
+    valueField.createEl('span', { text: '%', attr: { 'aria-hidden': 'true' } });
 
     const sync = (value: number) => {
       slider.value = number.value = String(value);
