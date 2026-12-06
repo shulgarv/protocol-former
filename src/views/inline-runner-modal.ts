@@ -73,6 +73,10 @@ export class InlineRunnerModal {
     this.isHidden = false;
   }
 
+  updateDraftScale(value: number): void {
+    this.sessionHost?.updateDraftScale(value);
+  }
+
   async open(): Promise<void> {
     if (this.containerEl !== null || this.closed) return;
     this.buildContainer();
@@ -90,6 +94,7 @@ export class InlineRunnerModal {
       getTextSeparator: () => this.plugin.settings.textSeparator,
       getSnippetFolderPath: () => this.plugin.settings.snippetFolderPath,
       isRunnerDraftEnabled: () => this.plugin.settings.enableRunnerDraft !== false,
+      getRunnerDraftScale: () => this.plugin.settings.runnerDraftScale,
       keyHintsVisibleByDefault: this.plugin.settings.showRunnerKeyHints !== false,
       withTargetNoteLock: (path, operation) =>
         this.plugin['insertMutex'].runExclusive(path, operation),

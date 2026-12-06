@@ -372,6 +372,13 @@ export default class RadiProtocolPlugin extends Plugin {
     }
   }
 
+  refreshDraftScale(value: number): void {
+    for (const { view } of this.app.workspace.getLeavesOfType(SIDEBAR_RUNNER_VIEW_TYPE)) {
+      if (view instanceof SidebarRunnerView) view.updateDraftScale(value);
+    }
+    for (const runner of this.inlineRunners.values()) runner.updateDraftScale(value);
+  }
+
   refreshMenuVisibility(): void {
     for (const { view } of this.app.workspace.getLeavesOfType(PLUGIN_MENU_VIEW_TYPE)) {
       if (view instanceof PluginMenuView) view.updateMenuVisibility();

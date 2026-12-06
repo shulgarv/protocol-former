@@ -63,6 +63,7 @@ function makePlugin(settings: Partial<RadiProtocolSettings> = {}) {
     rebuildLibraryServicesCalls: 0,
     lifecycle: [] as string[],
     refreshButtonScale: vi.fn(),
+    refreshDraftScale: vi.fn(),
     refreshMenuVisibility: vi.fn(),
     async saveSettings() {
       this.saveSettingsCalls += 1;
@@ -191,11 +192,12 @@ describe('Settings button sizes', () => {
     Array.from(container.querySelectorAll<HTMLInputElement>(`input[type="${type}"]`));
 
   it('uses 100% as the default and falls back on invalid stored values without writing', () => {
-    const { plugin, containerEl } = renderSettings({ menuButtonScale: 900 });
+    const { plugin, containerEl } = renderSettings({ menuButtonScale: 900, runnerDraftScale: 99.5 });
     expect(DEFAULT_SETTINGS.menuButtonScale).toBe(100);
     expect(DEFAULT_SETTINGS.sidebarButtonScale).toBe(100);
-    expect(controls(containerEl, 'range').map(input => input.value)).toEqual(['100', '100']);
-    expect(controls(containerEl, 'number').map(input => input.value)).toEqual(['100', '100']);
+    expect(DEFAULT_SETTINGS.runnerDraftScale).toBe(100);
+    expect(controls(containerEl, 'range').map(input => input.value)).toEqual(['100', '100', '100']);
+    expect(controls(containerEl, 'number').map(input => input.value)).toEqual(['100', '100', '100']);
     expect(plugin.saveSettingsCalls).toBe(0);
   });
 
@@ -232,6 +234,27 @@ describe('Settings button sizes', () => {
       expect(plugin.settings.menuButtonScale).toBe(Number(expected));
     }
     expect(plugin.saveSettingsCalls).toBe(2);
+  });
+});
+
+describe('Settings draft size', () => {
+  it('previews and persists draft size independently from both button sizes', () => {
+    const { plugin, containerEl } = renderSettings({ menuButtonScale: 115, sidebarButtonScale: 85, runnerDraftScale: 120 });
+    const findScale = (type: 'range' | 'number') => Array.from(containerEl.querySelectorAll<HTMLInputElement>(`input[type="${type}"]`))
+      .find(input => input.getAttribute('aria-label') === 'settings.runnerDraftScale')!;
+    const slider = findScale('range');
+    const field = findScale('number');
+    expect([slider.value, field.value]).toEqual(['120', '120']);
+    slider.value = '72';
+    slider.dispatchEvent({ type: 'input' } as Event);
+    expect(field.value).toBe('72');
+    expect(plugin.refreshDraftScale).toHaveBeenLastCalledWith(72);
+    expect(plugin.settings.runnerDraftScale).toBe(120);
+    expect(plugin.saveSettingsCalls).toBe(0);
+    slider.dispatchEvent({ type: 'change' } as Event);
+    expect(plugin.settings).toMatchObject({ menuButtonScale: 115, sidebarButtonScale: 85, runnerDraftScale: 72 });
+    expect(plugin.refreshButtonScale).not.toHaveBeenCalled();
+    expect(plugin.saveSettingsCalls).toBe(1);
   });
 });
 

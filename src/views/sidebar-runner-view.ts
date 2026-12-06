@@ -99,6 +99,10 @@ export class SidebarRunnerView extends ItemView {
     applyButtonScale(this.contentEl, value);
   }
 
+  updateDraftScale(value: number): void {
+    this.sessionHost?.updateDraftScale(value);
+  }
+
   /** No protocol/session data is durable workspace state. */
   getState(): Record<string, unknown> {
     return {};
@@ -185,6 +189,7 @@ export class SidebarRunnerView extends ItemView {
       getTextSeparator: () => this.plugin.settings.textSeparator,
       getSnippetFolderPath: () => this.plugin.settings.snippetFolderPath,
       isRunnerDraftEnabled: () => this.plugin.settings.enableRunnerDraft !== false,
+      getRunnerDraftScale: () => this.plugin.settings.runnerDraftScale,
       keyHintsVisibleByDefault: this.plugin.settings.showRunnerKeyHints !== false,
       autoFocusOnMount: false,
       withTargetNoteLock: (path, operation) =>

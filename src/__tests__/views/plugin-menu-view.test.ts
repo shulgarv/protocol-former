@@ -83,13 +83,17 @@ describe('PluginMenuView', () => {
     };
     expect(key(first!, 'KeyJ', { key: 'о' })).toHaveBeenCalledOnce();
     expect(third!.focus).toHaveBeenCalledOnce();
-    expect(key(first!, 'KeyH')).toHaveBeenCalledOnce();
+    expect(key(third!, 'KeyK', { key: 'л' })).toHaveBeenCalledOnce();
+    expect(first!.focus).toHaveBeenCalledOnce();
+    expect(key(first!, 'KeyK')).toHaveBeenCalledOnce();
     expect(last.focus).toHaveBeenCalledOnce();
+    expect(key(first!, 'KeyH')).not.toHaveBeenCalled();
+    vi.mocked(first!.focus).mockClear();
     expect(key(last, 'KeyJ')).toHaveBeenCalledOnce();
     expect(first!.focus).toHaveBeenCalledOnce();
     expect(hidden!.focus).not.toHaveBeenCalled();
     for (const [code, extra] of [['Tab', {}], ['Tab', { shiftKey: true }], ['Enter', {}],
-      ['KeyJ', { ctrlKey: true }], ['KeyH', { defaultPrevented: true }], ['KeyH', { isComposing: true }]] as const) {
+      ['KeyJ', { ctrlKey: true }], ['KeyK', { defaultPrevented: true }], ['KeyK', { isComposing: true }]] as const) {
       expect(key(first!, code, extra)).not.toHaveBeenCalled();
     }
     expect(executedCommandIds).toEqual([]);

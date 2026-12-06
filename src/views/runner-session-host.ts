@@ -56,6 +56,7 @@ export interface RunnerSessionHostOptions {
   getTextSeparator(): 'newline' | 'space';
   getSnippetFolderPath(): string;
   isRunnerDraftEnabled?(): boolean;
+  getRunnerDraftScale?(): number | undefined;
   /** Floating shells take focus on open; the sidebar leaf already owns it. */
   autoFocusOnMount?: boolean;
   /** Initial hint-row visibility for this session. Absent = visible. */
@@ -144,6 +145,10 @@ export class RunnerSessionHost {
 
   hasUninsertedDraft(): boolean {
     return this.conclusionDraft?.hasUninsertedText() === true;
+  }
+
+  updateDraftScale(value: number): void {
+    this.conclusionDraft?.updateScale(value);
   }
 
   /** Shared guard for cancellable shell gestures; dispose is a forced boundary. */
@@ -578,7 +583,7 @@ export class RunnerSessionHost {
       const draftEl = rootEl.createDiv({ cls: 'rp-runner-draft-container' });
       this.conclusionDraft = new RunnerConclusionDraft(
         draftEl, this.options.t, () => { void this.insertConclusionDraft(); },
-        () => this.clearCompletionTimer(),
+        () => this.clearCompletionTimer(), this.options.getRunnerDraftScale?.(),
       );
     }
     const footer = rootEl.createDiv({ cls: 'rp-runner-session-footer' });

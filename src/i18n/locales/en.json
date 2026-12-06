@@ -47,6 +47,8 @@
     "menuButtonScaleDesc": "From 10 to 200%. Use the slider or enter a number; 100% is the default size.",
     "sidebarButtonScale": "Sidebar runner button size",
     "sidebarButtonScaleDesc": "From 10 to 200%. Changes the size of answer and action buttons only in the sidebar.",
+    "runnerDraftScale": "Conclusion draft size",
+    "runnerDraftScaleDesc": "From 10 to 200%. Scales draft text and controls in both the sidebar and floating runner.",
     "menuVisibility": "Protocol Former menu items",
     "menuVisibilityDesc": "Uncheck items you want to hide. Their commands are still available in the Obsidian command palette.",
     "newline": "Newline (default)",

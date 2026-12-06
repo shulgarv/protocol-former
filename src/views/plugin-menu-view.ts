@@ -75,7 +75,7 @@ export class PluginMenuView extends ItemView {
     // Tab/Shift+Tab retain native order and can leave the sidebar. The letter
     // aliases only apply to menu buttons and use physical keys like the runner.
     if (event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-    const step = event.code === 'KeyJ' ? 1 : event.code === 'KeyH' ? -1 : 0;
+    const step = event.code === 'KeyJ' ? 1 : event.code === 'KeyK' ? -1 : 0;
     if (!step) return;
     const items = this.visibleItems();
     const index = items.indexOf(from);

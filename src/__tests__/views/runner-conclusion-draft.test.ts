@@ -22,9 +22,10 @@ function setup() {
   return { container, draft, onInsert, onChange, find, rows, type, commit };
 }
 
-function dragEvent(element: MockEl, type: string, dataTransfer: ReturnType<typeof transfer>) {
+function dragEvent(element: MockEl, type: string, dataTransfer: ReturnType<typeof transfer>, clientY = 18, relatedTarget?: MockEl) {
   const preventDefault = vi.fn();
-  element.dispatchEvent({ type, dataTransfer, preventDefault } as MockEvent);
+  Object.assign(element, { getBoundingClientRect: () => ({ top: 0, height: 24 }) });
+  element.dispatchEvent({ type, dataTransfer, clientY, relatedTarget, preventDefault } as MockEvent);
   return preventDefault;
 }
 
@@ -41,7 +42,7 @@ function transfer() {
 describe('RunnerConclusionDraft', () => {
   it('uses one theme-based control height and centers the insert button', () => {
     const css = readFileSync(new URL('../../styles/runner-session.css', import.meta.url), 'utf8');
-    expect(css).toMatch(/--rp-runner-draft-control-height:\s*var\(--input-height,\s*30px\)/);
+    expect(css).toMatch(/--rp-runner-draft-control-height:[^;]*var\(--input-height,\s*30px\)[^;]*var\(--rp-draft-scale,\s*1\)/);
     expect(css).toMatch(/\.rp-runner-draft-line\s*\{[^}]*min-height:\s*var\(--rp-runner-draft-control-height\)/);
     expect(css).toMatch(/\.rp-runner-draft-delete\s*\{[^}]*height:\s*var\(--rp-runner-draft-control-height\)/);
     expect(css).toMatch(/\.rp-runner-draft-insert\s*\{\s*align-self:\s*center/);
@@ -214,6 +215,9 @@ describe('RunnerConclusionDraft', () => {
     line.scrollHeight = 96;
     s.type('  Revised\nwrapped  ', line);
     expect(line.style.height).toBe('96px');
+    const preview = s.find('preview');
+    expect(preview.textContent).toBe('  Revised wrapped  ');
+    expect(preview.getAttribute('aria-hidden')).toBe('true');
     expect(s.draft.getText()).toBe('  Revised\nwrapped  \nSecond');
     s.find('delete').dispatchEvent({ type: 'click' });
     expect(s.draft.getText()).toBe('Second');
@@ -307,10 +311,80 @@ describe('RunnerConclusionDraft', () => {
     dragEvent(a.find('drag'), 'dragstart', transfer());
     const foreign = transfer();
     dragEvent(b.find('drag'), 'dragstart', foreign);
+    expect(dragEvent(a.rows()[1]!, 'dragover', foreign)).not.toHaveBeenCalled();
     expect(dragEvent(a.rows()[1]!, 'drop', foreign)).not.toHaveBeenCalled();
     expect(a.draft.getText()).toBe('Two\nOne');
     dragEvent(a.find('drag'), 'dragend', foreign);
     expect(dragEvent(a.rows()[1]!, 'drop', data)).not.toHaveBeenCalled();
+  });
+
+  it('uses the same insertion boundary for the cue and the drop, without rearranging on hover', () => {
+    const s = setup();
+    s.commit('One\nTwo\nThree\nFour');
+    const [one, two, three, four] = s.rows();
+    const data = transfer();
+    const handle = s.find('drag');
+    dragEvent(handle, 'dragstart', data);
+    expect(s.container.querySelector('.is-dragging')).not.toBeNull();
+    expect(one!.hasClass('is-drag-source')).toBe(true);
+    dragEvent(two!, 'dragover', data, 5);
+    expect(s.container.querySelector('.is-drop-before')).toBeNull(); // Original slot.
+    dragEvent(two!, 'dragover', data, 18);
+    expect(s.container.querySelector('.is-drop-before')).toBe(three);
+    dragEvent(three!, 'dragover', data, 5);
+    expect(s.container.querySelector('.is-drop-before')).toBe(three); // Same boundary.
+    expect(s.draft.getText()).toBe('One\nTwo\nThree\nFour');
+    const root = s.container.querySelector('.rp-runner-draft')!;
+    dragEvent(root, 'dragleave', data, 0, four);
+    expect(s.container.querySelector('.is-drop-before')).toBe(three);
+    dragEvent(root, 'dragleave', data);
+    expect(s.container.querySelector('.is-drop-before')).toBeNull();
+    dragEvent(four!, 'dragover', data, 18);
+    expect(s.container.querySelector('.is-drop-after')).toBe(four);
+    dragEvent(three!, 'dragover', data, 5);
+    dragEvent(three!, 'drop', data, 5);
+    expect(s.draft.getText()).toBe('Two\nOne\nThree\nFour');
+    expect(s.container.querySelector('.is-drop-before')).toBeNull();
+    expect(s.container.querySelector('.is-drop-after')).toBeNull();
+    expect(s.container.querySelector('.is-dragging')).toBeNull();
+
+    const cancel = transfer();
+    const currentHandle = s.find('drag');
+    dragEvent(currentHandle, 'dragstart', cancel);
+    dragEvent(s.rows()[2]!, 'dragover', cancel);
+    dragEvent(currentHandle, 'dragend', cancel);
+    expect(s.container.querySelector('.is-drop-before')).toBeNull();
+    expect(s.container.querySelector('.is-dragging')).toBeNull();
+    expect(s.draft.getText()).toBe('Two\nOne\nThree\nFour');
+  });
+
+  it('keeps the end slot active over the pending field after the list scrolls up', () => {
+    const s = setup();
+    s.commit('One\nTwo\nThree');
+    s.type('Pending');
+    const root = s.container.querySelector('.rp-runner-draft')!;
+    Object.assign(s.find('list'), { getBoundingClientRect: () => ({ top: 20, bottom: 92 }) });
+    const data = transfer();
+    dragEvent(s.find('drag'), 'dragstart', data);
+    expect(dragEvent(root, 'dragover', data, 95)).toHaveBeenCalledOnce();
+    expect(s.container.querySelector('.is-drop-after')).toBe(s.rows()[2]);
+    dragEvent(root, 'drop', data, 95);
+    expect(s.draft.getText()).toBe('Two\nThree\nOne\nPending');
+    expect(s.container.querySelector('.is-dragging')).toBeNull();
+  });
+
+  it('re-measures fields when the draft scale changes without rebuilding or mutating the draft', () => {
+    const s = setup();
+    s.commit('Original');
+    const line = s.find('line');
+    line.scrollHeight = 75;
+    s.onChange.mockClear();
+    s.draft.updateScale(175);
+    expect(s.container.querySelector('.rp-runner-draft')?.style['--rp-draft-scale']).toBe('1.75');
+    expect(s.find('line')).toBe(line);
+    expect(line.style.height).toBe('75px');
+    expect(s.draft.getText()).toBe('Original');
+    expect(s.onChange).not.toHaveBeenCalled();
   });
 
   it('removes only its own DOM on destroy and suppresses insertion and notifications', () => {

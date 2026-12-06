@@ -14,6 +14,7 @@ import {
   phraseMatchesQuery,
   type ExpansionRule,
 } from './expansion/rules';
+import { DEFAULT_UI_SCALE, MAX_UI_SCALE, MIN_UI_SCALE, normalizeUiScale } from './utils/ui-scale';
 
 /** Phase 67 (D-05): renamed from InlineRunnerPosition; width/height optional for back-compat (D-06).
  *  Existing on-disk records have only {left, top}; missing width/height fall back to
@@ -27,18 +28,11 @@ export interface InlineRunnerLayout {
   height?: number;
 }
 
-const MIN_BUTTON_SCALE = 10;
-const MAX_BUTTON_SCALE = 200;
-const DEFAULT_BUTTON_SCALE = 100;
 export type ButtonScaleSetting = 'menuButtonScale' | 'sidebarButtonScale';
-
-function normalizeButtonScale(value: unknown): number {
-  return typeof value === 'number' && Number.isInteger(value) && value >= MIN_BUTTON_SCALE && value <= MAX_BUTTON_SCALE
-    ? value : DEFAULT_BUTTON_SCALE;
-}
+type ScaleSetting = ButtonScaleSetting | 'runnerDraftScale';
 
 export function applyButtonScale(el: HTMLElement, value: unknown): void {
-  el.setCssProps({ '--rp-button-scale': String(normalizeButtonScale(value) / 100) });
+  el.setCssProps({ '--rp-button-scale': String(normalizeUiScale(value) / 100) });
 }
 
 export interface RadiProtocolSettings {
@@ -59,6 +53,8 @@ export interface RadiProtocolSettings {
   hiddenMenuCommands?: PluginMenuCommandId[];
   /** Show the session-only conclusion scratchpad in the runner. Absent = enabled. */
   enableRunnerDraft?: boolean;
+  /** Percentage of the default conclusion draft size in either presentation. */
+  runnerDraftScale?: number;
   /** Start each runner session with the keyboard hint row visible. Absent = enabled. */
   showRunnerKeyHints?: boolean;
   /** Phase 60 (D-01): Last dragged inline runner position; Phase 67 (D-05/D-06) extended with optional width/height. */
@@ -101,9 +97,10 @@ export const DEFAULT_SETTINGS: RadiProtocolSettings = {
   protocolFolderPath: 'Protocols',
   textSeparator: 'newline',
   useSidebarRunner: false,
-  menuButtonScale: DEFAULT_BUTTON_SCALE,
-  sidebarButtonScale: DEFAULT_BUTTON_SCALE,
+  menuButtonScale: DEFAULT_UI_SCALE,
+  sidebarButtonScale: DEFAULT_UI_SCALE,
   enableRunnerDraft: true,
+  runnerDraftScale: DEFAULT_UI_SCALE,
   showRunnerKeyHints: true,
   inlineRunnerPosition: null,
   locale: 'en',
@@ -230,8 +227,8 @@ export class RadiProtocolSettingsTab extends PluginSettingTab {
           });
       });
 
-    this.addButtonScaleSetting(containerEl, 'menuButtonScale', t('settings.menuButtonScale'), t('settings.menuButtonScaleDesc'));
-    this.addButtonScaleSetting(containerEl, 'sidebarButtonScale', t('settings.sidebarButtonScale'), t('settings.sidebarButtonScaleDesc'));
+    this.addScaleSetting(containerEl, 'menuButtonScale', t('settings.menuButtonScale'), t('settings.menuButtonScaleDesc'));
+    this.addScaleSetting(containerEl, 'sidebarButtonScale', t('settings.sidebarButtonScale'), t('settings.sidebarButtonScaleDesc'));
 
     new Setting(containerEl)
       .setName(t('settings.enableRunnerDraft'))
@@ -244,6 +241,8 @@ export class RadiProtocolSettingsTab extends PluginSettingTab {
             await this.plugin.saveSettings();
           });
       });
+
+    this.addScaleSetting(containerEl, 'runnerDraftScale', t('settings.runnerDraftScale'), t('settings.runnerDraftScaleDesc'));
 
     new Setting(containerEl)
       .setName(t('settings.runnerKeyHints'))
@@ -698,11 +697,11 @@ export class RadiProtocolSettingsTab extends PluginSettingTab {
     return this.plugin.settings.textExpansionPhrases;
   }
 
-  private addButtonScaleSetting(containerEl: HTMLElement, key: ButtonScaleSetting, name: string, desc: string): void {
+  private addScaleSetting(containerEl: HTMLElement, key: ScaleSetting, name: string, desc: string): void {
     const setting = new Setting(containerEl).setName(name).setDesc(desc);
     const controls = setting.controlEl.createDiv({ cls: 'rp-button-scale-controls' });
     const attr = {
-      min: String(MIN_BUTTON_SCALE), max: String(MAX_BUTTON_SCALE), step: '1', 'aria-label': name,
+      min: String(MIN_UI_SCALE), max: String(MAX_UI_SCALE), step: '1', 'aria-label': name,
     };
     const slider = controls.createEl('input', { type: 'range', attr });
     const valueField = controls.createDiv({ cls: 'rp-button-scale-value' });
@@ -712,9 +711,13 @@ export class RadiProtocolSettingsTab extends PluginSettingTab {
     const sync = (value: number) => {
       slider.value = number.value = String(value);
     };
+    const preview = (value: number) => {
+      if (key === 'runnerDraftScale') this.plugin.refreshDraftScale(value);
+      else this.plugin.refreshButtonScale(key, value);
+    };
     const commit = (value: number) => {
       sync(value);
-      this.plugin.refreshButtonScale(key, value);
+      preview(value);
       if (value === this.plugin.settings[key]) return;
       this.plugin.settings[key] = value;
       void this.plugin.saveSettings();
@@ -723,16 +726,16 @@ export class RadiProtocolSettingsTab extends PluginSettingTab {
       const raw = number.value.trim();
       const value = Number(raw);
       if (!raw || !Number.isFinite(value)) {
-        sync(normalizeButtonScale(this.plugin.settings[key]));
+        sync(normalizeUiScale(this.plugin.settings[key]));
         return;
       }
-      commit(Math.min(MAX_BUTTON_SCALE, Math.max(MIN_BUTTON_SCALE, Math.round(value))));
+      commit(Math.min(MAX_UI_SCALE, Math.max(MIN_UI_SCALE, Math.round(value))));
     };
-    sync(normalizeButtonScale(this.plugin.settings[key]));
+    sync(normalizeUiScale(this.plugin.settings[key]));
     // Preview while dragging without writing a settings file for every pixel.
     slider.addEventListener('input', () => {
       number.value = slider.value;
-      this.plugin.refreshButtonScale(key, Number(slider.value));
+      preview(Number(slider.value));
     });
     slider.addEventListener('change', () => commit(Number(slider.value)));
     number.addEventListener('change', commitNumber);

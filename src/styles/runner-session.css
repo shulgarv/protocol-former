@@ -526,12 +526,14 @@
 }
 
 .rp-runner-draft {
-  --rp-runner-draft-control-height: var(--input-height, 30px);
+  --rp-runner-draft-control-height: calc(var(--input-height, 30px) * var(--rp-draft-scale, 1));
+  --rp-runner-draft-font-size: calc(var(--font-ui-small, 13px) * var(--rp-draft-scale, 1));
+  --rp-runner-draft-line-padding: calc(var(--size-4-2, 8px) * var(--rp-draft-scale, 1));
 
   display: flex;
   flex: 0 0 auto;
   flex-direction: column;
-  gap: var(--size-2-2);
+  gap: calc(var(--size-2-2) * var(--rp-draft-scale, 1));
   min-width: 0;
   padding: var(--size-4-3);
   border-top: 1px solid var(--background-modifier-border);
@@ -540,16 +542,18 @@
 .rp-runner-draft-list {
   display: flex;
   flex-direction: column;
-  gap: var(--size-2-2);
   min-width: 0;
 }
 
 .rp-runner-draft-row {
+  position: relative;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: start;
-  gap: var(--size-2-2);
+  gap: calc(var(--size-2-2) * var(--rp-draft-scale, 1));
   min-width: 0;
+  /* The padding is part of the row hit area, so there is no dead zone between rows. */
+  padding-block: calc(var(--size-2-1) * var(--rp-draft-scale, 1));
 }
 
 .rp-runner-draft-input,
@@ -559,13 +563,89 @@
   min-width: 0;
   min-height: var(--rp-runner-draft-control-height);
   max-height: none;
-  padding-block: max(0px, calc((var(--rp-runner-draft-control-height) - 1lh - 2 * var(--input-border-width)) / 2));
-  padding-inline: var(--input-padding);
+  padding-block: max(0px, calc((var(--rp-runner-draft-control-height) - 1lh - 2 * var(--input-border-width, 0px)) / 2));
+  padding-inline: var(--rp-runner-draft-line-padding);
   overflow: hidden;
   overflow-wrap: anywhere;
+  font-size: var(--rp-runner-draft-font-size);
   line-height: var(--line-height-tight);
   white-space: pre-wrap;
   resize: none;
+}
+
+/* A textarea does not reliably paint a single-line ellipsis for its value.
+ * Overlay a visual-only preview; the original textarea remains the tab stop,
+ * wraps at the real width, and already has its expanded height measured. */
+.rp-runner-draft-row .rp-runner-draft-line,
+.rp-runner-draft-preview {
+  grid-area: 1 / 2;
+}
+
+.rp-runner-draft-row .rp-runner-draft-line {
+  max-height: var(--rp-runner-draft-control-height);
+  color: transparent;
+}
+
+.rp-runner-draft-preview {
+  z-index: 1;
+  display: block;
+  box-sizing: border-box;
+  min-width: 0;
+  height: var(--rp-runner-draft-control-height);
+  padding-inline: var(--rp-runner-draft-line-padding);
+  overflow: hidden;
+  border: var(--input-border-width, 0) solid transparent;
+  color: var(--text-normal);
+  font-size: var(--rp-runner-draft-font-size);
+  line-height: calc(var(--rp-runner-draft-control-height) - 2 * var(--input-border-width, 0px));
+  text-overflow: ellipsis;
+  white-space: pre;
+  pointer-events: none;
+}
+
+.rp-runner-draft:not(.is-dragging) .rp-runner-draft-row .rp-runner-draft-line:is(:hover, :focus) {
+  max-height: none;
+  color: var(--text-normal);
+}
+
+.rp-runner-draft:not(.is-dragging) .rp-runner-draft-line:is(:hover, :focus) ~ .rp-runner-draft-preview {
+  visibility: hidden;
+}
+
+.rp-runner-draft-row.is-drag-source > * {
+  opacity: 0.45;
+}
+
+.rp-runner-draft-row.is-drop-before::before,
+.rp-runner-draft-row.is-drop-after::after {
+  position: absolute;
+  z-index: 2;
+  inset-inline: 0;
+  height: 2px;
+  border-radius: var(--radius-s);
+  background: var(--interactive-accent);
+  content: '';
+  pointer-events: none;
+}
+
+.rp-runner-draft-row.is-drop-before::before {
+  top: -1px;
+}
+
+.rp-runner-draft-row.is-drop-after::after {
+  bottom: -1px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .rp-runner-draft-row.is-drop-before::before,
+  .rp-runner-draft-row.is-drop-after::after {
+    animation: rp-runner-draft-drop 120ms ease-out;
+  }
+}
+
+@keyframes rp-runner-draft-drop {
+  from { opacity: 0.35; }
+  to { opacity: 1; }
 }
 
 .rp-runner-draft-drag,
@@ -578,6 +658,7 @@
   min-width: var(--rp-runner-draft-control-height);
   height: var(--rp-runner-draft-control-height);
   padding: 0;
+  font-size: var(--rp-runner-draft-font-size);
 }
 
 .rp-runner-draft-drag {
@@ -586,6 +667,10 @@
 
 .rp-runner-draft-insert {
   align-self: center;
+  height: auto;
+  min-height: var(--rp-runner-draft-control-height);
+  padding: 0 calc(var(--size-4-3) * var(--rp-draft-scale, 1));
+  font-size: var(--rp-runner-draft-font-size);
 }
 
 /* Visible keyboard focus for every runner control that participates in the

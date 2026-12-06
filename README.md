@@ -90,7 +90,7 @@ The accent outline follows keyboard focus, including when you click a text field
 
 ### Using the plugin menu
 
-**Open plugin menu** focuses the first visible button. `Tab` / `Shift+Tab` move between buttons and can leave the menu. `j` / `h` move forward / backward and wrap at the ends; they follow physical key positions. `Enter` or `Space` activates the focused button, which has an accent outline. Under **Settings → Protocol Former → Protocol Former menu items**, uncheck any item to hide it. Hidden items still work from the command palette and installed hotkeys.
+**Open plugin menu** focuses the first visible button. `Tab` / `Shift+Tab` move between buttons and can leave the menu. `j` / `k` move down / up and wrap at the ends; they follow physical key positions. `Enter` or `Space` activates the focused button, which has an accent outline. Under **Settings → Protocol Former → Protocol Former menu items**, uncheck any item to hide it. Hidden items still work from the command palette and installed hotkeys.
 
 ### Keyboard shortcuts inside the runner
 
@@ -133,7 +133,9 @@ Runner sessions are transient: they are not restored after Obsidian restarts, an
 
 ## Conclusion draft
 
-The runner includes a session-only conclusion draft below the answer choices. Type a line and press **Enter** to turn it into an item. Edit or delete individual items, or reorder them using the drag handle. The compact editor has no heading, help text or hover tooltips; single-line fields match the drag-handle height and expand for longer text. The insert button is centered.
+The runner includes a session-only conclusion draft below the answer choices. Type a line and press **Enter** to turn it into an item. Each item occupies one line with an ellipsis if needed; hover over or focus its text field to see and edit the full text. To reorder items, use the drag handle: the horizontal line shows exactly where the item will land.
+
+Under **Settings → Protocol Former → Conclusion draft size**, use the slider or enter a percentage (**10–200%**, default **100%**). This scales the draft text and controls in both runner presentations without resizing the menu or the answer buttons.
 
 **Insert conclusion** inserts the entire draft, including uncommitted input, at the last cursor position **in the note bound to this Runner**. That note must be open in editing mode. Items are joined with newlines, without a heading or list markers. The draft remains visible after insertion; pressing the button again inserts the entire text again rather than updating an earlier insertion.
 
