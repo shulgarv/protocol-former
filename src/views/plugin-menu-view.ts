@@ -5,6 +5,7 @@
 // app.commands.executeCommandById, so behavior stays identical to the palette.
 import { ItemView, WorkspaceLeaf, setIcon } from 'obsidian';
 import type RadiProtocolPlugin from '../main';
+import { applyButtonScale } from '../settings';
 
 export const PLUGIN_MENU_VIEW_TYPE = 'radiprotocol-plugin-menu';
 
@@ -26,7 +27,6 @@ interface PluginMenuAction {
 
 const PLUGIN_MENU_ACTIONS: PluginMenuAction[] = [
   { commandId: 'radiprotocol:run-protocol-inline', icon: 'play', labelKey: 'pluginMenu.runProtocol' },
-  { commandId: 'radiprotocol:try-demo-protocol', icon: 'sparkles', labelKey: 'firstRun.demo' },
   { commandId: 'radiprotocol:start-from-node', icon: 'list-start', labelKey: 'pluginMenu.startFromNode' },
   { commandId: 'radiprotocol:open-protocol-editor', icon: 'workflow', labelKey: 'pluginMenu.openProtocolEditor' },
   { commandId: 'radiprotocol:insert-snippet', icon: 'text-cursor-input', labelKey: 'pluginMenu.insertSnippet' },
@@ -66,10 +66,15 @@ export class PluginMenuView extends ItemView {
     this.contentEl.querySelector<HTMLButtonElement>('.rp-plugin-menu-item')?.focus();
   }
 
+  updateButtonScale(): void {
+    applyButtonScale(this.contentEl, this.plugin.settings.menuButtonScale);
+  }
+
   async onOpen(): Promise<void> {
     const t = this.plugin.i18n.t.bind(this.plugin.i18n);
     this.contentEl.empty();
     this.contentEl.addClass('rp-plugin-menu-view');
+    this.updateButtonScale();
 
     const header = this.contentEl.createDiv({ cls: 'rp-plugin-menu-header' });
     header.createEl('h3', { text: t('pluginMenu.title') });

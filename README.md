@@ -47,15 +47,15 @@ Protocol Former is a desktop-only plugin.
 
 > **Rebrand status.** The visible name is **Protocol Former**. The plugin id, install folder (`radiprotocol`), settings path, view types, command ids, and the `.rp.json` schema keep the old identifier for compatibility, so existing installs and protocols keep working. Renaming the id is planned as a separate, explicitly migrated release.
 
-## First result: offline demo
+## Run your first protocol
 
 1. Install and enable the desktop plugin using the steps above.
-2. Open or create a Markdown note for synthetic output. Without a note, **Run protocol** offers **Choose Markdown note** or **Create/open demo note**.
+2. Open or create a Markdown note for output. If no Markdown note is active, **Run protocol** lets you choose an existing one.
 3. Set **Protocol folder** in Protocol Former settings and select **Apply paths** (for example `Protocols`).
-4. Run **Try demo protocol** from the command palette or plugin menu, then select **Try demo protocol** in the dialog.
-5. Choose an answer in the runner and see example text inserted into the bound note. This is a synthetic demonstration, not clinical advice.
+4. Run **Run protocol** from the command palette or plugin menu. Select a protocol from the picker. If the folder has no protocols, use **Create protocol** to open the editor picker, create and save your protocol, then run **Run protocol** again.
+5. Follow the runner prompts; the protocol's output goes into the selected note.
 
-The demo works offline. Files are created only after an explicit action; repeated demo actions reuse the same files without overwriting edits, and unrelated filename collisions fail safely. Re-running a protocol may append its output again. No demo action contacts the network; opening **Open Community library** is a separate, optional network-backed action. Existing configured users still reach the picker directly with **Run protocol**.
+Local authoring and execution work offline. To browse shared protocols, choose **Open Community library**, a separate, optional network-backed action.
 
 ## Setup
 
@@ -73,7 +73,6 @@ Protocol Former adds the following commands. No command has a default global hot
 | Command | What it does |
 |---|---|
 | **Run protocol** | Choose a `.rp.json` file and start a session bound to the active Markdown note. The session opens in the floating panel or the right sidebar, depending on the setting. |
-| **Try demo protocol** | Explicitly create or reuse the local synthetic demo and run it in a Markdown note; guide setup if a note or folder is missing. |
 | **Start from specific node** | Choose a protocol and a start node, then start a session from that node. Useful for testing one branch. Requires an active Markdown note. |
 | **Open protocol editor** | Choose or create a `.rp.json` file and open the visual editor. |
 | **Insert snippet** | Pick a snippet and insert it at the cursor of the active Markdown note, or append it when no editor is available. |
@@ -123,7 +122,8 @@ Inside the snippet fill-in modal the caret starts in the first question, so no `
 Both presentations use the same runner and the same conclusion draft.
 
 - **Floating panel (default).** The runner is a draggable, resizable panel over the note. Its position and size are remembered across sessions. Several sessions for different protocols or notes can be open at once.
-- **Right sidebar.** Enable **Run protocols in the right sidebar**. Each note gets at most one sidebar runner: launching another protocol for the same note reveals the existing runner instead of stacking a second tab. Close the runner to start a new session for that note. When you switch back to a note that has a runner, its tab is revealed automatically; if the active note differs from the bound note, the runner shows a **Focus note** button.
+- **Right sidebar.** Enable **Run protocols in the right sidebar**. After you select a protocol, focus moves to the runner so you can use the number keys without clicking. Each note gets at most one sidebar runner: launching again focuses the existing session. Close it to start a new one. Switching back to a note reveals its runner without moving focus out of the editor. If the active note differs from the bound note, the runner shows a **Focus note** button.
+- **Button size.** In Settings → Protocol Former, set **Menu button size** and **Sidebar runner button size** separately (75–125%, default 100%). Changes apply immediately without changing the floating runner or Obsidian's zoom.
 
 Runner sessions are transient: they are not restored after Obsidian restarts, and their state is not saved in plugin settings.
 
@@ -222,7 +222,7 @@ A snippet node can point to a specific snippet file or to a directory. When it p
 
 ## Network and privacy
 
-Local protocol authoring/execution and the opt-in synthetic demo work offline, without a plugin account. The optional Community Library uses `https://library.radiprotocol.pro` and the mirror `https://radiprotocol.pages.dev` (or your explicit HTTPS registry override) to retrieve the catalog and package contents. Library views/actions can refresh these remote resources; core note output does not require the library.
+Local protocol authoring and execution work offline, without a plugin account. The optional Community Library uses `https://library.radiprotocol.pro` and the mirror `https://radiprotocol.pages.dev` (or your explicit HTTPS registry override) to retrieve the catalog and package contents. Library views/actions can refresh these remote resources; core note output does not require the library.
 
 **Send to the Community Library** sends the selected package, metadata and request ID by `POST /api/submit` to the chosen registry for moderation through a public GitHub pull request. **Check status** uses `GET /api/submissions/<requestId>`; opening the PR link contacts GitHub. Interrupted submissions are reconciled by GET, not automatically posted again. Public submission requires explicit consent: never include patient data or real case identifiers. Saving an export to this vault is a separate local action.
 

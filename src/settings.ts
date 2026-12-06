@@ -26,6 +26,18 @@ export interface InlineRunnerLayout {
   height?: number;
 }
 
+const BUTTON_SCALES = [75, 85, 100, 115, 125] as const;
+const DEFAULT_BUTTON_SCALE = 100;
+export type ButtonScaleSetting = 'menuButtonScale' | 'sidebarButtonScale';
+
+function normalizeButtonScale(value: unknown): number {
+  return BUTTON_SCALES.find(scale => scale === value) ?? DEFAULT_BUTTON_SCALE;
+}
+
+export function applyButtonScale(el: HTMLElement, value: unknown): void {
+  el.setCssProps({ '--rp-button-scale': String(normalizeButtonScale(value) / 100) });
+}
+
 export interface RadiProtocolSettings {
   /** Vault-relative path for snippet JSON files (D-15, SNIP-08). Default: .radiprotocol/snippets */
   snippetFolderPath: string;
@@ -37,6 +49,9 @@ export interface RadiProtocolSettings {
   textSeparator: 'newline' | 'space';
   /** Present runner sessions in independent transient right-sidebar leaves. Absent = false for compatibility. */
   useSidebarRunner?: boolean;
+  /** Percentage of the default button size, independent for the two sidebar views. */
+  menuButtonScale?: number;
+  sidebarButtonScale?: number;
   /** Show the session-only conclusion scratchpad in the runner. Absent = enabled. */
   enableRunnerDraft?: boolean;
   /** Start each runner session with the keyboard hint row visible. Absent = enabled. */
@@ -81,6 +96,8 @@ export const DEFAULT_SETTINGS: RadiProtocolSettings = {
   protocolFolderPath: 'Protocols',
   textSeparator: 'newline',
   useSidebarRunner: false,
+  menuButtonScale: DEFAULT_BUTTON_SCALE,
+  sidebarButtonScale: DEFAULT_BUTTON_SCALE,
   enableRunnerDraft: true,
   showRunnerKeyHints: true,
   inlineRunnerPosition: null,
@@ -207,6 +224,9 @@ export class RadiProtocolSettingsTab extends PluginSettingTab {
             await this.plugin.saveSettings();
           });
       });
+
+    this.addButtonScaleSetting(containerEl, 'menuButtonScale', t('settings.menuButtonScale'), t('settings.menuButtonScaleDesc'));
+    this.addButtonScaleSetting(containerEl, 'sidebarButtonScale', t('settings.sidebarButtonScale'), t('settings.sidebarButtonScaleDesc'));
 
     new Setting(containerEl)
       .setName(t('settings.enableRunnerDraft'))
@@ -670,6 +690,22 @@ export class RadiProtocolSettingsTab extends PluginSettingTab {
       );
     }
     return this.plugin.settings.textExpansionPhrases;
+  }
+
+  private addButtonScaleSetting(containerEl: HTMLElement, key: ButtonScaleSetting, name: string, desc: string): void {
+    new Setting(containerEl)
+      .setName(name)
+      .setDesc(desc)
+      .addDropdown(drop => {
+        drop.selectEl.setAttribute('aria-label', name);
+        for (const scale of BUTTON_SCALES) drop.addOption(String(scale), `${scale}%`);
+        drop.setValue(String(normalizeButtonScale(this.plugin.settings[key])))
+          .onChange(async value => {
+            this.plugin.settings[key] = normalizeButtonScale(Number(value));
+            this.plugin.refreshButtonScale(key);
+            await this.plugin.saveSettings();
+          });
+      });
   }
 
   /** Inline cheat sheet opened from the same place as the visibility toggle. */

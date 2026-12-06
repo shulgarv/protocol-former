@@ -17,7 +17,7 @@ The candidate description is not applied to manifest.json. Do not select or adve
 
 Protocol Former helps radiologists create and run structured reporting protocols inside Obsidian. Build branching protocols in a visual editor, reuse Markdown snippets, repeat sections for multiple findings and insert the selected report text into the note bound to the session. A session-only conclusion draft supports final wording without becoming part of protocol navigation history.
 
-Local authoring, protocol execution and the opt-in synthetic demo work offline. The optional Community Library downloads shared protocol packages; submitting a package for moderation is a separate, explicitly confirmed public operation. Never submit patient data or real case identifiers. See the repository README for remote endpoints, local storage and lifecycle limitations.
+Local protocol authoring and execution work offline. The optional Community Library downloads shared protocol packages; submitting a package for moderation is a separate, explicitly confirmed public operation. Never submit patient data or real case identifiers. See the repository README for remote endpoints, local storage and lifecycle limitations.
 
 Protocol Former is a documentation aid, not an autonomous diagnostic system. The radiologist remains responsible for clinical judgment and final report validation. Desktop only.
 
@@ -25,7 +25,7 @@ Protocol Former is a documentation aid, not an autonomous diagnostic system. The
 
 Protocol Former помогает врачу-рентгенологу создавать и выполнять структурированные протоколы в Obsidian. Визуальный редактор позволяет строить ветвления, использовать Markdown-сниппеты и повторять разделы для нескольких находок. Выбранный текст добавляется в привязанную к сессии заметку. Временный черновик заключения не смешивается с историей ответов протокола.
 
-Создание и выполнение локальных протоколов, а также добровольное синтетическое демо работают офлайн. Необязательная библиотека сообщества загружает общие пакеты; отправка пакета на модерацию — отдельное явно подтверждаемое публичное действие. Данные пациентов и реальные идентификаторы случаев отправлять нельзя. Адреса сервисов, локальное хранение и ограничения описаны в README.
+Локальные протоколы можно создавать и выполнять офлайн. Необязательная библиотека сообщества загружает общие пакеты; отправка пакета на модерацию — отдельное явно подтверждаемое публичное действие. Данные пациентов и реальные идентификаторы случаев отправлять нельзя. Адреса сервисов, локальное хранение и ограничения описаны в README.
 
 Это инструмент оформления документации, а не автономная диагностика. Клиническое решение и финальная проверка остаются за врачом. Только настольная версия.
 

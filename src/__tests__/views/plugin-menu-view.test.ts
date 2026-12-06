@@ -20,7 +20,7 @@ function createView(locale: 'en' | 'ru' = 'en'): PluginMenuView {
     },
   };
   const leaf = new (WorkspaceLeaf as unknown as new (app: unknown) => WorkspaceLeaf)(app);
-  const plugin = { i18n: new I18nService(locale) };
+  const plugin = { i18n: new I18nService(locale), settings: {} };
   return new PluginMenuView(leaf, plugin as never);
 }
 
@@ -44,12 +44,11 @@ describe('PluginMenuView', () => {
     // The shared mock supports only simple selectors (.class / tag), so query
     // by class and assert the tag separately.
     const items = Array.from(view.contentEl.querySelectorAll('.rp-plugin-menu-item'));
-    expect(items.length).toBe(9);
+    expect(items.length).toBe(8);
     expect(items.every((item) => item.tagName === 'BUTTON')).toBe(true);
     const labels = items.map(
       (item) => item.querySelector('.rp-plugin-menu-item-label')?.textContent,
     );
-    expect(labels).toContain('Try demo protocol');
     expect(labels).toContain('Run protocol');
     expect(labels).toContain('Start from specific node');
     expect(labels).toContain('Open protocol editor');
@@ -67,14 +66,6 @@ describe('PluginMenuView', () => {
     expect(runItem).toBeDefined();
     (runItem as unknown as { click(): void }).click();
     expect(executedCommandIds).toEqual(['radiprotocol:run-protocol-inline']);
-  });
-
-  it('dispatches the discoverable demo command', async () => {
-    const view = createView();
-    await view.onOpen();
-    const demo = Array.from(view.contentEl.querySelectorAll('.rp-plugin-menu-item')).find(item => item.querySelector('.rp-plugin-menu-item-label')?.textContent === 'Try demo protocol');
-    (demo as unknown as { click(): void }).click();
-    expect(executedCommandIds).toEqual(['radiprotocol:try-demo-protocol']);
   });
 
   it('renders localized labels in Russian', async () => {

@@ -110,7 +110,7 @@
 .rp-runner-session-actions .rp-option-list {
   display: flex;
   flex-direction: column;
-  gap: var(--size-2-3);
+  gap: calc(var(--size-2-3) * var(--rp-button-scale, 1));
   margin-bottom: 0;
 }
 
@@ -134,9 +134,9 @@
   box-sizing: border-box;
   width: 100%;
   max-width: 100%;
-  min-height: 40px;
+  min-height: calc(40px * var(--rp-button-scale, 1));
   height: auto;
-  padding: var(--size-2-3) var(--size-4-2);
+  padding: calc(var(--size-2-3) * var(--rp-button-scale, 1)) calc(var(--size-4-2) * var(--rp-button-scale, 1));
   overflow-wrap: anywhere;
   white-space: normal;
   word-break: break-word;
@@ -146,21 +146,21 @@
 /* Numbered selection: the badge is decorative and derives from the keymap. */
 .rp-runner-session-actions [data-rp-key] {
   position: relative;
-  padding-left: calc(var(--size-4-2) + 2ch + var(--size-2-3));
+  padding-left: calc((var(--size-4-2) + var(--size-2-3)) * var(--rp-button-scale, 1) + 2ch);
 }
 
 .rp-runner-session-actions [data-rp-key]::before {
   content: attr(data-rp-key);
   position: absolute;
   top: 50%;
-  left: var(--size-2-2);
+  left: calc(var(--size-2-2) * var(--rp-button-scale, 1));
   box-sizing: border-box;
   width: 2ch;
   transform: translateY(-50%);
   border: 1px solid var(--background-modifier-border);
   border-radius: var(--radius-s);
   color: var(--text-faint);
-  font-size: var(--font-ui-smaller);
+  font-size: calc(var(--font-ui-smaller) * var(--rp-button-scale, 1));
   line-height: 1.6;
   text-align: center;
 }
@@ -298,8 +298,8 @@
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
+  width: calc(28px * var(--rp-button-scale, 1));
+  height: calc(28px * var(--rp-button-scale, 1));
   padding: 0;
   border: 1px solid var(--background-modifier-border);
   border-radius: var(--radius-s);
@@ -314,8 +314,8 @@
 }
 
 .rp-runner-icon-btn svg {
-  width: 14px;
-  height: 14px;
+  width: calc(14px * var(--rp-button-scale, 1));
+  height: calc(14px * var(--rp-button-scale, 1));
 }
 
 .rp-runner-icon-btn:disabled,
@@ -410,8 +410,8 @@
 
 .rp-runner-session-actions .rp-free-text-answer-submit {
   flex: 0 0 auto;
-  min-height: 32px;
-  padding-inline: var(--size-4-3);
+  min-height: calc(32px * var(--rp-button-scale, 1));
+  padding-inline: calc(var(--size-4-3) * var(--rp-button-scale, 1));
 }
 
 .rp-runner-session-actions .rp-free-text-answer-error {
@@ -423,11 +423,20 @@
 }
 
 .rp-sidebar-runner-view {
+  --rp-sidebar-button-height: calc(var(--input-height, 30px) * var(--rp-button-scale, 1));
+
   box-sizing: border-box;
   height: 100%;
   min-height: 0;
   padding: 0;
   overflow: hidden;
+}
+
+/* Apply the setting to buttons, not to questions, draft text or the workspace. */
+.rp-sidebar-runner-view button {
+  --input-height: var(--rp-sidebar-button-height);
+
+  font-size: calc(var(--font-ui-small, 13px) * var(--rp-button-scale, 1));
 }
 
 .rp-sidebar-runner-shell {

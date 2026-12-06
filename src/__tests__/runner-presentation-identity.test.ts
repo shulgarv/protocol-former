@@ -86,7 +86,7 @@ describe('sidebar runner note-binding registry', () => {
 describe('note-binding registry wiring guards', () => {
   it('dedupes relaunches through the registry before creating a leaf', () => {
     expect(mainSrc).toContain('this.sidebarRunnersByNote.get(options.targetNote.path)');
-    expect(mainSrc).toContain('this.revealSidebarRunnerForNote(options.targetNote)');
+    expect(mainSrc).toContain('this.revealSidebarRunnerForNote(options.targetNote, true)');
   });
 
   it('switches runners on file-open and re-keys on rename, both via registerEvent', () => {

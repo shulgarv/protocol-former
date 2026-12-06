@@ -1,6 +1,6 @@
 // main.ts
-import { Plugin, Notice, TFile, SuggestModal, MarkdownView, WorkspaceLeaf } from 'obsidian';
-import { RadiProtocolSettings, DEFAULT_SETTINGS, RadiProtocolSettingsTab, type InlineRunnerLayout } from './settings';
+import { ItemView, Plugin, Notice, TFile, SuggestModal, MarkdownView, WorkspaceLeaf } from 'obsidian';
+import { RadiProtocolSettings, DEFAULT_SETTINGS, RadiProtocolSettingsTab, type ButtonScaleSetting, type InlineRunnerLayout } from './settings';
 import { ProtocolDocumentParser } from './protocol/protocol-document-parser';
 import { ProtocolDocumentStore } from './protocol/protocol-document-store';
 import { SnippetManagerView, SNIPPET_MANAGER_VIEW_TYPE } from './views/snippet-manager-view';
@@ -50,8 +50,6 @@ import {
 } from './views/protocol-picker-modal';
 
 import { ProtocolStartModal, type ProtocolStartAction } from './views/protocol-start-modal';
-import { ensureDemoProtocol } from './protocol/demo-protocol';
-import { ensureDemoNote } from './utils/demo-note';
 
 export interface OpenRunnerSessionOptions {
   protocolPath: string;
@@ -239,12 +237,6 @@ export default class RadiProtocolPlugin extends Plugin {
     });
 
     this.addCommand({
-      id: 'try-demo-protocol',
-      name: 'Try demo protocol',
-      callback: () => { this.showProtocolStart(true); },
-    });
-
-    this.addCommand({
       id: 'insert-snippet',
       name: 'Insert snippet',
       callback: () => { void this.handleInsertSnippet(); },
@@ -339,7 +331,7 @@ export default class RadiProtocolPlugin extends Plugin {
    * newest launch's tab stacked on top. Also repairs stale entries whose
    * leaf has been repurposed for another view.
    */
-  private async revealSidebarRunnerForNote(file: TFile): Promise<void> {
+  private async revealSidebarRunnerForNote(file: TFile, focus = false): Promise<void> {
     const runnerLeaf = this.sidebarRunnersByNote.get(file.path);
     if (runnerLeaf === undefined) return;
     const view = runnerLeaf.view;
@@ -347,7 +339,22 @@ export default class RadiProtocolPlugin extends Plugin {
       this.sidebarRunnersByNote.delete(file.path);
       return;
     }
-    await this.app.workspace.revealLeaf(runnerLeaf);
+    const workspace = this.app.workspace;
+    const canFocus = focus ? this.captureSidebarLaunchFocus() : null;
+    const source = focus ? workspace.getActiveViewOfType(ItemView) : null;
+    await workspace.revealLeaf(runnerLeaf);
+    if (canFocus?.() && workspace.getActiveViewOfType(ItemView) === source
+      && this.sidebarRunnersByNote.get(file.path) === runnerLeaf && runnerLeaf.view === view && !view.isClosed) {
+      workspace.setActiveLeaf(runnerLeaf, { focus: false });
+      view.focusForKeyboard();
+    }
+  }
+
+  /** Do not take focus back from a control the user reached during async launch. */
+  private captureSidebarLaunchFocus(): () => boolean {
+    const doc = this.app.workspace.containerEl.ownerDocument;
+    const initialFocus = doc.activeElement;
+    return () => doc.activeElement === initialFocus || doc.activeElement === doc.body || doc.activeElement === null;
   }
 
   /** Registry keys are note paths; re-key when the bound note is renamed. */
@@ -356,6 +363,13 @@ export default class RadiProtocolPlugin extends Plugin {
     if (runnerLeaf === undefined) return;
     this.sidebarRunnersByNote.delete(oldPath);
     this.sidebarRunnersByNote.set(file.path, runnerLeaf);
+  }
+
+  refreshButtonScale(key: ButtonScaleSetting): void {
+    const type = key === 'menuButtonScale' ? PLUGIN_MENU_VIEW_TYPE : SIDEBAR_RUNNER_VIEW_TYPE;
+    for (const { view } of this.app.workspace.getLeavesOfType(type)) {
+      if (view instanceof PluginMenuView || view instanceof SidebarRunnerView) view.updateButtonScale();
+    }
   }
 
   async saveSettings(): Promise<void> {
@@ -785,14 +799,14 @@ export default class RadiProtocolPlugin extends Plugin {
     // D9 guard: active file must be a markdown note
     const activeFile = target ?? this.app.workspace.getActiveFile();
     if (activeFile === null || activeFile.extension !== 'md') {
-      this.showProtocolStart(false);
+      this.showProtocolStart();
       return;
     }
 
     // Protocol folder enumeration
     const folderPath = normalizeProtocolFolderPath(this.settings.protocolFolderPath);
     if (folderPath === '') {
-      this.showProtocolStart(false, activeFile);
+      this.showProtocolStart(activeFile);
       return;
     }
 
@@ -802,7 +816,7 @@ export default class RadiProtocolPlugin extends Plugin {
 
     // D8 guard: empty list
     if (protocolFiles.length === 0) {
-      this.showProtocolStart(false, activeFile);
+      this.showProtocolStart(activeFile);
       return;
     }
 
@@ -826,7 +840,7 @@ export default class RadiProtocolPlugin extends Plugin {
     this.pickerModal.open();
   }
 
-  private showProtocolStart(demo: boolean, target = this.app.workspace.getActiveFile()): void {
+  private showProtocolStart(target = this.app.workspace.getActiveFile()): void {
     const t = this.i18n.t.bind(this.i18n);
     const folder = normalizeProtocolFolderPath(this.settings.protocolFolderPath);
     const hasTarget = target !== null && target.extension === 'md';
@@ -835,8 +849,7 @@ export default class RadiProtocolPlugin extends Plugin {
     const resume = async (file: TFile): Promise<void> => {
       if (!validTarget(file)) throw new Error('Target unavailable');
       modal.close();
-      if (demo) this.showProtocolStart(true, file);
-      else await this.runProtocolForTarget(file);
+      await this.runProtocolForTarget(file);
     };
     if (!hasTarget) {
       actions.push({ label: 'firstRun.chooseNote', run: async live => {
@@ -847,30 +860,16 @@ export default class RadiProtocolPlugin extends Plugin {
           if (live()) await resume(file);
         });
       } });
-      actions.push({ label: 'firstRun.demoNote', run: async live => {
-        const note = await ensureDemoNote(this.app);
-        if (!live()) return;
-        await this.app.workspace.getLeaf(false).openFile(note);
-        if (live()) await resume(note);
-      } });
     } else if (folder === '') {
       actions.push({ label: 'firstRun.settings', run: async () => { this.openProtocolSettings(); } });
       actions.push({ label: 'firstRun.retry', run: async () => { await resume(target); } });
     } else {
-      actions.push({ label: 'firstRun.demo', run: async live => {
-        if (!validTarget(target) || normalizeProtocolFolderPath(this.settings.protocolFolderPath) !== folder) throw new Error('Target or folder unavailable');
-        const file = await ensureDemoProtocol(this.app, folder, this.i18n.getLocale());
-        if (!live()) return;
-        if (!validTarget(target) || normalizeProtocolFolderPath(this.settings.protocolFolderPath) !== folder) throw new Error('Target or folder unavailable');
-        await this.openRunnerSession({ protocolPath: file.path, targetNote: target });
-        if (live()) modal.close();
-      } });
       actions.push({ label: 'firstRun.retry', run: async () => { await resume(target); } });
       actions.push({ label: 'firstRun.createProtocol', run: async live => { await this.handleOpenProtocolEditor(live); if (live()) modal.close(); } });
       actions.push({ label: 'firstRun.settings', run: async () => { this.openProtocolSettings(); } });
       actions.push({ label: 'firstRun.library', run: async live => { await this.activateLibraryView(); if (live()) modal.close(); } });
     }
-    const modal = new ProtocolStartModal(this.app, t, !hasTarget ? 'firstRun.noTarget' : folder === '' ? 'firstRun.noFolder' : demo ? 'firstRun.demoHelp' : 'firstRun.emptyFolder', actions, () => {
+    const modal = new ProtocolStartModal(this.app, t, !hasTarget ? 'firstRun.noTarget' : folder === '' ? 'firstRun.noFolder' : 'firstRun.emptyFolder', actions, () => {
       if (this.protocolStartModal === modal) this.protocolStartModal = null;
     });
     this.protocolStartModal?.close();
@@ -897,7 +896,7 @@ export default class RadiProtocolPlugin extends Plugin {
       if (existingLeaf !== undefined) {
         const view = existingLeaf.view;
         if (view instanceof SidebarRunnerView) {
-          await this.revealSidebarRunnerForNote(options.targetNote);
+          await this.revealSidebarRunnerForNote(options.targetNote, true);
           return;
         }
         // Stale entry (leaf reused for a non-runner view): repair and fall
@@ -941,14 +940,17 @@ export default class RadiProtocolPlugin extends Plugin {
           leaf.detach();
           return;
         }
-        await view.initialize(options);
+        const canFocus = this.captureSidebarLaunchFocus();
+        const mounted = await view.initialize(options);
         // Boot failures (missing protocol, mount rejection) already detached
         // the leaf inside the view; drop the registry entry or a dead leaf
         // would own the note's slot.
         if (!view.isClosed) {
+          if (mounted && canFocus() && this.app.workspace.getActiveViewOfType(SidebarRunnerView) === view
+            && this.sidebarRunnersByNote.get(options.targetNote.path) === leaf) view.focusForKeyboard();
           return;
         }
-        this.sidebarRunnersByNote.delete(options.targetNote.path);
+        this.unregisterSidebarRunnerLeaf(options.targetNote.path, leaf);
       } catch (error) {
         if (this.sidebarRunnersByNote.get(options.targetNote.path) === leaf) {
           this.sidebarRunnersByNote.delete(options.targetNote.path);

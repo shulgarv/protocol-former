@@ -54,12 +54,15 @@ vi.mock('../../views/inline-runner-modal', () => ({
 const sidebarInstances = vi.hoisted(() => [] as Array<{
   order: string[];
   initialize: ReturnType<typeof vi.fn>;
+  focusForKeyboard: ReturnType<typeof vi.fn>;
 }>);
 
 vi.mock('../../views/sidebar-runner-view', () => {
   const marker = 'radiprotocol-sidebar-runner-launch';
   class SidebarRunnerView {
     order: string[] = [];
+    isClosed = false;
+    focusForKeyboard = vi.fn(() => this.order.push('focus'));
     initialize = vi.fn(async (_context: unknown) => {
       this.order.push('initialize');
       return true;
@@ -141,6 +144,10 @@ function makePlugin(
 ) {
   const rightLeafQueue = [...sidebarLeaves];
   const workspace = {
+    activeView: null as unknown,
+    containerEl: { ownerDocument: { body: {}, activeElement: null as unknown } },
+    getActiveViewOfType: vi.fn(() => workspace.activeView),
+    setActiveLeaf: vi.fn((leaf: SidebarLeafHarness['leaf']) => { workspace.activeView = leaf.view; }),
     getRightLeaf: vi.fn(() => rightLeafQueue.shift()?.leaf ?? null),
     getLeavesOfType: vi.fn(() => []),
     revealLeaf: vi.fn(async (leaf: any) => {
@@ -150,6 +157,13 @@ function makePlugin(
     detachLeavesOfType: vi.fn(),
   };
   const plugin = Object.create(RadiProtocolPlugin.prototype) as any;
+  for (const { leaf } of sidebarLeaves) {
+    const set = leaf.setViewState.getMockImplementation();
+    leaf.setViewState.mockImplementation(async (...args: unknown[]) => {
+      await set(...args);
+      if (args[0] && (args[0] as { active?: boolean }).active) workspace.activeView = leaf.view;
+    });
+  }
   plugin.app = { workspace };
   plugin.settings = settings;
   plugin.inlineRunners = new Map();
@@ -229,6 +243,7 @@ describe('sidebar runner presentation routing', () => {
     const context = launch();
 
     await plugin.openRunnerSession(context);
+    workspace.activeView = null; // Return to the note before relaunching.
     await plugin.openRunnerSession(context);
 
     expect(workspace.getRightLeaf).toHaveBeenCalledTimes(1);
@@ -240,6 +255,8 @@ describe('sidebar runner presentation routing', () => {
     // Both the launch and the deduped relaunch surface the same runner leaf.
     expect(workspace.revealLeaf).toHaveBeenNthCalledWith(1, leaf.leaf);
     expect(workspace.revealLeaf).toHaveBeenNthCalledWith(2, leaf.leaf);
+    expect(leaf.leaf.view.focusForKeyboard).toHaveBeenCalledTimes(2);
+    expect(workspace.setActiveLeaf).toHaveBeenCalledWith(leaf.leaf, { focus: false });
     expect(plugin.getSidebarRunnerNotePaths()).toEqual([context.targetNote.path]);
   });
 
@@ -301,6 +318,7 @@ describe('sidebar runner presentation routing', () => {
       'loadIfDeferred',
       'revealLeaf',
       'initialize',
+      'focus',
     ]);
     expect(leaf.leaf.loadIfDeferred).toHaveBeenCalledTimes(1);
     expect((leaf.leaf.view as SidebarRunnerView).initialize).toHaveBeenCalledWith(
@@ -314,8 +332,23 @@ describe('sidebar runner presentation routing', () => {
 
     await plugin.openRunnerSession(launch());
 
-    expect(leaf.order).toEqual(['setViewState', 'revealLeaf', 'initialize']);
+    expect(leaf.order).toEqual(['setViewState', 'revealLeaf', 'initialize', 'focus']);
     expect(leaf.leaf.loadIfDeferred).not.toHaveBeenCalled();
+  });
+
+  it.each(['other leaf', 'other input', 'failed mount'])('does not move focus after %s while mounting', async (reason) => {
+    const leaf = makeSidebarLeaf();
+    const { plugin, workspace } = makePlugin({ useSidebarRunner: true }, [leaf]);
+    workspace.revealLeaf.mockImplementationOnce(async () => {
+      leaf.leaf.view.initialize.mockImplementationOnce(async () => {
+        if (reason === 'other leaf') workspace.activeView = {};
+        if (reason === 'other input') workspace.containerEl.ownerDocument.activeElement = {};
+        if (reason === 'failed mount') leaf.leaf.view.isClosed = true;
+        return reason !== 'failed mount';
+      });
+    });
+    await plugin.openRunnerSession(launch());
+    expect(leaf.leaf.view.focusForKeyboard).not.toHaveBeenCalled();
   });
 
   it('detaches the handoff leaf when setViewState does not produce the registered view', async () => {

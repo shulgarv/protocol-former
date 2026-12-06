@@ -62,6 +62,7 @@ function makePlugin(settings: Partial<RadiProtocolSettings> = {}) {
     saveSettingsCalls: 0,
     rebuildLibraryServicesCalls: 0,
     lifecycle: [] as string[],
+    refreshButtonScale: vi.fn(),
     async saveSettings() {
       this.saveSettingsCalls += 1;
       this.lifecycle.push('save:start');
@@ -151,7 +152,7 @@ describe('Settings accessible control names', () => {
     expect(__getMockToggleComponents().map(toggle => toggle.toggleEl.getAttribute('aria-label')))
       .toEqual(toggleKeys.map(key => settings[key]));
     expect(__getMockDropdownComponents().map(drop => drop.selectEl.getAttribute('aria-label')))
-      .toEqual([settings.languageLabel, settings.textSeparator]);
+      .toEqual([settings.languageLabel, settings.textSeparator, settings.menuButtonScale, settings.sidebarButtonScale]);
   }
 
   function renderLocalized(locale: 'en' | 'ru') {
@@ -162,7 +163,7 @@ describe('Settings accessible control names', () => {
     return { plugin, tab };
   }
 
-  it.each(['en', 'ru'] as const)('names all seven controls using existing %s labels without saving', (locale) => {
+  it.each(['en', 'ru'] as const)('names dropdowns and toggles using %s labels without saving', (locale) => {
     const { plugin } = renderLocalized(locale);
     expectNames(locale);
     expect(plugin.saveSettingsCalls).toBe(0);
@@ -181,6 +182,30 @@ describe('Settings accessible control names', () => {
       expect(plugin.saveSettingsCalls).toBe(index + 1);
       expect(plugin.rebuildLibraryServicesCalls).toBe(0);
     }
+  });
+});
+
+describe('Settings button sizes', () => {
+  it('uses 100% as the default and falls back on invalid stored values without writing', () => {
+    const { plugin } = renderSettings({ menuButtonScale: 900 });
+    expect(DEFAULT_SETTINGS.menuButtonScale).toBe(100);
+    expect(DEFAULT_SETTINGS.sidebarButtonScale).toBe(100);
+    expect(__getMockDropdownComponents().slice(-2).map(drop => drop.selectEl.value)).toEqual(['100', '100']);
+    expect(plugin.saveSettingsCalls).toBe(0);
+  });
+
+  it('applies and saves each surface separately', async () => {
+    const { plugin } = renderSettings({ menuButtonScale: 115, sidebarButtonScale: 85 });
+    const [menu, sidebar] = __getMockDropdownComponents().slice(-2);
+    expect([menu?.selectEl.value, sidebar?.selectEl.value]).toEqual(['115', '85']);
+    await menu!.trigger('75');
+    expect(plugin.settings).toMatchObject({ menuButtonScale: 75, sidebarButtonScale: 85 });
+    expect(plugin.refreshButtonScale).toHaveBeenLastCalledWith('menuButtonScale');
+    await sidebar!.trigger('125');
+    expect(plugin.settings).toMatchObject({ menuButtonScale: 75, sidebarButtonScale: 125 });
+    expect(plugin.refreshButtonScale).toHaveBeenLastCalledWith('sidebarButtonScale');
+    expect(plugin.saveSettingsCalls).toBe(2);
+    expect(plugin.rebuildLibraryServicesCalls).toBe(0);
   });
 });
 

@@ -11,7 +11,7 @@ describe('Protocol start guidance lifecycle', () => {
   it('is inert until an explicit action, names its dialog and prevents duplicate actions', async () => {
     let finish!: () => void;
     const action = vi.fn(() => new Promise<void>(resolve => { finish = resolve; }));
-    const modal = new ProtocolStartModal({} as App, t, 'firstRun.noTarget', [{ label: 'firstRun.demo', run: action }]);
+    const modal = new ProtocolStartModal({} as App, t, 'firstRun.emptyFolder', [{ label: 'firstRun.createProtocol', run: action }]);
     modal.onOpen();
     expect(action).not.toHaveBeenCalled();
     expect(modal.titleEl.textContent).toBe('firstRun.title');
@@ -21,7 +21,7 @@ describe('Protocol start guidance lifecycle', () => {
   });
   it('shows failures inline, allows retry, and makes detached controls inert after close', async () => {
     const action = vi.fn().mockRejectedValue(new Error('synthetic'));
-    const modal = new ProtocolStartModal({} as App, t, 'firstRun.noTarget', [{ label: 'firstRun.demo', run: action }]);
+    const modal = new ProtocolStartModal({} as App, t, 'firstRun.noTarget', [{ label: 'firstRun.chooseNote', run: action }]);
     modal.onOpen(); const control = button(modal);
     control.click(); await new Promise(resolve => setTimeout(resolve, 0));
     expect((modal.contentEl as unknown as MockElement).querySelector('p[role="alert"]')?.textContent).toBe('firstRun.failed');
@@ -48,26 +48,23 @@ describe('Protocol start guidance lifecycle', () => {
     const pickers: MarkdownTargetPicker[] = [];
     const open = vi.spyOn(MarkdownTargetPicker.prototype, 'open').mockImplementation(function (this: MarkdownTargetPicker) { pickers.push(this); });
     let finish!: () => void;
-    const other = vi.fn(async () => {});
     const choosing = vi.fn(() => new Promise<void>(resolve => { finish = resolve; }));
     const modal = new ProtocolStartModal({} as App, t, 'firstRun.noTarget', [
       { label: 'firstRun.chooseNote', run: async () => { await modal.chooseTarget(choosing); } },
-      { label: 'firstRun.demoNote', run: other },
     ]);
     try {
       modal.onOpen(); button(modal).click(); await Promise.resolve();
-      const second = (modal.contentEl as unknown as MockElement).querySelectorAll('button')[1]!;
-      second.click(); expect(other).not.toHaveBeenCalled();
+      button(modal).click(); expect(pickers).toHaveLength(1);
       const note = { path: 'example.md' } as import('obsidian').TFile;
       pickers[0]!.onClose(); pickers[0]!.onChooseSuggestion(note);
-      await Promise.resolve(); second.click(); expect(other).not.toHaveBeenCalled();
+      await Promise.resolve(); button(modal).click(); expect(pickers).toHaveLength(1);
       finish(); await new Promise(resolve => setTimeout(resolve, 0));
-      second.click(); expect(other).toHaveBeenCalledTimes(1);
+      button(modal).click(); expect(pickers).toHaveLength(2);
     } finally { modal.onClose(); open.mockRestore(); }
   });
   it('invalidates awaited work when closed', async () => {
     let finish!: () => void; let live!: () => boolean;
-    const modal = new ProtocolStartModal({} as App, t, 'firstRun.noTarget', [{ label: 'firstRun.demo', run: async isLive => { live = isLive; await new Promise<void>(r => { finish = r; }); } }]);
+    const modal = new ProtocolStartModal({} as App, t, 'firstRun.emptyFolder', [{ label: 'firstRun.createProtocol', run: async isLive => { live = isLive; await new Promise<void>(r => { finish = r; }); } }]);
     modal.onOpen(); button(modal).click(); expect(live()).toBe(true);
     modal.onClose(); finish(); await Promise.resolve(); expect(live()).toBe(false);
   });

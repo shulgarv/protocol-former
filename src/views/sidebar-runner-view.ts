@@ -6,6 +6,7 @@ import {
   type WorkspaceLeaf,
 } from 'obsidian';
 import type RadiProtocolPlugin from '../main';
+import { applyButtonScale } from '../settings';
 import { RunnerSessionHost } from './runner-session-host';
 import { isConfirmChord, isTextEntryTarget } from '../runner/keymap';
 import { guardRunnerTabClose } from './runner-tab-close-guard';
@@ -94,6 +95,10 @@ export class SidebarRunnerView extends ItemView {
     this.sessionEl?.focus({ preventScroll: true });
   }
 
+  updateButtonScale(): void {
+    applyButtonScale(this.contentEl, this.plugin.settings.sidebarButtonScale);
+  }
+
   /** No protocol/session data is durable workspace state. */
   getState(): Record<string, unknown> {
     return {};
@@ -117,6 +122,7 @@ export class SidebarRunnerView extends ItemView {
     this.closed = false;
     this.contentEl.empty();
     this.contentEl.addClass('rp-sidebar-runner-view');
+    this.updateButtonScale();
     this.renderInitializing();
 
     if (!this.hasLaunchMarker()) {
