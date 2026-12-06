@@ -63,6 +63,7 @@ function makePlugin(settings: Partial<RadiProtocolSettings> = {}) {
     rebuildLibraryServicesCalls: 0,
     lifecycle: [] as string[],
     refreshButtonScale: vi.fn(),
+    refreshMenuVisibility: vi.fn(),
     async saveSettings() {
       this.saveSettingsCalls += 1;
       this.lifecycle.push('save:start');
@@ -152,7 +153,7 @@ describe('Settings accessible control names', () => {
     expect(__getMockToggleComponents().map(toggle => toggle.toggleEl.getAttribute('aria-label')))
       .toEqual(toggleKeys.map(key => settings[key]));
     expect(__getMockDropdownComponents().map(drop => drop.selectEl.getAttribute('aria-label')))
-      .toEqual([settings.languageLabel, settings.textSeparator, settings.menuButtonScale, settings.sidebarButtonScale]);
+      .toEqual([settings.languageLabel, settings.textSeparator]);
   }
 
   function renderLocalized(locale: 'en' | 'ru') {
@@ -186,26 +187,75 @@ describe('Settings accessible control names', () => {
 });
 
 describe('Settings button sizes', () => {
+  const controls = (container: HTMLElement, type: 'number' | 'range') =>
+    Array.from(container.querySelectorAll<HTMLInputElement>(`input[type="${type}"]`));
+
   it('uses 100% as the default and falls back on invalid stored values without writing', () => {
-    const { plugin } = renderSettings({ menuButtonScale: 900 });
+    const { plugin, containerEl } = renderSettings({ menuButtonScale: 900 });
     expect(DEFAULT_SETTINGS.menuButtonScale).toBe(100);
     expect(DEFAULT_SETTINGS.sidebarButtonScale).toBe(100);
-    expect(__getMockDropdownComponents().slice(-2).map(drop => drop.selectEl.value)).toEqual(['100', '100']);
+    expect(controls(containerEl, 'range').map(input => input.value)).toEqual(['100', '100']);
+    expect(controls(containerEl, 'number').map(input => input.value)).toEqual(['100', '100']);
     expect(plugin.saveSettingsCalls).toBe(0);
   });
 
-  it('applies and saves each surface separately', async () => {
-    const { plugin } = renderSettings({ menuButtonScale: 115, sidebarButtonScale: 85 });
-    const [menu, sidebar] = __getMockDropdownComponents().slice(-2);
-    expect([menu?.selectEl.value, sidebar?.selectEl.value]).toEqual(['115', '85']);
-    await menu!.trigger('75');
-    expect(plugin.settings).toMatchObject({ menuButtonScale: 75, sidebarButtonScale: 85 });
-    expect(plugin.refreshButtonScale).toHaveBeenLastCalledWith('menuButtonScale');
-    await sidebar!.trigger('125');
-    expect(plugin.settings).toMatchObject({ menuButtonScale: 75, sidebarButtonScale: 125 });
-    expect(plugin.refreshButtonScale).toHaveBeenLastCalledWith('sidebarButtonScale');
+  it('applies and saves each surface separately', () => {
+    const { plugin, containerEl } = renderSettings({ menuButtonScale: 115, sidebarButtonScale: 85 });
+    const [menu, sidebar] = controls(containerEl, 'range');
+    const [menuNumber, sidebarNumber] = controls(containerEl, 'number');
+    expect([menu?.value, sidebar?.value]).toEqual(['115', '85']);
+    expect([menu!.getAttribute('min'), menu!.getAttribute('max'), menu!.getAttribute('step')]).toEqual(['10', '200', '1']);
+    const fire = (el: HTMLElement, type: string) => el.dispatchEvent({ type } as Event);
+    menu!.value = '10';
+    fire(menu!, 'input');
+    expect(menuNumber!.value).toBe('10');
+    expect(plugin.refreshButtonScale).toHaveBeenLastCalledWith('menuButtonScale', 10);
+    expect(plugin.saveSettingsCalls).toBe(0);
+    fire(menu!, 'change');
+    expect(plugin.settings).toMatchObject({ menuButtonScale: 10, sidebarButtonScale: 85 });
+    sidebarNumber!.value = '137';
+    fire(sidebarNumber!, 'change');
+    expect(sidebar!.value).toBe('137');
+    expect(plugin.settings).toMatchObject({ menuButtonScale: 10, sidebarButtonScale: 137 });
     expect(plugin.saveSettingsCalls).toBe(2);
     expect(plugin.rebuildLibraryServicesCalls).toBe(0);
+  });
+
+  it('constrains out-of-range edits and restores the current value for empty input', () => {
+    const { plugin, containerEl } = renderSettings({ menuButtonScale: 137 });
+    const [input] = controls(containerEl, 'number');
+    expect(input!.value).toBe('137');
+    for (const [raw, expected] of [['', '137'], ['250', '200'], ['0', '10']] as const) {
+      input!.value = raw;
+      input!.dispatchEvent({ type: 'change' } as Event);
+      expect(input!.value).toBe(expected);
+      expect(plugin.settings.menuButtonScale).toBe(Number(expected));
+    }
+    expect(plugin.saveSettingsCalls).toBe(2);
+  });
+});
+
+describe('Settings menu visibility', () => {
+  it('persists visibility by stable command ID, reapplies it and leaves other items unchanged', () => {
+    const id = 'radiprotocol:run-protocol-inline';
+    const { plugin, containerEl, tab } = renderSettings();
+    const checkboxes = () => Array.from(containerEl.querySelectorAll<HTMLInputElement>('input[type="checkbox"]'));
+    expect(checkboxes()).toHaveLength(8);
+    expect(checkboxes().every(input => input.checked)).toBe(true);
+    const [first] = checkboxes();
+    first!.checked = false;
+    first!.dispatchEvent({ type: 'change' } as Event);
+    expect(plugin.settings.hiddenMenuCommands).toEqual([id]);
+    expect(plugin.refreshMenuVisibility).toHaveBeenCalledOnce();
+    expect(plugin.saveSettingsCalls).toBe(1);
+    tab.display();
+    const [hidden, ...rest] = checkboxes();
+    expect(hidden!.checked).toBe(false);
+    expect(rest.every(input => input.checked)).toBe(true);
+    hidden!.checked = true;
+    hidden!.dispatchEvent({ type: 'change' } as Event);
+    expect(plugin.settings.hiddenMenuCommands).toEqual([]);
+    expect(plugin.saveSettingsCalls).toBe(2);
   });
 });
 

@@ -259,7 +259,7 @@ export default class RadiProtocolPlugin extends Plugin {
     this.addCommand({
       id: 'open-plugin-menu',
       name: 'Open plugin menu',
-      callback: () => { void this.activatePluginMenuView(); },
+      callback: () => { void this.activatePluginMenuView(true); },
     });
 
     // Settings tab
@@ -365,10 +365,16 @@ export default class RadiProtocolPlugin extends Plugin {
     this.sidebarRunnersByNote.set(file.path, runnerLeaf);
   }
 
-  refreshButtonScale(key: ButtonScaleSetting): void {
+  refreshButtonScale(key: ButtonScaleSetting, value: number): void {
     const type = key === 'menuButtonScale' ? PLUGIN_MENU_VIEW_TYPE : SIDEBAR_RUNNER_VIEW_TYPE;
     for (const { view } of this.app.workspace.getLeavesOfType(type)) {
-      if (view instanceof PluginMenuView || view instanceof SidebarRunnerView) view.updateButtonScale();
+      if (view instanceof PluginMenuView || view instanceof SidebarRunnerView) view.updateButtonScale(value);
+    }
+  }
+
+  refreshMenuVisibility(): void {
+    for (const { view } of this.app.workspace.getLeavesOfType(PLUGIN_MENU_VIEW_TYPE)) {
+      if (view instanceof PluginMenuView) view.updateMenuVisibility();
     }
   }
 
@@ -589,9 +595,16 @@ export default class RadiProtocolPlugin extends Plugin {
     return leaf;
   }
 
-  async activatePluginMenuView(): Promise<void> {
+  async activatePluginMenuView(focus = false): Promise<void> {
+    const canFocus = focus ? this.captureSidebarLaunchFocus() : null;
+    const { workspace } = this.app;
     const leaf = await this.getPluginMenuLeaf();
-    if (leaf !== null) await this.app.workspace.revealLeaf(leaf);
+    if (leaf === null) return;
+    await workspace.revealLeaf(leaf);
+    if (canFocus?.() && leaf.view instanceof PluginMenuView && leaf.view.containerEl.isConnected) {
+      workspace.setActiveLeaf(leaf, { focus: false });
+      leaf.view.focusForKeyboard();
+    }
   }
 
   /** Slice 9 — activate the community library view (get-or-create leaf, modeled

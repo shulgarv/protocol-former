@@ -95,8 +95,8 @@ export class SidebarRunnerView extends ItemView {
     this.sessionEl?.focus({ preventScroll: true });
   }
 
-  updateButtonScale(): void {
-    applyButtonScale(this.contentEl, this.plugin.settings.sidebarButtonScale);
+  updateButtonScale(value = this.plugin.settings.sidebarButtonScale): void {
+    applyButtonScale(this.contentEl, value);
   }
 
   /** No protocol/session data is durable workspace state. */

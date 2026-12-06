@@ -616,6 +616,8 @@ export class Setting {
   descEl: MockElement = makeMockEl();
   controlEl: MockElement = makeMockEl();
   constructor(containerEl: unknown) {
+    this.settingEl.children.push(this.controlEl);
+    this.controlEl.parentElement = this.settingEl;
     // Mirror Obsidian: a Setting appends its own element to the container. This
     // makes containers queryable in tests (e.g. phrase rows during filtering).
     const parent = containerEl as { children?: MockElement[] } | null;

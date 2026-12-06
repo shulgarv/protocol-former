@@ -88,6 +88,10 @@ To assign a hotkey, open **Settings → Hotkeys**, search for the command name (
 
 The accent outline follows keyboard focus, including when you click a text field. Switching back to the note keeps the caret or selection. The shortcut does not open a closed note or switch it out of reading mode.
 
+### Using the plugin menu
+
+**Open plugin menu** focuses the first visible button. `Tab` / `Shift+Tab` move between buttons and can leave the menu. `j` / `h` move forward / backward and wrap at the ends; they follow physical key positions. `Enter` or `Space` activates the focused button, which has an accent outline. Under **Settings → Protocol Former → Protocol Former menu items**, uncheck any item to hide it. Hidden items still work from the command palette and installed hotkeys.
+
 ### Keyboard shortcuts inside the runner
 
 The runner takes focus when it opens and returns focus to itself after each action, so the next key lands in the runner. It never takes focus back while you are typing in the note. Typing in a text field is never intercepted. Letters and digits match physical key positions, so the Russian layout works without remapping, and a small hint row above the runner buttons lists the shortcuts available right now.
@@ -123,7 +127,7 @@ Both presentations use the same runner and the same conclusion draft.
 
 - **Floating panel (default).** The runner is a draggable, resizable panel over the note. Its position and size are remembered across sessions. Several sessions for different protocols or notes can be open at once.
 - **Right sidebar.** Enable **Run protocols in the right sidebar**. After you select a protocol, focus moves to the runner so you can use the number keys without clicking. Each note gets at most one sidebar runner: launching again focuses the existing session. Close it to start a new one. Switching back to a note reveals its runner without moving focus out of the editor. If the active note differs from the bound note, the runner shows a **Focus note** button.
-- **Button size.** In Settings → Protocol Former, set **Menu button size** and **Sidebar runner button size** separately (75–125%, default 100%). Changes apply immediately without changing the floating runner or Obsidian's zoom.
+- **Button size.** In Settings → Protocol Former, set **Menu button size** and **Sidebar runner button size** separately (10–200%, default 100%). Drag the slider or enter a whole percentage and press Enter or leave the field. This does not change the floating runner or Obsidian's zoom.
 
 Runner sessions are transient: they are not restored after Obsidian restarts, and their state is not saved in plugin settings.
 

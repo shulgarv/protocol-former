@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { WorkspaceLeaf } from 'obsidian';
 import {
@@ -11,7 +11,7 @@ import ruLocale from '../../i18n/locales/ru.json';
 
 const executedCommandIds: string[] = [];
 
-function createView(locale: 'en' | 'ru' = 'en'): PluginMenuView {
+function createView(locale: 'en' | 'ru' = 'en', settings: { hiddenMenuCommands?: unknown } = {}): PluginMenuView {
   const app = {
     commands: {
       executeCommandById: (commandId: string) => {
@@ -20,7 +20,7 @@ function createView(locale: 'en' | 'ru' = 'en'): PluginMenuView {
     },
   };
   const leaf = new (WorkspaceLeaf as unknown as new (app: unknown) => WorkspaceLeaf)(app);
-  const plugin = { i18n: new I18nService(locale), settings: {} };
+  const plugin = { i18n: new I18nService(locale), settings };
   return new PluginMenuView(leaf, plugin as never);
 }
 
@@ -66,6 +66,50 @@ describe('PluginMenuView', () => {
     expect(runItem).toBeDefined();
     (runItem as unknown as { click(): void }).click();
     expect(executedCommandIds).toEqual(['radiprotocol:run-protocol-inline']);
+  });
+
+  it('moves and wraps by physical key, skips hidden items and leaves Tab and modifiers native', async () => {
+    const view = createView('ru', { hiddenMenuCommands: ['radiprotocol:start-from-node', 'missing', null] });
+    await view.onOpen();
+    const items = Array.from(view.contentEl.querySelectorAll<HTMLButtonElement>('.rp-plugin-menu-item'));
+    const [first, hidden, third] = items;
+    const last = items.at(-1)!;
+    for (const item of items) item.focus = vi.fn();
+    expect(hidden!.hidden).toBe(true);
+    const key = (item: HTMLButtonElement, code: string, extra: object = {}) => {
+      const preventDefault = vi.fn();
+      item.dispatchEvent({ type: 'keydown', code, preventDefault, ...extra } as unknown as KeyboardEvent);
+      return preventDefault;
+    };
+    expect(key(first!, 'KeyJ', { key: 'о' })).toHaveBeenCalledOnce();
+    expect(third!.focus).toHaveBeenCalledOnce();
+    expect(key(first!, 'KeyH')).toHaveBeenCalledOnce();
+    expect(last.focus).toHaveBeenCalledOnce();
+    expect(key(last, 'KeyJ')).toHaveBeenCalledOnce();
+    expect(first!.focus).toHaveBeenCalledOnce();
+    expect(hidden!.focus).not.toHaveBeenCalled();
+    for (const [code, extra] of [['Tab', {}], ['Tab', { shiftKey: true }], ['Enter', {}],
+      ['KeyJ', { ctrlKey: true }], ['KeyH', { defaultPrevented: true }], ['KeyH', { isComposing: true }]] as const) {
+      expect(key(first!, code, extra)).not.toHaveBeenCalled();
+    }
+    expect(executedCommandIds).toEqual([]);
+  });
+
+  it('shows a recoverable empty state and updates an open menu without rebuilding buttons', async () => {
+    const settings = { hiddenMenuCommands: ['radiprotocol:run-protocol-inline', 'radiprotocol:start-from-node',
+      'radiprotocol:open-protocol-editor', 'radiprotocol:insert-snippet', 'radiprotocol:create-snippet',
+      'radiprotocol:open-snippet-manager', 'radiprotocol:open-community-library', 'radiprotocol:export-protocol-as-library-package'] };
+    const view = createView('en', settings);
+    await view.onOpen();
+    const items = () => Array.from(view.contentEl.querySelectorAll<HTMLButtonElement>('.rp-plugin-menu-item'));
+    const initial = items();
+    const empty = view.contentEl.querySelector<HTMLElement>('.rp-plugin-menu-empty')!;
+    expect(initial.every(item => item.hidden)).toBe(true);
+    expect(empty.hidden).toBe(false);
+    settings.hiddenMenuCommands = [];
+    view.updateMenuVisibility();
+    expect(items().every((item, index) => !item.hidden && item === initial[index])).toBe(true);
+    expect(empty.hidden).toBe(true);
   });
 
   it('renders localized labels in Russian', async () => {

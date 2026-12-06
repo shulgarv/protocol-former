@@ -44,9 +44,11 @@
     "useSidebarRunner": "Run protocols in the right sidebar",
     "useSidebarRunnerDesc": "Open every protocol run as a new transient right-sidebar session instead of a floating panel.",
     "menuButtonScale": "Menu button size",
-    "menuButtonScaleDesc": "Set the size of the buttons in the Protocol Former menu. 100% is the default size.",
+    "menuButtonScaleDesc": "From 10 to 200%. Use the slider or enter a number; 100% is the default size.",
     "sidebarButtonScale": "Sidebar runner button size",
-    "sidebarButtonScaleDesc": "Set the size of the answer and action buttons in the sidebar. Does not affect the floating runner.",
+    "sidebarButtonScaleDesc": "From 10 to 200%. Changes the size of answer and action buttons only in the sidebar.",
+    "menuVisibility": "Protocol Former menu items",
+    "menuVisibilityDesc": "Uncheck items you want to hide. Their commands are still available in the Obsidian command palette.",
     "newline": "Newline (default)",
     "space": "Space",
     "protocolHeading": "Protocol",
@@ -440,7 +442,8 @@
     "createSnippet": "Create snippet from selection",
     "openSnippetManager": "Open snippet manager",
     "openCommunityLibrary": "Open community library",
-    "exportProtocolPackage": "Export protocol as library package"
+    "exportProtocolPackage": "Export protocol as library package",
+    "empty": "All menu items are hidden. Turn them back on under Protocol Former settings → Protocol Former menu items."
   },
   "snippetPreview": {
     "showCustomAria": "Show custom value for {label}"

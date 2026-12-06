@@ -3,6 +3,7 @@ import type { App } from 'obsidian';
 import { PluginSettingTab, Setting, Notice } from 'obsidian';
 import type RadiProtocolPlugin from './main';
 import { FolderSuggest } from './views/folder-suggest';
+import { getHiddenMenuCommands, PLUGIN_MENU_ACTIONS, type PluginMenuCommandId } from './views/plugin-menu-actions';
 import { DONATE_WALLETS } from './donate/wallets';
 import { normalizeProtocolFolderPath } from './protocol/protocol-file-resolver';
 import { assertNoTraversal } from './library/library-paths';
@@ -26,12 +27,14 @@ export interface InlineRunnerLayout {
   height?: number;
 }
 
-const BUTTON_SCALES = [75, 85, 100, 115, 125] as const;
+const MIN_BUTTON_SCALE = 10;
+const MAX_BUTTON_SCALE = 200;
 const DEFAULT_BUTTON_SCALE = 100;
 export type ButtonScaleSetting = 'menuButtonScale' | 'sidebarButtonScale';
 
 function normalizeButtonScale(value: unknown): number {
-  return BUTTON_SCALES.find(scale => scale === value) ?? DEFAULT_BUTTON_SCALE;
+  return typeof value === 'number' && Number.isInteger(value) && value >= MIN_BUTTON_SCALE && value <= MAX_BUTTON_SCALE
+    ? value : DEFAULT_BUTTON_SCALE;
 }
 
 export function applyButtonScale(el: HTMLElement, value: unknown): void {
@@ -52,6 +55,8 @@ export interface RadiProtocolSettings {
   /** Percentage of the default button size, independent for the two sidebar views. */
   menuButtonScale?: number;
   sidebarButtonScale?: number;
+  /** Hidden only in the plugin menu, not in the palette. Missing = all visible. */
+  hiddenMenuCommands?: PluginMenuCommandId[];
   /** Show the session-only conclusion scratchpad in the runner. Absent = enabled. */
   enableRunnerDraft?: boolean;
   /** Start each runner session with the keyboard hint row visible. Absent = enabled. */
@@ -253,6 +258,7 @@ export class RadiProtocolSettingsTab extends PluginSettingTab {
       });
 
     this.renderRunnerKeyReference(containerEl);
+    this.renderMenuVisibility(containerEl);
 
     // Group 1.5 — Typed text expansion (the Substitutions / Text Snippets replacement)
     new Setting(containerEl).setName(t('settings.expansionHeading')).setHeading();
@@ -693,19 +699,70 @@ export class RadiProtocolSettingsTab extends PluginSettingTab {
   }
 
   private addButtonScaleSetting(containerEl: HTMLElement, key: ButtonScaleSetting, name: string, desc: string): void {
-    new Setting(containerEl)
-      .setName(name)
-      .setDesc(desc)
-      .addDropdown(drop => {
-        drop.selectEl.setAttribute('aria-label', name);
-        for (const scale of BUTTON_SCALES) drop.addOption(String(scale), `${scale}%`);
-        drop.setValue(String(normalizeButtonScale(this.plugin.settings[key])))
-          .onChange(async value => {
-            this.plugin.settings[key] = normalizeButtonScale(Number(value));
-            this.plugin.refreshButtonScale(key);
-            await this.plugin.saveSettings();
-          });
+    const setting = new Setting(containerEl).setName(name).setDesc(desc);
+    const controls = setting.controlEl.createDiv({ cls: 'rp-button-scale-controls' });
+    const attr = {
+      min: String(MIN_BUTTON_SCALE), max: String(MAX_BUTTON_SCALE), step: '1', 'aria-label': name,
+    };
+    const slider = controls.createEl('input', { type: 'range', attr });
+    const number = controls.createEl('input', { type: 'number', attr });
+    controls.createEl('span', { text: '%', attr: { 'aria-hidden': 'true' } });
+
+    const sync = (value: number) => {
+      slider.value = number.value = String(value);
+    };
+    const commit = (value: number) => {
+      sync(value);
+      this.plugin.refreshButtonScale(key, value);
+      if (value === this.plugin.settings[key]) return;
+      this.plugin.settings[key] = value;
+      void this.plugin.saveSettings();
+    };
+    const commitNumber = () => {
+      const raw = number.value.trim();
+      const value = Number(raw);
+      if (!raw || !Number.isFinite(value)) {
+        sync(normalizeButtonScale(this.plugin.settings[key]));
+        return;
+      }
+      commit(Math.min(MAX_BUTTON_SCALE, Math.max(MIN_BUTTON_SCALE, Math.round(value))));
+    };
+    sync(normalizeButtonScale(this.plugin.settings[key]));
+    // Preview while dragging without writing a settings file for every pixel.
+    slider.addEventListener('input', () => {
+      number.value = slider.value;
+      this.plugin.refreshButtonScale(key, Number(slider.value));
+    });
+    slider.addEventListener('change', () => commit(Number(slider.value)));
+    number.addEventListener('change', commitNumber);
+    number.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter' || event.isComposing) return;
+      event.preventDefault();
+      commitNumber();
+    });
+  }
+
+  private renderMenuVisibility(containerEl: HTMLElement): void {
+    const t = (key: string) => this.plugin.i18n.t(key);
+    const details = containerEl.createEl('details', { cls: 'rp-menu-visibility' });
+    details.createEl('summary', { text: t('settings.menuVisibility') });
+    details.createEl('p', { text: t('settings.menuVisibilityDesc') });
+    const list = details.createDiv({ cls: 'rp-menu-visibility-list' });
+    const hidden = new Set(getHiddenMenuCommands(this.plugin.settings.hiddenMenuCommands));
+    for (const { commandId, labelKey } of PLUGIN_MENU_ACTIONS) {
+      const label = list.createEl('label');
+      const checkbox = label.createEl('input', { type: 'checkbox' });
+      label.createEl('span', { text: t(labelKey) });
+      checkbox.checked = !hidden.has(commandId);
+      checkbox.addEventListener('change', () => {
+        const next = new Set(getHiddenMenuCommands(this.plugin.settings.hiddenMenuCommands));
+        if (checkbox.checked) next.delete(commandId);
+        else next.add(commandId);
+        this.plugin.settings.hiddenMenuCommands = [...next];
+        this.plugin.refreshMenuVisibility();
+        void this.plugin.saveSettings();
       });
+    }
   }
 
   /** Inline cheat sheet opened from the same place as the visibility toggle. */

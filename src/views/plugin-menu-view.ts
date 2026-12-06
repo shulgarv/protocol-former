@@ -6,6 +6,7 @@
 import { ItemView, WorkspaceLeaf, setIcon } from 'obsidian';
 import type RadiProtocolPlugin from '../main';
 import { applyButtonScale } from '../settings';
+import { getHiddenMenuCommands, PLUGIN_MENU_ACTIONS, type PluginMenuCommandId } from './plugin-menu-actions';
 
 export const PLUGIN_MENU_VIEW_TYPE = 'radiprotocol-plugin-menu';
 
@@ -18,23 +19,6 @@ interface CommandRegistry {
   executeCommandById(commandId: string): void;
 }
 
-interface PluginMenuAction {
-  /** Fully-qualified command id (`<plugin-id>:<command-id>`). */
-  commandId: string;
-  icon: string;
-  labelKey: string;
-}
-
-const PLUGIN_MENU_ACTIONS: PluginMenuAction[] = [
-  { commandId: 'radiprotocol:run-protocol-inline', icon: 'play', labelKey: 'pluginMenu.runProtocol' },
-  { commandId: 'radiprotocol:start-from-node', icon: 'list-start', labelKey: 'pluginMenu.startFromNode' },
-  { commandId: 'radiprotocol:open-protocol-editor', icon: 'workflow', labelKey: 'pluginMenu.openProtocolEditor' },
-  { commandId: 'radiprotocol:insert-snippet', icon: 'text-cursor-input', labelKey: 'pluginMenu.insertSnippet' },
-  { commandId: 'radiprotocol:create-snippet', icon: 'scissors', labelKey: 'pluginMenu.createSnippet' },
-  { commandId: 'radiprotocol:open-snippet-manager', icon: 'folder-open', labelKey: 'pluginMenu.openSnippetManager' },
-  { commandId: 'radiprotocol:open-community-library', icon: 'library', labelKey: 'pluginMenu.openCommunityLibrary' },
-  { commandId: 'radiprotocol:export-protocol-as-library-package', icon: 'upload', labelKey: 'pluginMenu.exportProtocolPackage' },
-];
 
 /**
  * Persistent right-sidebar menu shell. Unlike the transient sidebar runner,
@@ -44,6 +28,8 @@ const PLUGIN_MENU_ACTIONS: PluginMenuAction[] = [
  */
 export class PluginMenuView extends ItemView {
   private readonly plugin: RadiProtocolPlugin;
+  private readonly items = new Map<PluginMenuCommandId, HTMLButtonElement>();
+  private emptyEl: HTMLElement | null = null;
 
   constructor(leaf: WorkspaceLeaf, plugin: RadiProtocolPlugin) {
     super(leaf);
@@ -63,16 +49,45 @@ export class PluginMenuView extends ItemView {
   }
 
   focusForKeyboard(): void {
-    this.contentEl.querySelector<HTMLButtonElement>('.rp-plugin-menu-item')?.focus();
+    (this.visibleItems()[0] ?? this.emptyEl)?.focus();
   }
 
-  updateButtonScale(): void {
-    applyButtonScale(this.contentEl, this.plugin.settings.menuButtonScale);
+  updateButtonScale(value = this.plugin.settings.menuButtonScale): void {
+    applyButtonScale(this.contentEl, value);
+  }
+
+  updateMenuVisibility(): void {
+    const hidden = new Set(getHiddenMenuCommands(this.plugin.settings.hiddenMenuCommands));
+    const focused = this.contentEl.ownerDocument?.activeElement;
+    for (const [command, item] of this.items) item.hidden = hidden.has(command);
+    if (this.emptyEl) this.emptyEl.hidden = this.visibleItems().length !== 0;
+    // Keep Settings (or the editor) focused. Move focus only if the focused
+    // menu item or empty state just became invisible.
+    if ((this.emptyEl?.hidden && focused === this.emptyEl)
+      || Array.from(this.items.values()).some(item => item === focused && item.hidden)) this.focusForKeyboard();
+  }
+
+  private visibleItems(): HTMLButtonElement[] {
+    return Array.from(this.items.values()).filter(item => !item.hidden);
+  }
+
+  private moveFocus(event: KeyboardEvent, from: HTMLButtonElement): void {
+    // Tab/Shift+Tab retain native order and can leave the sidebar. The letter
+    // aliases only apply to menu buttons and use physical keys like the runner.
+    if (event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    const step = event.code === 'KeyJ' ? 1 : event.code === 'KeyH' ? -1 : 0;
+    if (!step) return;
+    const items = this.visibleItems();
+    const index = items.indexOf(from);
+    if (index < 0) return;
+    event.preventDefault();
+    items[(index + step + items.length) % items.length]?.focus();
   }
 
   async onOpen(): Promise<void> {
     const t = this.plugin.i18n.t.bind(this.plugin.i18n);
     this.contentEl.empty();
+    this.items.clear();
     this.contentEl.addClass('rp-plugin-menu-view');
     this.updateButtonScale();
 
@@ -90,14 +105,22 @@ export class PluginMenuView extends ItemView {
       const iconEl = item.createEl('span', { cls: 'rp-plugin-menu-item-icon' });
       setIcon(iconEl, action.icon);
       item.createEl('span', { cls: 'rp-plugin-menu-item-label', text: t(action.labelKey) });
-      this.registerDomEvent(item, 'click', () => {
+      this.items.set(action.commandId, item);
+      item.addEventListener('keydown', (event) => this.moveFocus(event, item));
+      item.addEventListener('click', () => {
         (this.app as unknown as { commands: CommandRegistry }).commands.executeCommandById(action.commandId);
       });
     }
+    this.emptyEl = list.createEl('p', {
+      cls: 'rp-plugin-menu-empty', attr: { tabindex: '-1' }, text: t('pluginMenu.empty'),
+    });
+    this.updateMenuVisibility();
   }
 
   async onClose(): Promise<void> {
     this.contentEl.removeClass('rp-plugin-menu-view');
     this.contentEl.empty();
+    this.items.clear();
+    this.emptyEl = null;
   }
 }
