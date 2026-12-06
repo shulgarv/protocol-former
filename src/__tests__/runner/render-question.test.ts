@@ -324,7 +324,7 @@ describe('shared question branch renderer', () => {
     expect(findByClass(actionZone, 'rp-free-text-answer-error')).toHaveLength(0);
   });
 
-  it('submits once per click or Shift+Enter, leaves plain Enter untouched, and binds one listener per event', () => {
+  it('submits once per click or Shift+Enter and leaves plain Enter untouched', () => {
     const runtimeGraph = graphFrom([
       baseNode('q', 'question'),
       baseNode('free', 'answer', { answerText: 'Describe', freeText: true }),
@@ -337,11 +337,10 @@ describe('shared question branch renderer', () => {
     const submit = findByClass(actionZone, 'rp-free-text-answer-submit')[0]!;
     textarea.value = 'submitted';
 
-    // Two input listeners: the draft sync plus the text-expansion adapter.
-    // One keydown listener: the legacy submit alias. Hotkey phrases are inserted
-    // by the plugin command, not by a listener on the field.
+    // Both the draft sync and the expansion adapter listen for input. The
+    // submit handler and the expansion adapter's Backspace handler share keydown.
     expect(textarea._listeners.get('input')).toHaveLength(2);
-    expect(textarea._listeners.get('keydown')).toHaveLength(1);
+    expect(textarea._listeners.get('keydown')).toHaveLength(2);
     expect(submit._listeners.get('click')).toHaveLength(1);
     expect(submit._text).toBe('Submit');
 

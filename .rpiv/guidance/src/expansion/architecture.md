@@ -8,7 +8,7 @@ Substitutions and Text Snippets community plugins without depending on either.
 | File | Role |
 |---|---|
 | `rules.ts` | Pure phrase model: `ExpansionRule { trigger, replacement, mode? }`, validity, default phrases, replacement markers (`$nl$`, `$end$`, escapes), and the one-way reader for the 3.6.21 line format. |
-| `engine.ts` | Pure matching: auto (suffix) and hotkey (whole word) plans in document coordinates. |
+| `engine.ts` | Pure matching: auto (suffix), hotkey (whole word), and inverse auto-replacement plans in document coordinates. |
 | `config.ts` | Process-wide snapshot of the parsed settings, pre-split into `autoRules`, `hotkeyRules`, and `allRules`; read by the adapters at event time. |
 | `textarea.ts` | `attachTextExpansion(textarea)` for auto phrases, plus `expandHotkeyPhrase()` and the ownership set used by the command. |
 | `editor.ts` | `textExpansionExtension()` (auto phrases in CodeMirror) and `expandHotkeyPhraseInEditor()` (hotkey phrase insertion). |
@@ -73,9 +73,19 @@ The legacy keys are deleted and the migrated list is saved once. Fresh installs 
 - The editor hotkey path computes the caret offset *inside the insertion* (`change.caret - change.from`) before
   `offsetToPos`, because the replacement may contain line breaks.
 
+## Backspace after an automatic replacement
+
+- Keep one pending inverse change per textarea or editor state. Only plain Backspace at the post-expansion caret
+  restores the original typed characters, including the final character that triggered expansion. Restore the entire
+  replaced range even if `$end$` placed the caret inside it, and put the caret after the restored trigger.
+- Clear the inverse on intervening edits, caret navigation, focus loss or composition. Manual phrase insertion does
+  not create an inverse. The textarea adapter reuses its guarded `input` notification so owner state stays in sync
+  without re-expanding the restored trigger. The note editor uses a CodeMirror transaction and a local key binding;
+  if there is no eligible inverse, let the regular Backspace handlers run.
+
 ## Editor extension
 
-- Uses only public APIs: `Plugin.registerEditorExtension` plus `EditorView.inputHandler`. Do not reach for
+- Uses only public APIs: `Plugin.registerEditorExtension` plus CodeMirror facets and transactions. Do not reach for
   `app.embedRegistry`, `MarkdownScrollableEditView`, or other internals.
 - The extension reads `getTextExpansionConfig()` at event time; toggling the feature needs no compartment or
   re-registration.
@@ -112,6 +122,5 @@ Search fields and rename inputs are intentionally excluded: expanding a query wo
 `src/__tests__/expansion/` covers the phrase format and migration (`rules.test.ts`), the matching/planning core
 including the pre-insert coordinates (`engine.test.ts`), the config snapshot and `allRules` derivation
 (`config.test.ts`), the textarea auto/hotkey adapters with a local `FakeTextarea` (`textarea.test.ts`), and the
-editor hotkey path with a single-line `Editor` stand-in (`hotkey-editor.test.ts`). The CodeMirror auto adapter is
-intentionally thin: its logic lives in `engine.ts` plans, so the untested part is only the `view.dispatch` call;
-verify it in a live editor after changing either plan function.
+editor hotkey path with a single-line `Editor` stand-in (`hotkey-editor.test.ts`). The auto editor tests use real
+CodeMirror state and transactions (`editor.test.ts`); also verify Backspace key routing in a live Obsidian editor.

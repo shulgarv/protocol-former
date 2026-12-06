@@ -50,6 +50,12 @@ class FakeTextarea {
 
   focus(): void {}
 
+  pressBackspace(options: { ctrlKey?: boolean; shiftKey?: boolean; isComposing?: boolean } = {}): boolean {
+    const event = Object.assign(new Event('keydown', { cancelable: true }), { key: 'Backspace', ...options });
+    this.dispatchEvent(event);
+    return event.defaultPrevented;
+  }
+
   /** Simulates typing `text` at the caret plus the browser's `input` event. */
   type(text: string, options: { inputType?: string; isComposing?: boolean } = {}): void {
     const start = this.selectionStart ?? 0;
@@ -156,6 +162,85 @@ describe('textarea expansion — auto mode', () => {
     attach(textarea);
     textarea.type('-->');
     expect(textarea.value).toBe('-->');
+  });
+});
+
+describe('textarea expansion — Backspace', () => {
+  beforeEach(() => {
+    setTextExpansionConfig({ enabled: true, autoRules: [
+      { trigger: 'ху', replacement: 'HU' },
+      { trigger: ';form', replacement: 'first$end$$nl$last' },
+    ] });
+  });
+
+  it('restores the trigger exactly once and lets the user finish the word', () => {
+    const textarea = new FakeTextarea();
+    attach(textarea);
+    textarea.type('х');
+    textarea.type('у');
+    expect(textarea.value).toBe('HU');
+    expect(textarea.pressBackspace()).toBe(true);
+    expect(textarea.value).toBe('ху');
+    expect(textarea.selectionStart).toBe(2);
+    expect(textarea.pressBackspace()).toBe(false);
+    textarea.type('ж');
+    textarea.type('е');
+    expect(textarea.value).toBe('хуже');
+  });
+
+  it('restores the entire multiline insertion from its internal caret and notifies the owner', () => {
+    const textarea = new FakeTextarea();
+    attach(textarea);
+    textarea.value = 'до после';
+    textarea.setSelectionRange(3, 3);
+    textarea.type(';form');
+    expect(textarea.value).toBe('до first\nlastпосле');
+    expect(textarea.selectionStart).toBe(8);
+    const seen: string[] = [];
+    textarea.addEventListener('input', () => seen.push(textarea.value));
+    expect(textarea.pressBackspace()).toBe(true);
+    expect(textarea.value).toBe('до ;formпосле');
+    expect(textarea.selectionStart).toBe(8);
+    expect(seen).toEqual(['до ;formпосле']);
+  });
+
+  it.each(['edit', 'paste', 'blur', 'pointerdown', 'compositionstart', 'selection', 'external value', 'detach', 'hotkey'])(
+    'does not restore a previous replacement after %s', (action) => {
+      const textarea = new FakeTextarea();
+      const detach = attach(textarea);
+      textarea.type('ху');
+      if (action === 'edit') textarea.type('x');
+      if (action === 'paste') textarea.type('x', { inputType: 'insertFromPaste' });
+      if (action === 'selection') textarea.setSelectionRange(0, 2);
+      if (action === 'external value') textarea.value = 'HU!';
+      if (action === 'detach') detach();
+      if (action === 'hotkey') {
+        expect(expand(textarea, [{ trigger: 'HU', replacement: 'HU', mode: 'hotkey' }])).toBe(true);
+      }
+      if (['blur', 'pointerdown', 'compositionstart'].includes(action)) textarea.dispatchEvent(new Event(action));
+      if (action === 'edit' || action === 'paste') textarea.setSelectionRange(2, 2);
+      const value = textarea.value;
+      expect(textarea.pressBackspace()).toBe(false);
+      expect(textarea.value).toBe(value);
+    },
+  );
+
+  it.each([{ ctrlKey: true }, { shiftKey: true }, { isComposing: true }])(
+    'does not intercept a modified or composing Backspace (%j)', (options) => {
+      const textarea = new FakeTextarea();
+      attach(textarea);
+      textarea.type('ху');
+      expect(textarea.pressBackspace(options)).toBe(false);
+      expect(textarea.value).toBe('HU');
+    },
+  );
+
+  it('does not interfere when the replacement leaves the text and caret unchanged', () => {
+    const textarea = new FakeTextarea();
+    setTextExpansionConfig({ enabled: true, autoRules: [{ trigger: 'ху', replacement: 'ху' }] });
+    attach(textarea);
+    textarea.type('ху');
+    expect(textarea.pressBackspace()).toBe(false);
   });
 });
 

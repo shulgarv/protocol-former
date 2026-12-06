@@ -21,6 +21,7 @@ import { getTextExpansionConfig } from './config';
 import {
   maxTriggerLength,
   planAutoExpansion,
+  planExpansionUndo,
   planWordExpansion,
   type ExpansionChange,
 } from './engine';
@@ -32,6 +33,8 @@ const INSERT_TEXT = 'insertText';
 const attachedTextareas = new WeakSet<HTMLTextAreaElement>();
 /** Guards the synthetic `input` event from being treated as a fresh keystroke. */
 const applyingTextareas = new WeakSet<HTMLTextAreaElement>();
+/** One local Backspace action for the latest auto replacement in a field. */
+const pendingUndo = new WeakMap<HTMLTextAreaElement, { change: ExpansionChange; caret: number; value: string }>();
 
 function caretOf(textarea: HTMLTextAreaElement): number | null {
   const start = textarea.selectionStart;
@@ -41,7 +44,7 @@ function caretOf(textarea: HTMLTextAreaElement): number | null {
   return start;
 }
 
-function applyChange(textarea: HTMLTextAreaElement, change: ExpansionChange): void {
+function applyChange(textarea: HTMLTextAreaElement, change: ExpansionChange, undo: ExpansionChange | null = null): void {
   applyingTextareas.add(textarea);
   try {
     const value = textarea.value;
@@ -49,6 +52,8 @@ function applyChange(textarea: HTMLTextAreaElement, change: ExpansionChange): vo
     if (typeof textarea.setSelectionRange === 'function') {
       textarea.setSelectionRange(change.caret, change.caret);
     }
+    if (undo === null) pendingUndo.delete(textarea);
+    else pendingUndo.set(textarea, { change: undo, caret: change.caret, value: textarea.value });
     // Let the component that owns this field observe the new value through its
     // normal `input` handler instead of duplicating its state update here.
     textarea.dispatchEvent(new Event('input', { bubbles: true }));
@@ -91,8 +96,21 @@ export function expandHotkeyPhrase(
  * listeners.
  */
 export function attachTextExpansion(textarea: HTMLTextAreaElement): () => void {
+  const clearUndo = (): void => { pendingUndo.delete(textarea); };
+  const onKeyDown = (event: KeyboardEvent): void => {
+    const undo = pendingUndo.get(textarea);
+    if (undo === undefined) return;
+    clearUndo();
+    if (event.key !== 'Backspace' || event.defaultPrevented || event.isComposing
+      || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey
+      || textarea.readOnly || textarea.disabled || !getTextExpansionConfig().enabled
+      || caretOf(textarea) !== undo.caret || textarea.value !== undo.value) return;
+    event.preventDefault();
+    applyChange(textarea, undo.change);
+  };
   const onInput = (event: Event): void => {
     if (applyingTextareas.has(textarea)) return;
+    clearUndo();
     const config = getTextExpansionConfig();
     if (!config.enabled || config.autoRules.length === 0) return;
 
@@ -113,14 +131,24 @@ export function attachTextExpansion(textarea: HTMLTextAreaElement): () => void {
     const change = planAutoExpansion(before, caret, config.autoRules);
     if (change === null) return;
 
-    applyChange(textarea, change);
+    const original = textarea.value.slice(change.from, change.to);
+    applyChange(textarea, change, planExpansionUndo(change, original));
   };
 
   attachedTextareas.add(textarea);
   textarea.addEventListener('input', onInput);
+  textarea.addEventListener('keydown', onKeyDown);
+  textarea.addEventListener('blur', clearUndo);
+  textarea.addEventListener('pointerdown', clearUndo);
+  textarea.addEventListener('compositionstart', clearUndo);
 
   return () => {
+    clearUndo();
     attachedTextareas.delete(textarea);
     textarea.removeEventListener('input', onInput);
+    textarea.removeEventListener('keydown', onKeyDown);
+    textarea.removeEventListener('blur', clearUndo);
+    textarea.removeEventListener('pointerdown', clearUndo);
+    textarea.removeEventListener('compositionstart', clearUndo);
   };
 }

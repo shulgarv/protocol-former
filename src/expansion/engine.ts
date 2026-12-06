@@ -33,6 +33,13 @@ export interface ExpansionChange {
   caret: number;
 }
 
+/** Restore exactly what was typed, in post-expansion coordinates. */
+export function planExpansionUndo(change: ExpansionChange, original: string): ExpansionChange | null {
+  const caret = change.from + original.length;
+  if (change.insert === original && change.caret === caret) return null;
+  return { from: change.from, to: change.from + change.insert.length, insert: original, caret };
+}
+
 function toMatch(rule: ExpansionRule): ExpansionMatch {
   const resolved = resolveExpansion(rule.replacement);
   return {

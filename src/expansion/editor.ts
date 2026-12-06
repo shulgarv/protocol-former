@@ -3,23 +3,36 @@
 // note editor.
 //
 // `Plugin.registerEditorExtension` is a public API and the editor is CM6, so
-// this needs no internals: one input handler covers the auto phrases. Hotkey
-// phrases are inserted by the plugin command through `expandHotkeyPhraseInEditor`
+// this needs no internals: an input handler expands auto phrases and Backspace
+// can restore the last one. Hotkey phrases are inserted by the plugin command
+// through `expandHotkeyPhraseInEditor`
 // below, because the command is user-invoked rather than a keystroke the editor
 // should capture. Both paths read the current settings snapshot at event time,
 // so toggling the feature needs no reconfiguration.
 
 import type { Editor } from 'obsidian';
-import type { Extension } from '@codemirror/state';
-import { EditorView } from '@codemirror/view';
+import { Annotation, Prec, StateField, type Extension } from '@codemirror/state';
+import { EditorView, keymap } from '@codemirror/view';
 import { getTextExpansionConfig } from './config';
 import {
   maxTriggerLength,
   planAutoInsert,
+  planExpansionUndo,
   planWordExpansion,
   type ExpansionChange,
 } from './engine';
 import type { ExpansionRule } from './rules';
+
+const expansionUndo = Annotation.define<ExpansionChange | null>();
+const pendingUndo = StateField.define<ExpansionChange | null>({
+  create: () => null,
+  update(previous, transaction) {
+    const undo = transaction.annotation(expansionUndo);
+    if (undo !== undefined) return undo;
+    if (transaction.docChanged || !transaction.startState.selection.eq(transaction.newSelection)) return null;
+    return previous;
+  },
+});
 
 function autoRulesOrNull(): ExpansionRule[] | null {
   const config = getTextExpansionConfig();
@@ -27,12 +40,17 @@ function autoRulesOrNull(): ExpansionRule[] | null {
   return config.autoRules;
 }
 
-function dispatchChange(view: EditorView, change: ExpansionChange): void {
+function dispatchChange(view: EditorView, change: ExpansionChange, undo?: ExpansionChange | null): void {
   view.dispatch({
     changes: { from: change.from, to: change.to, insert: change.insert },
     selection: { anchor: change.caret },
-    userEvent: 'input.type',
+    annotations: expansionUndo.of(undo ?? null),
+    userEvent: undo === undefined ? 'input' : 'input.type',
   });
+}
+
+function clearUndo(_event: Event, view: EditorView): void {
+  if (view.state.field(pendingUndo) !== null) view.dispatch({ annotations: expansionUndo.of(null) });
 }
 
 /** Text before `from`, limited to what the longest trigger could match. */
@@ -70,6 +88,17 @@ export function expandHotkeyPhraseInEditor(
 
 export function textExpansionExtension(): Extension {
   return [
+    pendingUndo,
+    EditorView.domEventHandlers({ blur: clearUndo, pointerdown: clearUndo, compositionstart: clearUndo }),
+    Prec.high(keymap.of([{
+      key: 'Backspace',
+      run(view) {
+        const undo = view.state.field(pendingUndo);
+        if (undo === null || view.state.readOnly || view.compositionStarted || autoRulesOrNull() === null) return false;
+        dispatchChange(view, undo);
+        return true;
+      },
+    }])),
     EditorView.inputHandler.of((view, from, to, text) => {
       const rules = autoRulesOrNull();
       if (rules === null) return false;
@@ -88,7 +117,10 @@ export function textExpansionExtension(): Extension {
         rules,
       );
       if (change === null) return false;
-      dispatchChange(view, change);
+      // The final keystroke (or a whole committed input) has not yet been
+      // inserted. Restore it together with the trigger prefix already in CM.
+      const original = view.state.sliceDoc(change.from, change.to) + text;
+      dispatchChange(view, change, planExpansionUndo(change, original));
       return true;
     }),
   ];
