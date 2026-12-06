@@ -658,7 +658,6 @@
   min-width: var(--rp-runner-draft-control-height);
   height: var(--rp-runner-draft-control-height);
   padding: 0;
-  font-size: var(--rp-runner-draft-font-size);
 }
 
 .rp-runner-draft-drag {
@@ -670,6 +669,10 @@
   height: auto;
   min-height: var(--rp-runner-draft-control-height);
   padding: 0 calc(var(--size-4-3) * var(--rp-draft-scale, 1));
+}
+
+/* Outrank the host's default button typography without affecting answers. */
+.rp-runner-draft :is(.rp-runner-draft-drag, .rp-runner-draft-delete, .rp-runner-draft-insert) {
   font-size: var(--rp-runner-draft-font-size);
 }
 
