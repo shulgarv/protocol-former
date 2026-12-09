@@ -288,6 +288,7 @@ vi.mock('obsidian', () => {
 
 // Import after the mock is installed.
 import { SnippetFillInModal } from '../../views/snippet-fill-in-modal';
+import { parseMarkdownTemplate, serializeMarkdownTemplate } from '../../snippets/md-template';
 import type { MdTemplateSnippet } from '../../snippets/snippet-model';
 
 const app = {} as never;
@@ -390,10 +391,14 @@ describe('SnippetFillInModal Phase 52 D-05 — unified choice renders as toggle 
     modal.onClose();
   });
 
-  it('joins multiple selected options with override separator " / " (D-02)', async () => {
-    const snippet = makeSnippet([
-      { id: 'f', label: 'F', type: 'choice', options: ['a', 'b'], separator: ' / ' },
+  it.each([
+    { separator: '; ', expected: 'R: a; b' },
+    { separator: ' / ', expected: 'R: a / b' },
+  ])('joins selected options with the saved separator $separator', async ({ separator, expected }) => {
+    const draft = makeSnippet([
+      { id: 'f', label: 'F', type: 'choice', options: ['a', 'b'], separator },
     ]);
+    const snippet = parseMarkdownTemplate(draft.path, serializeMarkdownTemplate(draft), draft.name);
     const modal = new SnippetFillInModal(app, snippet);
     modal.onOpen();
     const buttons = (modal as unknown as { contentEl: MockEl }).contentEl
@@ -405,7 +410,7 @@ describe('SnippetFillInModal Phase 52 D-05 — unified choice renders as toggle 
     );
     confirmBtn.dispatchEvent({ type: 'click' });
     const result = await modal.result;
-    expect(result).toBe('R: a / b');
+    expect(result).toBe(expected);
     modal.onClose();
   });
 

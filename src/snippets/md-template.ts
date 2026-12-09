@@ -147,7 +147,8 @@ function normalizePlaceholders(value: unknown): SnippetPlaceholder[] {
       label: stringValue(item.label) || stringValue(item.id),
       type: item.type === 'choice' ? 'choice' : 'free-text',
       options: Array.isArray(item.options) ? item.options.map(String) : undefined,
-      separator: stringValue(item.separator) || undefined,
+      // The decoded separator is literal text, including any leading or trailing spaces.
+      separator: typeof item.separator === 'string' && item.separator !== '' ? item.separator : undefined,
     }));
 }
 

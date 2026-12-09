@@ -395,6 +395,38 @@ describe('save(Snippet) branching (D-03, D-11)', () => {
     expect(persisted).toContain('hello {{x}}');
   });
 
+  it.each([
+    { separator: '; ', expected: '; ' },
+    { separator: ' / ', expected: ' / ' },
+    { separator: ' ', expected: ' ' },
+    { separator: ';', expected: ';' },
+    { separator: '', expected: undefined },
+    { separator: undefined, expected: undefined },
+  ])('round-trips the choice separator $separator through save and load', async ({ separator, expected }) => {
+    const path = `${ROOT}/choice.md`;
+    const { vault, files } = makeVault({ folders: [ROOT] });
+    const svc = new SnippetService(makeSnippetServiceApp(vault) as never, settings);
+    await svc.save({
+      kind: 'md-template',
+      path,
+      name: 'Choice',
+      template: '{{x}}',
+      placeholders: [{ id: 'x', label: 'X', type: 'choice', options: ['A', 'B'], separator }],
+      validationError: null,
+    });
+
+    if (expected !== undefined) {
+      expect(files[path]).toContain(`\n    separator: ${JSON.stringify(expected)}\n`);
+    } else {
+      expect(files[path]).not.toContain('\n    separator:');
+    }
+    expect(await svc.load(path)).toMatchObject({
+      kind: 'md-template',
+      placeholders: [{ id: 'x', separator: expected }],
+      validationError: null,
+    });
+  });
+
   it('MD save writes raw content verbatim', async () => {
     const p = `${ROOT}/CT/raw.md`;
     const { vault, files } = makeVault({ folders: [ROOT, `${ROOT}/CT`] });
