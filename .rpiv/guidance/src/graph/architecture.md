@@ -75,7 +75,7 @@ const validator = new GraphValidator({
   rootPath: settings.snippetFolderPath,
 });
 ```
-Validation order is part of the contract: early migration errors suppress misleading secondary topology errors, and cycles are accepted only when a looped question is on the cycle path.
+Validation order is part of the contract: early migration errors suppress misleading secondary topology errors. Reachability uses the full graph. The cycle pass excludes looped questions and their incident edges, then walks every remaining component; any cycle there is unintentional. The pass sorts copies of neighbor lists by node ID for stable diagnostics without changing authored branch order.
 
 ## Architectural Boundaries
 - Keep graph code pure and mutation-free; inject vault probes and translators instead of importing Obsidian.

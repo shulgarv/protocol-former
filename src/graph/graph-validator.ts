@@ -94,8 +94,7 @@ export class GraphValidator {
       errors.push(this.t('graphValidator.unreachableNodes', { count: String(unreachable.length), nodeList }));
     }
 
-    // Check 4: Unintentional cycles — three-color DFS
-    // Phase 43 D-09 — A cycle is unintentional if it does NOT pass through a looped question.
+    // Check 4: Unintentional cycles — DFS on the subgraph without looped questions.
     const cycleErrors = this.detectUnintentionalCycles(graph, startNodeId);
     errors.push(...cycleErrors);
 
@@ -197,17 +196,16 @@ export class GraphValidator {
   }
 
   /**
-   * Three-color DFS cycle detection.
-   * Colors: white (unvisited) | gray (in current DFS path) | black (fully processed)
-   * A back-edge (gray → gray) indicates a cycle.
-   * Phase 43 D-09 — Cycles that pass through a looped question are intentional and NOT reported as errors.
+   * A cycle is unintentional iff it still exists after excluding looped questions.
+   * Find back-edges (gray → gray) in that subgraph; filtering only the back-edges
+   * after walking through looped questions can hide a separate forbidden cycle.
    */
   private detectUnintentionalCycles(graph: ProtocolGraph, startNodeId: string): string[] {
     const errors: string[] = [];
     const color = new Map<string, 'white' | 'gray' | 'black'>();
 
-    // Initialize all nodes as white
-    for (const [id] of graph.nodes) {
+    for (const [id, node] of graph.nodes) {
+      if (node.kind === 'question' && node.loop === true) continue;
       color.set(id, 'white');
     }
 
@@ -216,45 +214,33 @@ export class GraphValidator {
       pathStack.push(nodeId);
 
       const neighbors = graph.adjacency.get(nodeId) ?? [];
-      for (const neighborId of neighbors) {
+      // Stabilize the reported path without changing authored branch order.
+      for (const neighborId of [...neighbors].sort()) {
         const neighborColor = color.get(neighborId);
 
         if (neighborColor === 'gray') {
-          // Back-edge found — determine if this cycle passes through a looped question (Phase 43 D-09)
           const cycleStart = pathStack.indexOf(neighborId);
-          const cycleNodes = pathStack.slice(cycleStart);
-
-          // Phase 43 D-09 — an intentional cycle now passes through a looped question
-          // (previously through loop-end). Variable name updated accordingly.
-          const passesViaLoopNode = cycleNodes.some(id => {
-            const n = graph.nodes.get(id);
-            return n?.kind === 'question' && n.loop === true;
-          });
-
-          if (!passesViaLoopNode) {
-            const cycleLabel = cycleNodes
-              .map(id => {
-                const n = graph.nodes.get(id);
-                return n ? `"${this.nodeLabel(n)}"` : `"${id}"`;
-              })
-              .join(' → ');
-            errors.push(this.t('graphValidator.unintentionalCycle', { cycleLabel }));
-          }
+          const cycleLabel = pathStack.slice(cycleStart)
+            .map(id => {
+              const n = graph.nodes.get(id);
+              return n ? `"${this.nodeLabel(n)}"` : `"${id}"`;
+            })
+            .join(' → ');
+          errors.push(this.t('graphValidator.unintentionalCycle', { cycleLabel }));
         } else if (neighborColor === 'white') {
           dfs(neighborId, pathStack);
         }
-        // black = already fully processed, skip
+        // Black and excluded nodes have no work in this traversal.
       }
 
       pathStack.pop();
       color.set(nodeId, 'black');
     };
 
-    // Start DFS from the start node; also visit any unreachable nodes
-    // to catch cycles in disconnected subgraphs
+    // Other roots may be disconnected or only reachable via a looped question.
     dfs(startNodeId, []);
-    for (const [id] of graph.nodes) {
-      if (color.get(id) === 'white') {
+    for (const [id, state] of color) {
+      if (state === 'white') {
         dfs(id, []);
       }
     }

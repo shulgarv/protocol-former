@@ -4,6 +4,9 @@ import * as path from 'node:path';
 import { CanvasParser } from './helpers/canvas-parser';
 import { GraphValidator } from '../graph/graph-validator';
 import type { AnswerNode, ProtocolGraph, RPNode } from '../graph/graph-model';
+import { orderedOutgoingEdges } from '../graph/edge-order';
+import { createEmptyProtocolDocument, type ProtocolEdgeRecord } from '../protocol/protocol-document';
+import { ProtocolDocumentParser } from '../protocol/protocol-document-parser';
 
 const fixturesDir = path.join(__dirname, 'fixtures');
 
@@ -210,6 +213,78 @@ describe('GraphValidator', () => {
   // в describe 'GraphValidator — Phase 43' ниже.
   // Сам describe-блок loop validation удалён: единственный его тест переформулирован в
   // MIGRATE-01 (legacy → migration-error) в Phase 43-тестах ниже.
+});
+
+describe('GraphValidator — cycle topology in .rp.json', () => {
+  function edge(fromNodeId: string, toNodeId: string, isLoopExit?: boolean): ProtocolEdgeRecord {
+    return { id: `${fromNodeId}-${toNodeId}`, fromNodeId, toNodeId, isLoopExit };
+  }
+
+  function parseGraph(edges: ProtocolEdgeRecord[], loops: string[] = []) {
+    const doc = createEmptyProtocolDocument('cycle-test', 'Cycle test', new Date(0), 'Start');
+    const ids = new Set(edges.flatMap(e => [e.fromNodeId, e.toNodeId]));
+    for (const id of [...ids].sort()) {
+      if (id === 'Start') continue;
+      doc.nodes.push({ id, x: 0, y: 0, width: 100, height: 60,
+        kind: id === 'Exit' ? 'text-block' : 'question',
+        fields: id === 'Exit' ? { content: 'Done' } : { questionText: id, loop: loops.includes(id) },
+      });
+    }
+    doc.edges = edges;
+    const result = new ProtocolDocumentParser().parse(JSON.stringify(doc), 'cycle-test.rp.json');
+    if (!result.success) throw new Error(result.error);
+    return result.graph;
+  }
+
+  const loopEdges = [edge('L', 'B'), edge('B', 'A'), edge('L', 'Exit', true)];
+  const nestedLoopEdges = [
+    edge('Start', 'Outer'), edge('Outer', 'Inner'), edge('Outer', 'Exit', true),
+    edge('Inner', 'Body'), edge('Body', 'Inner'), edge('Inner', 'Outer', true),
+  ];
+  const cycleThroughAB = expect.stringContaining('Unintentional cycle detected: "A" → "B".');
+
+  it.each([['L', 'B'], ['B', 'L']])('rejects the bypass cycle with A → %s before A → %s', (first, second) => {
+    const graph = parseGraph([edge('Start', 'A'), edge('A', first), edge('A', second), ...loopEdges], ['L']);
+    expect(new GraphValidator().validate(graph)).toEqual([cycleThroughAB]);
+  });
+
+  it('accepts the same graph without the bypass', () => {
+    const graph = parseGraph([edge('Start', 'A'), edge('A', 'L'), ...loopEdges], ['L']);
+    expect(new GraphValidator().validate(graph)).toEqual([]);
+  });
+
+  it('accepts cycles mediated by nested loop questions', () => {
+    expect(new GraphValidator().validate(parseGraph(nestedLoopEdges, ['Outer', 'Inner']))).toEqual([]);
+  });
+
+  it('rejects a cycle reachable from Start only through a loop question', () => {
+    const graph = parseGraph([...nestedLoopEdges, edge('Body', 'Tail'), edge('Tail', 'Body')], ['Outer', 'Inner']);
+    expect(new GraphValidator().validate(graph)).toEqual([
+      expect.stringContaining('Unintentional cycle detected: "Body" → "Tail".'),
+    ]);
+  });
+
+  it('reports both reachability and a cycle in a disconnected component', () => {
+    const graph = parseGraph([edge('Start', 'Exit'), edge('A', 'L'), edge('A', 'B'), ...loopEdges], ['L']);
+    expect(new GraphValidator().validate(graph)).toEqual([
+      expect.stringContaining('3 unreachable node(s)'), cycleThroughAB,
+    ]);
+  });
+
+  it('reports the same cycle without mutating authored branch order', () => {
+    const validator = new GraphValidator();
+    const diagnostics = [['C', 'B'], ['B', 'C']].map(order => {
+      const edges = [edge('Start', 'A'), ...order.map(id => edge('A', id)), edge('B', 'C'), edge('C', 'A')];
+      const graph = parseGraph(edges);
+      const errors = validator.validate(graph);
+      expect(graph.edges.map(e => e.id)).toEqual(edges.map(e => e.id));
+      expect(graph.adjacency.get('A')).toEqual(order);
+      expect(orderedOutgoingEdges(graph, 'A').map(e => e.toNodeId)).toEqual(order);
+      return errors;
+    });
+    expect(diagnostics[0]).toEqual([expect.stringContaining('Unintentional cycle detected:')]);
+    expect(diagnostics[1]).toEqual(diagnostics[0]);
+  });
 });
 
 describe('GraphValidator — Phase 31: mixed and snippet-only question branches', () => {
