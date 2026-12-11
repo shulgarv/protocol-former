@@ -13,6 +13,7 @@
 //   - insertAtCursor and PH_COLOR are module-local helpers (not exported).
 
 import type { MdTemplateSnippet, SnippetPlaceholder } from '../snippets/snippet-model';
+import { tokenizeMdTemplate } from '../snippets/snippet-model';
 import { defaultT, type Translator } from '../i18n';
 
 // --- Module-local helpers (copied verbatim from legacy snippet-manager-view.ts) ---
@@ -356,15 +357,8 @@ export function mountChipEditor(
 
     on(removeBtn, 'click', (e: MouseEvent) => {
       e.stopPropagation();
-      const removedId = ph.id;
       draft.placeholders.splice(index, 1);
-      const isOrphaned = draft.template.includes(`{{${removedId}}}`);
       renderPlaceholderList();
-      if (isOrphaned) {
-        const orphanBadge = placeholderList.createDiv({ cls: 'rp-placeholder-orphan-badge' });
-        orphanBadge.setAttribute('role', 'alert');
-        orphanBadge.textContent = t('snippetEditor.orphanBadge', { id: removedId });
-      }
       onChange();
     });
   }
@@ -505,14 +499,16 @@ export function mountChipEditor(
 
 function refreshOrphanBadges(draft: EditableTemplateSnippet, container: HTMLElement, t: Translator = defaultT): void {
   container.querySelectorAll('.rp-placeholder-orphan-badge').forEach(el => el.remove());
-  const templateText = draft.template;
   const activeIds = new Set(draft.placeholders.map(p => p.id));
-  const usedTokens = Array.from(templateText.matchAll(/\{\{([^}]+)\}\}/g)).map(m => m[1]);
-  for (const token of usedTokens) {
-    if (token && !activeIds.has(token)) {
-      const badge = container.createDiv({ cls: 'rp-placeholder-orphan-badge' });
-      badge.setAttribute('role', 'alert');
-      badge.textContent = t('snippetEditor.orphanBadge', { id: token });
+  const missingIds = new Set<string>();
+  for (const segment of tokenizeMdTemplate(draft.template)) {
+    if (segment.kind === 'placeholder' && !activeIds.has(segment.id)) {
+      missingIds.add(segment.id);
     }
+  }
+  for (const id of missingIds) {
+    const badge = container.createDiv({ cls: 'rp-placeholder-orphan-badge' });
+    badge.setAttribute('role', 'alert');
+    badge.textContent = t('snippetEditor.orphanBadge', { id });
   }
 }

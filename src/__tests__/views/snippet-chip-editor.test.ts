@@ -275,6 +275,23 @@ function makeDraft(placeholders: MdTemplateSnippet['placeholders'] = []): MdTemp
   };
 }
 
+describe('snippet-chip-editor orphan warnings', () => {
+  it('recognizes padded Cyrillic IDs and warns once per missing ID after deletion', () => {
+    const draft = makeDraft([{ id: 'размер', label: 'Размер', type: 'free-text' }]);
+    draft.template = '{{ размер }} / {{размер}}';
+    const container = makeEl('div');
+    mountChipEditor(container as unknown as HTMLElement, draft, vi.fn());
+    expect(container.querySelectorAll('.rp-placeholder-orphan-badge')).toHaveLength(0);
+
+    const remove = container.querySelector('.rp-placeholder-chip-remove')!;
+    const click = { type: 'click', stopPropagation: vi.fn() };
+    remove.dispatchEvent(click);
+    expect(draft.placeholders).toHaveLength(0);
+    expect(container.querySelectorAll('.rp-placeholder-orphan-badge')).toHaveLength(1);
+    expect(draft.template).toBe('{{ размер }} / {{размер}}');
+  });
+});
+
 describe('snippet-chip-editor Phase 52 — narrowing probes (RED pre-Plan-03)', () => {
   it('A1: mini-form type-select contains exactly two options (free-text, choice)', () => {
     const draft = makeDraft();

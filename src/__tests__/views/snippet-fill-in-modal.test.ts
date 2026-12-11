@@ -774,6 +774,41 @@ describe('SnippetFillInModal — inserted values highlighted in preview', () => 
     return preview;
   }
 
+  it.each([['размер', 'b'], ['b', 'размер']])(
+    'inserts the preview literally when chip order is %s, %s',
+    async (first, second) => {
+      const values: Record<string, string> = { размер: '{{b}} $& $$', b: 'B' };
+      const draft = makeSnippet(
+        [first, second].map(id => ({ id, label: id, type: 'free-text' })),
+        '{{ размер }} / {{размер}} / {{b}}',
+      );
+      const snippet = parseMarkdownTemplate(draft.path, serializeMarkdownTemplate(draft), draft.name);
+      expect(snippet.validationError).toBeNull();
+      const modal = new SnippetFillInModal(app, snippet);
+      modal.onOpen();
+      const root = (modal as unknown as { contentEl: MockEl }).contentEl;
+      root.querySelectorAll('.rp-snippet-modal-free-text').forEach((input, i) => {
+        const id = snippet.placeholders[i]!.id;
+        input._value = values[id]!;
+        input.dispatchEvent({ type: 'input' });
+      });
+      const previewText = previewSegments(findPreview(root)).map(s => s.text).join('');
+      expect(previewText).toBe('{{b}} $& $$ / {{b}} $& $$ / B');
+      findConfirmButton(root).dispatchEvent({ type: 'click' });
+      expect(await modal.result).toBe(previewText);
+    },
+  );
+
+  it('previews a blank declared token as a block but inserts only the surrounding text', async () => {
+    const snippet = makeSnippet([{ id: 'a', label: 'A', type: 'free-text' }], '[{{ a }}]');
+    const modal = new SnippetFillInModal(app, snippet);
+    modal.onOpen();
+    const root = (modal as unknown as { contentEl: MockEl }).contentEl;
+    expect(findPreview(root).querySelectorAll('.rp-snippet-preview-placeholder')).toHaveLength(1);
+    findConfirmButton(root).dispatchEvent({ type: 'click' });
+    expect(await modal.result).toBe('[]');
+  });
+
   it('renders a div preview (not textarea) so values can carry spans', () => {
     const snippet = makeSnippet([{ id: 'f', label: 'F', type: 'free-text' }]);
     const modal = new SnippetFillInModal(app, snippet);

@@ -35,22 +35,11 @@ interface MdTemplateSnippet {
 ```
 Never key or rewrite by display name/front-matter ID. JSON files remain on disk only as an unsupported `legacy-json` resolution result; they are not a `Snippet` variant.
 
-## Strict Markdown Template Codec
-```typescript
-function isTemplate(text: string): boolean {
-  return text.startsWith('---\n') && text.indexOf('\n---\n', 4) > 0;
-}
+## Markdown Template Codec
 
-function render(template: string, placeholders: Placeholder[], values: Record<string, string>): string {
-  let output = template;
-  for (const placeholder of placeholders) {
-    // ES6-compatible literal replacement; missing values become empty.
-    output = output.split(`{{${placeholder.id}}}`).join(values[placeholder.id] ?? '');
-  }
-  return output;
-}
-```
-The parser intentionally supports a small YAML-like subset, requires delimiters at byte zero with LF newlines, preserves raw Markdown for plain files, and returns validation errors as data. Choice values are joined by the fill UI before rendering.
+The parser intentionally supports a small YAML-like subset, requires delimiters at byte zero with LF newlines, preserves raw Markdown for plain files, and returns validation errors as data.
+
+`tokenizeMdTemplate` defines placeholder syntax for validation, editor warnings, preview, and insertion, including surrounding whitespace and case-sensitive Cyrillic IDs. The fill modal tokenizes the original template once. Preview and Confirm resolve the same segments against a map of declared values, including blanks. Entered text is literal; never scan a replacement value as a template. Declared blanks are shown as grey blocks in the preview and contribute no output. Leave undeclared tokens intact on insertion if a caller opens an invalid template. The fill UI joins selected choices with the decoded separator before resolving the template.
 
 ## Rooted Vault Mutation
 ```typescript

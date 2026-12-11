@@ -1,16 +1,13 @@
 // views/snippet-fill-in-modal.ts
 // Runtime fill-in modal for dynamic snippets (SNIP-04, SNIP-05, SNIP-09, D-10 through D-13)
 import { Modal, App } from 'obsidian';
-import type { MdTemplateSnippet, SnippetPlaceholder } from '../snippets/snippet-model';
-import { renderMdTemplateSnippet } from '../snippets/snippet-model';
+import type { MdTemplateSegment, MdTemplateSnippet, SnippetPlaceholder } from '../snippets/snippet-model';
+import { renderMdTemplateSnippet, resolveMdTemplateSegments, tokenizeMdTemplate } from '../snippets/snippet-model';
 import type { Translator } from '../i18n';
 import { defaultT } from '../i18n';
 import { createTextarea, growAutoTextarea } from '../utils/dom-helpers';
 import { isConfirmChord } from '../runner/keymap';
 import { attachTextExpansion } from '../expansion/textarea';
-
-// Phase 2 (JSON-removal): the fill-in modal accepts Markdown template snippets
-// only and renders exclusively via renderMdTemplateSnippet.
 
 /**
  * True when `target` is `root` or a descendant of it. Uses the DOM `parent*`
@@ -49,14 +46,15 @@ function isInside(root: HTMLElement, target: EventTarget | null): boolean {
  */
 export class SnippetFillInModal extends Modal {
   private readonly snippet: MdTemplateSnippet;
+  private readonly segments: MdTemplateSegment[];
   private resolve!: (value: string | null) => void;
   /** Double-resolve guard (T-5-11, RESEARCH.md Pitfall 3) */
   private resolved = false;
   /** Awaitable promise resolved on Confirm or null on Cancel/Escape */
   readonly result: Promise<string | null>;
 
-  /** Map of placeholder id → current string value used for live preview */
-  private readonly values: Record<string, string> = {};
+  /** One entry per declared placeholder, including blanks. */
+  private readonly values = new Map<string, string>();
 
   /** Live preview container reference for updatePreview() calls */
   private previewEl: HTMLDivElement | null = null;
@@ -127,6 +125,7 @@ export class SnippetFillInModal extends Modal {
   constructor(app: App, snippet: MdTemplateSnippet, t?: Translator) {
     super(app);
     this.snippet = snippet;
+    this.segments = Array.from(tokenizeMdTemplate(snippet.template));
     this.t = t ?? defaultT;
     this.result = new Promise<string | null>(res => {
       this.resolve = res;
@@ -157,9 +156,9 @@ export class SnippetFillInModal extends Modal {
       containerEl.addClass('rp-snippet-fill-modal-backdrop');
     }
 
-    // Initialize values map with empty strings for every placeholder
+    this.values.clear();
     for (const p of this.snippet.placeholders) {
-      this.values[p.id] = '';
+      this.values.set(p.id, '');
     }
 
     this.firstFieldEl = null;
@@ -257,7 +256,7 @@ export class SnippetFillInModal extends Modal {
     attachTextExpansion(textarea);
 
     textarea.addEventListener('input', () => {
-      this.values[placeholder.id] = textarea.value;
+      this.values.set(placeholder.id, textarea.value);
       textarea.toggleClass('rp-snippet-field-filled', textarea.value.length > 0);
       this.growInput(textarea);
       this.updatePreview();
@@ -298,13 +297,13 @@ export class SnippetFillInModal extends Modal {
     const recomputeValue = (): void => {
       if (customInput && customInput.value.trim() !== '') {
         // Custom value takes precedence over option selection (D-06)
-        this.values[placeholder.id] = customInput.value.trim();
+        this.values.set(placeholder.id, customInput.value.trim());
       } else {
         const selected = optionButtons
           .filter(btn => btn.hasClass('is-selected'))
           .map(btn => btn.value);
         const sep = placeholder.separator ?? ', ';
-        this.values[placeholder.id] = selected.join(sep);
+        this.values.set(placeholder.id, selected.join(sep));
       }
       this.updatePreview();
     };
@@ -486,7 +485,6 @@ export class SnippetFillInModal extends Modal {
     // No aria-label here: Obsidian renders it as a hover tooltip over the
     // preview, and the visible "Preview" heading above already names this
     // region (hover-noise policy, see 3.5.8).
-    // Show the raw template initially (unfilled tokens visible per UI-SPEC empty state)
     this.renderPreviewContent();
     this.resizePreview();
   }
@@ -495,7 +493,7 @@ export class SnippetFillInModal extends Modal {
   private renderPreviewContent(): void {
     if (!this.previewEl) return;
     this.previewEl.empty();
-    for (const segment of this.buildPreviewSegments()) {
+    for (const segment of resolveMdTemplateSegments(this.segments, this.values)) {
       if (segment.kind === 'value') {
         const span = this.previewEl.createSpan({ cls: 'rp-snippet-preview-value' });
         span.textContent = segment.text;
@@ -509,50 +507,6 @@ export class SnippetFillInModal extends Modal {
     }
   }
 
-  /**
-   * Split the template into segments: static text, filled placeholder values,
-   * and unfilled placeholder tokens. Unfilled placeholders become discrete
-   * `placeholder` segments so the preview can render them as grey blocks
-   * instead of raw `{{id}}` tokens (UI-SPEC empty state).
-   */
-  private buildPreviewSegments(): Array<
-    { kind: 'static'; text: string }
-    | { kind: 'value'; text: string }
-    | { kind: 'placeholder'; id: string }
-  > {
-    const segments: Array<
-      { kind: 'static'; text: string }
-      | { kind: 'value'; text: string }
-      | { kind: 'placeholder'; id: string }
-    > = [];
-    // Single left-to-right scan of the template. Placeholder fill order and
-    // the chip order (placeholders array) are irrelevant to the preview —
-    // each token is resolved independently from the values map. The earlier
-    // sequential-slice approach broke when the chip order differed from the
-    // template token order: filling a later placeholder swallowed the
-    // unfilled tokens before it into a static prefix (raw {{id}} instead of
-    // grey blocks), and choice values whose token sat "behind" the slice
-    // point never appeared in the preview at all.
-    const tokenRe = /\{\{\s*([^{}\s]+)\s*\}\}/g;
-    let cursor = 0;
-    for (let match = tokenRe.exec(this.snippet.template); match !== null; match = tokenRe.exec(this.snippet.template)) {
-      if (match.index > cursor) {
-        segments.push({ kind: 'static', text: this.snippet.template.slice(cursor, match.index) });
-      }
-      const id = match[1]!;
-      const raw = this.values[id] ?? '';
-      if (raw.length > 0) {
-        segments.push({ kind: 'value', text: raw });
-      } else {
-        segments.push({ kind: 'placeholder', id });
-      }
-      cursor = match.index + match[0].length;
-    }
-    if (cursor < this.snippet.template.length) {
-      segments.push({ kind: 'static', text: this.snippet.template.slice(cursor) });
-    }
-    return segments;
-  }
 
   /** Keep preview compact for short text and readable for long rendered snippets. */
   private resizePreview(): void {
@@ -564,7 +518,7 @@ export class SnippetFillInModal extends Modal {
   /** True when every placeholder has a selected/typed value. */
   private areAllPlaceholdersFilled(): boolean {
     return this.snippet.placeholders.length > 0
-      && this.snippet.placeholders.every((placeholder) => (this.values[placeholder.id] ?? '').length > 0);
+      && this.snippet.placeholders.every((placeholder) => (this.values.get(placeholder.id) ?? '').length > 0);
   }
 
   /** Update the live preview with current field values. */
@@ -579,17 +533,13 @@ export class SnippetFillInModal extends Modal {
     }
   }
 
-  private renderCurrentSnippet(): string {
-    return renderMdTemplateSnippet(this.snippet, this.values);
-  }
-
   /**
    * Resolve with the fully-rendered snippet and close the modal.
    * Shared by the Confirm button and the Shift+Enter hotkey — both paths stay
    * identical, including the "unfilled placeholders render empty" behaviour.
    */
   private confirm(): void {
-    const rendered = this.renderCurrentSnippet();
+    const rendered = renderMdTemplateSnippet(this.segments, this.values);
     this.safeResolve(rendered);
     this.close();
   }

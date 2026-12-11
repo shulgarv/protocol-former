@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import type { SnippetPlaceholder, MdTemplateSnippet } from '../snippets/snippet-model';
-import { renderMdTemplateSnippet, slugifyLabel } from '../snippets/snippet-model';
+import type { SnippetPlaceholder } from '../snippets/snippet-model';
+import { renderMdTemplateSnippet, slugifyLabel, tokenizeMdTemplate } from '../snippets/snippet-model';
 
 describe('SnippetPlaceholder interface (SNIP-02, D-16)', () => {
   it('has optional options field for choice', () => {
@@ -20,45 +20,21 @@ describe('SnippetPlaceholder interface (SNIP-02, D-16)', () => {
   });
 });
 
-describe('renderMdTemplateSnippet (EXTERNAL-LIB-01)', () => {
-  const snippet: MdTemplateSnippet = {
-    kind: 'md-template',
-    path: '.radiprotocol/snippets/liver-report.md',
-    name: 'Liver report',
-    template: 'Patient age: {{age}}. Side: {{laterality}}.',
-    placeholders: [
-      { id: 'age', label: 'Age', type: 'free-text' },
-      { id: 'laterality', label: 'Side', type: 'choice', options: ['Left', 'Right'] },
-    ],
-    validationError: null,
-  };
-
+describe('renderMdTemplateSnippet', () => {
+  const template = 'Age: {{age}}. Side: {{laterality}}.';
   it('substitutes free-text placeholder tokens', () => {
-    const result = renderMdTemplateSnippet(snippet, { age: '45', laterality: 'Left' });
-    expect(result).toContain('Patient age: 45');
+    const result = renderMdTemplateSnippet(tokenizeMdTemplate(template), new Map([['age', '45'], ['laterality', 'Left']]));
+    expect(result).toBe('Age: 45. Side: Left.');
   });
 
-  it('leaves unfilled tokens as empty string (not as {{id}})', () => {
-    const result = renderMdTemplateSnippet(snippet, { age: '', laterality: '' });
-    expect(result).not.toContain('{{age}}');
+  it('leaves declared blanks empty and preserves the exact spelling of undeclared tokens', () => {
+    const result = renderMdTemplateSnippet(tokenizeMdTemplate('{{ age }} / {{ AGE }}'), new Map([['age', '']]));
+    expect(result).toBe(' / {{ AGE }}');
   });
-});
 
-describe('renderMdTemplateSnippet choice (D-02, D-05)', () => {
   it('inserts pre-joined choice values verbatim (caller pre-joins with separator)', () => {
-    const s: MdTemplateSnippet = {
-      kind: 'md-template',
-      path: '.radiprotocol/snippets/findings.md',
-      name: 'Findings',
-      template: 'Findings: {{f}}.',
-      placeholders: [{
-        id: 'f', label: 'Findings', type: 'choice',
-        options: ['cyst', 'mass'], separator: ' and ',
-      }],
-      validationError: null,
-    };
-    const result = renderMdTemplateSnippet(s, { f: 'cyst and mass' });
-    expect(result).toBe('Findings: cyst and mass.');
+    const result = renderMdTemplateSnippet(tokenizeMdTemplate('Choice: {{f}}.'), new Map([['f', 'A and B']]));
+    expect(result).toBe('Choice: A and B.');
   });
 });
 

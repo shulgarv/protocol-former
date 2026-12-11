@@ -1,7 +1,7 @@
 // snippets/md-template.ts
 // Markdown template snippets: YAML-like frontmatter + Markdown body.
 import type { MdTemplateSnippet, SnippetPlaceholder } from './snippet-model';
-import { validatePlaceholders } from './snippet-model';
+import { tokenizeMdTemplate, validatePlaceholders } from './snippet-model';
 import type { Translator } from '../i18n';
 import { defaultT } from '../i18n';
 
@@ -154,11 +154,10 @@ function normalizePlaceholders(value: unknown): SnippetPlaceholder[] {
 
 function validateBodyPlaceholders(body: string, placeholders: SnippetPlaceholder[]): string | null {
   const declared = new Set(placeholders.map((placeholder) => placeholder.id));
-  const re = /{{\s*([^{}\s]+)\s*}}/g;
-  let match: RegExpExecArray | null;
-  while ((match = re.exec(body)) !== null) {
-    const id = match[1]!;
-    if (!declared.has(id)) return `Markdown template uses undeclared placeholder '{{${id}}}'.`;
+  for (const segment of tokenizeMdTemplate(body)) {
+    if (segment.kind === 'placeholder' && !declared.has(segment.id)) {
+      return `Markdown template uses undeclared placeholder '{{${segment.id}}}'.`;
+    }
   }
   return null;
 }

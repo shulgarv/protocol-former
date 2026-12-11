@@ -68,20 +68,41 @@ export interface MdTemplateSnippet {
  */
 export type Snippet = MdSnippet | MdTemplateSnippet;
 
-/**
- * Phase 93 (EXTERNAL-LIB-01): render interface for md-template snippets.
- * Same {{id}} -> value substitution engine as the legacy JSON renderer used.
- */
-export function renderMdTemplateSnippet(
-  snippet: MdTemplateSnippet,
-  values: Record<string, string>,
-): string {
-  let output = snippet.template;
-  for (const placeholder of snippet.placeholders) {
-    const raw = values[placeholder.id] ?? '';
-    output = output.split(`{{${placeholder.id}}}`).join(raw);
+export type MdTemplateSegment = { kind: 'text'; text: string }
+  | { kind: 'placeholder'; id: string; text: string };
+
+/** Scan only the original template; text inserted later is never parsed as a token. */
+export function* tokenizeMdTemplate(template: string): IterableIterator<MdTemplateSegment> {
+  const token = /\{\{\s*([^{}\s]+)\s*\}\}/g;
+  let cursor = 0;
+  for (let match = token.exec(template); match !== null; match = token.exec(template)) {
+    if (match.index > cursor) yield { kind: 'text', text: template.slice(cursor, match.index) };
+    yield { kind: 'placeholder', id: match[1]!, text: match[0] };
+    cursor = token.lastIndex;
   }
-  return output;
+  if (cursor < template.length) yield { kind: 'text', text: template.slice(cursor) };
+}
+
+/** Declared blanks are empty; undeclared tokens retain their original text on insertion. */
+export function* resolveMdTemplateSegments(
+  segments: Iterable<MdTemplateSegment>,
+  values: ReadonlyMap<string, string>,
+): IterableIterator<{ kind: 'text' | 'value' | 'placeholder'; text: string }> {
+  for (const segment of segments) {
+    if (segment.kind === 'text') {
+      yield segment;
+    } else {
+      const value = values.get(segment.id);
+      yield { kind: value ? 'value' : 'placeholder', text: value ?? segment.text };
+    }
+  }
+}
+
+export function renderMdTemplateSnippet(
+  segments: Iterable<MdTemplateSegment>,
+  values: ReadonlyMap<string, string>,
+): string {
+  return Array.from(resolveMdTemplateSegments(segments, values), segment => segment.text).join('');
 }
 
 /**
