@@ -39,6 +39,8 @@ Never key or rewrite by display name/front-matter ID. JSON files remain on disk 
 
 The parser intentionally supports a small YAML-like subset, requires delimiters at byte zero with LF newlines, preserves raw Markdown for plain files, and returns validation errors as data.
 
+Double-quoted strings use the writer's JSON escapes (`JSON.stringify` / `JSON.parse`). Plain and single-quoted strings keep the existing literal behavior. Double-quoted strings outside the JSON subset fall back to stripping the outer quotes. A hand-written double-quoted `\t` is now decoded as a tab; use `\\` inside double quotes to preserve a literal backslash. Do not trim a decoded separator or rewrite snippets at load time.
+
 `tokenizeMdTemplate` defines placeholder syntax for validation, editor warnings, preview, and insertion, including surrounding whitespace and case-sensitive Cyrillic IDs. The fill modal tokenizes the original template once. Preview and Confirm resolve the same segments against a map of declared values, including blanks. Entered text is literal; never scan a replacement value as a template. Declared blanks are shown as grey blocks in the preview and contribute no output. Leave undeclared tokens intact on insertion if a caller opens an invalid template. The fill UI joins selected choices with the decoded separator before resolving the template.
 
 ## Rooted Vault Mutation

@@ -394,6 +394,8 @@ describe('SnippetFillInModal Phase 52 D-05 — unified choice renders as toggle 
   it.each([
     { separator: '; ', expected: 'R: a; b' },
     { separator: ' / ', expected: 'R: a / b' },
+    { separator: ' ', expected: 'R: a b' },
+    { separator: ' "\\ ', expected: 'R: a "\\ b' },
   ])('joins selected options with the saved separator $separator', async ({ separator, expected }) => {
     const draft = makeSnippet([
       { id: 'f', label: 'F', type: 'choice', options: ['a', 'b'], separator },
@@ -401,14 +403,13 @@ describe('SnippetFillInModal Phase 52 D-05 — unified choice renders as toggle 
     const snippet = parseMarkdownTemplate(draft.path, serializeMarkdownTemplate(draft), draft.name);
     const modal = new SnippetFillInModal(app, snippet);
     modal.onOpen();
-    const buttons = (modal as unknown as { contentEl: MockEl }).contentEl
-      .querySelectorAll('.rp-snippet-fill-option-row');
+    const root = (modal as unknown as { contentEl: MockEl }).contentEl;
+    const buttons = root.querySelectorAll('.rp-snippet-fill-option-row');
     buttons[0]!.dispatchEvent({ type: 'click' });
     buttons[1]!.dispatchEvent({ type: 'click' });
-    const confirmBtn = findConfirmButton(
-      (modal as unknown as { contentEl: MockEl }).contentEl,
-    );
-    confirmBtn.dispatchEvent({ type: 'click' });
+    const preview = root.querySelector('.rp-snippet-preview')!;
+    expect(preview.children.map(child => child._text).join('')).toBe(expected);
+    findConfirmButton(root).dispatchEvent({ type: 'click' });
     const result = await modal.result;
     expect(result).toBe(expected);
     modal.onClose();

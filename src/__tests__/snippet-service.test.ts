@@ -427,6 +427,47 @@ describe('save(Snippet) branching (D-03, D-11)', () => {
     });
   });
 
+  it('round-trips quoted strings without byte drift on a second save', async () => {
+    const path = `${ROOT}/quoted.md`;
+    const { vault, files } = makeVault({ folders: [ROOT] });
+    const svc = new SnippetService(makeSnippetServiceApp(vault) as never, settings);
+    const value = String.raw`Synthetic "C:\temp"`;
+    const separator = ' "\\ ';
+    const draft: MdTemplateSnippet = {
+      kind: 'md-template', path, id: value, name: value, category: value,
+      description: `${value}\nSecond line`, template: '{{x}}', validationError: null,
+      placeholders: [{ id: 'x', label: value, type: 'choice', options: [value, 'B'], separator }],
+    };
+
+    await svc.save(draft);
+    const firstBytes = files[path];
+    expect(firstBytes).toContain(`\n    separator: ${JSON.stringify(separator)}\n`);
+    const first = await svc.load(path);
+    expect(first).toMatchObject(draft);
+    await svc.save(first!);
+    expect(files[path]).toBe(firstBytes);
+    expect(await svc.load(path)).toMatchObject(draft);
+  });
+
+  it.each([
+    [String.raw`C:\temp`, String.raw`C:\temp`],
+    [String.raw`' C:\temp '`, String.raw` C:\temp `],
+    [String.raw`" C:\queue "`, String.raw` C:\queue `],
+    [String.raw`"C:\temp"`, 'C:\temp'], // Valid escapes in double quotes have JSON meaning.
+    [String.raw`"C:\\temp"`, String.raw`C:\temp`],
+  ])('decodes the supported frontmatter scalar %s', async (raw, expected) => {
+    const path = `${ROOT}/legacy.md`;
+    const { vault, files } = makeVault({ folders: [ROOT], files: { [path]: [
+      '---', 'name: Legacy', 'placeholders:', '  - id: x', '    label: X', '    type: choice',
+      `    separator: ${raw}`, '    options:', '      - A', '      - B', '---', '{{x}}', '',
+    ].join('\n') } });
+    const svc = new SnippetService(makeSnippetServiceApp(vault) as never, settings);
+    const original = files[path];
+    expect(await svc.load(path)).toMatchObject({ validationError: null, placeholders: [{ separator: expected }] });
+    expect(files[path]).toBe(original);
+    expect(vault.adapter.write).not.toHaveBeenCalled();
+  });
+
   it('MD save writes raw content verbatim', async () => {
     const p = `${ROOT}/CT/raw.md`;
     const { vault, files } = makeVault({ folders: [ROOT, `${ROOT}/CT`] });
