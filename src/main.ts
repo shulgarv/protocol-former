@@ -25,10 +25,7 @@ import { isTextEntryTarget } from './runner/keymap';
 // Phase 45 (LOOP-06): start-from-node command dependencies
 import { NodePickerModal, buildStartableProtocolNodeOptions } from './views/node-picker-modal';
 // Phase 54: inline protocol display mode
-import {
-  InlineRunnerModal,
-  inlineRunnerRegistryKey,
-} from './views/inline-runner-modal';
+import { InlineRunnerModal } from './views/inline-runner-modal';
 import {
   SidebarRunnerView,
   SIDEBAR_RUNNER_VIEW_TYPE,
@@ -76,8 +73,7 @@ export default class RadiProtocolPlugin extends Plugin {
   private readonly settingsWriteMutex = new WriteMutex();
   private protocolStartModal: ProtocolStartModal | null = null;
   private pickerModal: SuggestModal<ProtocolPickerSuggestion | ProtocolEditorPickerSuggestion> | null = null;
-  // Phase 85 INLINE-MULTI-01: registry of open inline runners keyed by `${protocolPath}#${notePath}`.
-  private inlineRunners = new Map<string, InlineRunnerModal>();
+  private readonly inlineRunners = new Set<InlineRunnerModal>();
 
   /**
    * Sidebar runners keyed by bound note path. Parallel runners each live in
@@ -293,24 +289,13 @@ export default class RadiProtocolPlugin extends Plugin {
     console.debug('[Protocol Former] Plugin unloaded');
   }
 
-  // Phase 85 INLINE-MULTI-01: registry API for inline runner instances. Key is
-  // `${protocolPath}#${notePath}`. Each instance unregisters itself on close().
-  registerInlineRunner(key: string, modal: InlineRunnerModal): void {
-    this.inlineRunners.set(key, modal);
+  unregisterInlineRunner(modal: InlineRunnerModal): void {
+    this.inlineRunners.delete(modal);
   }
 
-  unregisterInlineRunner(key: string): void {
-    this.inlineRunners.delete(key);
-  }
-
-  getInlineRunner(key: string): InlineRunnerModal | null {
-    return this.inlineRunners.get(key) ?? null;
-  }
-
-  // Phase 85 INLINE-MULTI-02: returns currently-open inline runners in registry order
-  // so the cascade-position logic can offset the new instance from the last one opened.
+  /** Ready panels in successful opening order, for cascade positioning. */
   getOpenInlineRunners(): InlineRunnerModal[] {
-    return Array.from(this.inlineRunners.values());
+    return Array.from(this.inlineRunners).filter((modal) => modal.isOpen());
   }
 
   /** Sidebar runners keyed by bound note path (see sidebarRunnersByNote). */
@@ -981,15 +966,11 @@ export default class RadiProtocolPlugin extends Plugin {
       return;
     }
 
-    const key = inlineRunnerRegistryKey(
-      options.protocolPath,
-      options.targetNote.path,
-      options.startNodeId,
-    );
-    const existing = this.getInlineRunner(key);
-    if (existing !== null) {
-      existing.focus();
-      return;
+    for (const existing of this.inlineRunners) {
+      if (existing.matchesLaunch(options)) {
+        existing.focus();
+        return;
+      }
     }
 
     const modal = new InlineRunnerModal(
@@ -999,7 +980,19 @@ export default class RadiProtocolPlugin extends Plugin {
       options.targetNote,
       options.startNodeId,
     );
-    await modal.open();
-    if (modal.isOpen()) this.registerInlineRunner(key, modal);
+    // Reserve before mounting: the host can write output during open().
+    this.inlineRunners.add(modal);
+    let opened = false;
+    try {
+      await modal.open();
+      opened = modal.isOpen();
+    } finally {
+      // Only a live reservation may move to the end of the cascade order.
+      // Close/unload may already have removed this instance while it mounted.
+      if (this.inlineRunners.delete(modal)) {
+        if (opened) this.inlineRunners.add(modal);
+        else modal.close(true);
+      }
+    }
   }
 }

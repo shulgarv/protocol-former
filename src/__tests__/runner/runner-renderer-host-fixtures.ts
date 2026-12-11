@@ -426,7 +426,7 @@ type EventRefLike<T> = { event: string; handler: T };
 export function makeBasePlugin(
   opts: { textSeparator?: 'newline' | 'space'; snippetFolderPath?: string } = {},
 ) {
-  const inlineRunners = new Map<string, unknown>();
+  const inlineRunners = new Set<unknown>();
   return {
     settings: {
       textSeparator: opts.textSeparator ?? 'newline',
@@ -457,14 +457,10 @@ export function makeBasePlugin(
     _vaultModifyCalls: [] as Array<[string, string]>,
     i18n: new I18nService('ru'),
     inlineRunners,
-    registerInlineRunner: vi.fn<(key: string, modal: unknown) => void>((key, modal) => {
-      inlineRunners.set(key, modal);
+    unregisterInlineRunner: vi.fn<(modal: unknown) => void>((modal) => {
+      inlineRunners.delete(modal);
     }),
-    unregisterInlineRunner: vi.fn<(key: string) => void>((key) => {
-      inlineRunners.delete(key);
-    }),
-    getInlineRunner: vi.fn<(key: string) => unknown>((key) => inlineRunners.get(key) ?? null),
-    getOpenInlineRunners: vi.fn<() => unknown[]>(() => Array.from(inlineRunners.values())),
+    getOpenInlineRunners: vi.fn<() => unknown[]>(() => Array.from(inlineRunners)),
     getInlineRunnerPosition: vi.fn<() => null>(() => null),
     saveInlineRunnerPosition: vi.fn<(layout: unknown) => Promise<void>>(async () => {}),
   };

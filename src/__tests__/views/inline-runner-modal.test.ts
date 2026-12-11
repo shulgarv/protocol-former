@@ -103,10 +103,7 @@ vi.mock('../../views/inline-runner-layout', () => ({
 }));
 
 import { TFile } from 'obsidian';
-import {
-  InlineRunnerModal,
-  inlineRunnerRegistryKey,
-} from '../../views/inline-runner-modal';
+import { InlineRunnerModal } from '../../views/inline-runner-modal';
 
 function target(path = 'notes/target.md'): TFile {
   return Object.assign(new TFile(), { path });
@@ -225,12 +222,8 @@ describe('InlineRunnerModal floating shell', () => {
     expect(resizeObservers[0]!.observed).toEqual([container]);
     expect(container._listeners.get('keydown')).toHaveLength(1);
 
-    const key = inlineRunnerRegistryKey(
-      'Protocols/test.rp.json',
-      'notes/target.md',
-      'q2',
-    );
-    plugin.registerInlineRunner(key, modal);
+    plugin.inlineRunners.add(modal);
+    note.path = 'notes/renamed.md';
     modal.close();
     modal.close();
     expect(hostInstances[0]!.disposed).toBe(true);
@@ -239,7 +232,7 @@ describe('InlineRunnerModal floating shell', () => {
     expect(app._workspaceHandlerCount('layout-change')).toBe(0);
     expect(resizeObservers[0]!.disconnected).toBe(true);
     expect(layout.destroy).toHaveBeenCalledTimes(1);
-    expect(plugin.unregisterInlineRunner).toHaveBeenCalledWith(key);
+    expect(plugin.unregisterInlineRunner).toHaveBeenCalledWith(modal);
     expect(plugin.unregisterInlineRunner).toHaveBeenCalledTimes(1);
     expect(plugin.inlineRunners.size).toBe(0);
   });

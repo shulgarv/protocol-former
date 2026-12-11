@@ -1,6 +1,7 @@
 // A floating, non-blocking shell around the presentation-neutral runner session host.
 import { App, Notice, TFile, type EventRef } from 'obsidian';
 import type RadiProtocolPlugin from '../main';
+import type { OpenRunnerSessionOptions } from '../main';
 import type { InlineRunnerLayout } from '../settings';
 import { InlineRunnerLayoutManager } from './inline-runner-layout';
 import { RunnerSessionHost } from './runner-session-host';
@@ -8,17 +9,6 @@ import { isConfirmChord, isTextEntryTarget } from '../runner/keymap';
 
 // Re-export clamp functions for backward compatibility (tests import from this module).
 export { clampInlineRunnerPosition, clampInlineRunnerLayout } from './inline-runner-layout';
-
-export function inlineRunnerRegistryKey(
-  protocolPath: string,
-  notePath: string,
-  startNodeId?: string,
-): string {
-  const startSuffix = startNodeId === undefined
-    ? ''
-    : `#start=${encodeURIComponent(startNodeId)}`;
-  return `${protocolPath}#${notePath}${startSuffix}`;
-}
 
 export class InlineRunnerModal {
   private readonly app: App;
@@ -60,6 +50,13 @@ export class InlineRunnerModal {
 
   getTargetNote(): TFile {
     return this.targetNote;
+  }
+
+  matchesLaunch({ protocolPath, targetNote, startNodeId }: OpenRunnerSessionOptions): boolean {
+    // Obsidian mutates TFile.path on rename; the note object stays the same.
+    return this.protocolPath === protocolPath
+      && this.targetNote === targetNote
+      && this.startNodeId === startNodeId;
   }
 
   isOpen(): boolean {
@@ -119,13 +116,12 @@ export class InlineRunnerModal {
       return;
     }
 
-    this.openedSuccessfully = true;
     this.activeFileEventRef = this.app.workspace.on('active-leaf-change', () => {
       this.handleActiveLeafChange();
     });
     this.handleActiveLeafChange();
     const container = this.containerEl;
-    if (!this.openedSuccessfully || container === null || this.closed) return;
+    if (container === null || this.closed) return;
 
     this.layoutManager?.applyInitialLayout();
     this.workspaceLayoutRef = this.app.workspace.on('layout-change', () => {
@@ -139,6 +135,7 @@ export class InlineRunnerModal {
     this.boundKeyHandler = (event) => this.handleKeydown(event);
     const mountedContainer = container as HTMLElement;
     mountedContainer.addEventListener('keydown', this.boundKeyHandler);
+    this.openedSuccessfully = true;
   }
 
   /** force is reserved for acknowledged discard and forced plugin teardown. */
@@ -171,11 +168,7 @@ export class InlineRunnerModal {
     this.layoutManager?.destroy();
     this.layoutManager = null;
 
-    this.plugin.unregisterInlineRunner(inlineRunnerRegistryKey(
-      this.protocolPath,
-      this.targetNote.path,
-      this.startNodeId,
-    ));
+    this.plugin.unregisterInlineRunner(this);
     this.containerEl?.remove();
     this.containerEl = null;
     this.headerEl = null;
@@ -210,8 +203,9 @@ export class InlineRunnerModal {
       containerEl: container,
       getSavedLayout: () => this.plugin.getInlineRunnerPosition(),
       saveLayout: (layout) => this.plugin.saveInlineRunnerPosition(layout),
-      getOpenLayouts: () => this.plugin.getOpenInlineRunners().map((runner) =>
-        runner.getAppliedLayout()),
+      getOpenLayouts: () => this.plugin.getOpenInlineRunners()
+        .filter((runner) => runner !== this)
+        .map((runner) => runner.getAppliedLayout()),
     });
     // Preserve the established buildContainer()/layout test seam and make the
     // loading shell draggable before the session host replaces its contents.

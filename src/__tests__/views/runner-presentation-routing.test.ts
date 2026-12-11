@@ -1,53 +1,54 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 
 const floatingInstances = vi.hoisted(() => [] as Array<{
   args: unknown[];
-  open: ReturnType<typeof vi.fn>;
-  focus: ReturnType<typeof vi.fn>;
-  isOpen: ReturnType<typeof vi.fn>;
+  modal: unknown;
+  open: Mock<() => Promise<boolean>>;
+  close: Mock<(force: boolean) => void>;
+  focus: Mock<() => void>;
 }>);
+const floatingBoots = vi.hoisted(() => [] as Array<() => Promise<boolean>>);
 
 vi.mock('../../views/inline-runner-modal', () => ({
-  inlineRunnerRegistryKey: (
-    protocolPath: string,
-    notePath: string,
-    startNodeId?: string,
-  ) => `${protocolPath}#${notePath}${startNodeId === undefined ? '' : `#start=${startNodeId}`}`,
   InlineRunnerModal: class {
     private readonly instance: (typeof floatingInstances)[number];
+    private ready = false;
+    private closed = false;
 
     constructor(...args: unknown[]) {
       this.instance = {
         args,
-        open: vi.fn(async () => {}),
-        focus: vi.fn(),
-        isOpen: vi.fn(() => true),
+        modal: this,
+        open: vi.fn(floatingBoots.shift() ?? (async () => true)),
+        close: vi.fn<(force: boolean) => void>(),
+        focus: vi.fn<() => void>(),
       };
       floatingInstances.push(this.instance);
     }
 
     async open(): Promise<void> {
-      await Reflect.apply(
-        this.instance.open as unknown as (...args: unknown[]) => Promise<void>,
-        undefined,
-        [],
-      );
+      const mounted = await this.instance.open();
+      this.ready = mounted && !this.closed;
     }
     focus(): void {
-      Reflect.apply(
-        this.instance.focus as unknown as (...args: unknown[]) => unknown,
-        undefined,
-        [],
-      );
+      this.instance.focus();
     }
     isOpen(): boolean {
-      return Reflect.apply(
-        this.instance.isOpen as unknown as (...args: unknown[]) => boolean,
-        undefined,
-        [],
-      );
+      return this.ready && !this.closed;
     }
-    close(): void {}
+    matchesLaunch({ protocolPath, targetNote, startNodeId }: {
+      protocolPath: string; targetNote: unknown; startNodeId?: string;
+    }): boolean {
+      const [, , path, note, start] = this.instance.args;
+      return path === protocolPath && note === targetNote && start === startNodeId;
+    }
+    close(force = false): void {
+      if (this.closed) return;
+      this.closed = true;
+      this.instance.close(force);
+      const plugin = this.instance.args[1] as { unregisterInlineRunner: (modal: unknown) => void };
+      plugin.unregisterInlineRunner(this);
+    }
   },
 }));
 
@@ -166,7 +167,7 @@ function makePlugin(
   }
   plugin.app = { workspace };
   plugin.settings = settings;
-  plugin.inlineRunners = new Map();
+  plugin.inlineRunners = new Set();
   plugin.sidebarRunnersByNote = new Map();
   plugin.pickerModal = null;
   return { plugin, workspace };
@@ -182,8 +183,16 @@ function launch(startNodeId?: string) {
 
 beforeEach(() => {
   floatingInstances.length = 0;
+  floatingBoots.length = 0;
   sidebarInstances.length = 0;
 });
+
+function holdFloatingBoot(): (mounted: boolean) => void {
+  let release!: (mounted: boolean) => void;
+  const boot = new Promise<boolean>((resolve) => { release = resolve; });
+  floatingBoots.push(() => boot);
+  return release;
+}
 
 describe('floating runner presentation routing', () => {
   it.each([
@@ -230,6 +239,87 @@ describe('floating runner presentation routing', () => {
     ]);
     expect(floatingInstances[0]!.focus).toHaveBeenCalledTimes(1);
     expect(floatingInstances[1]!.focus).not.toHaveBeenCalled();
+  });
+
+  it('reserves one floating session before asynchronous mount and reuses it', async () => {
+    const { plugin } = makePlugin({});
+    const context = launch();
+    const release = holdFloatingBoot();
+    const first = plugin.openRunnerSession(context);
+    const second = plugin.openRunnerSession(context);
+    const pending = plugin.getOpenInlineRunners();
+    release(true);
+    await Promise.all([first, second]);
+
+    expect(pending).toEqual([]);
+    expect(floatingInstances).toHaveLength(1);
+    expect(floatingInstances[0]!.open).toHaveBeenCalledTimes(1);
+    expect(floatingInstances[0]!.focus).toHaveBeenCalledTimes(1);
+    expect(plugin.getOpenInlineRunners()).toEqual([floatingInstances[0]!.modal]);
+  });
+
+  it('uses the same note object across a rename without claiming a different file at the old path', async () => {
+    const { plugin } = makePlugin({});
+    const original = launch();
+    await plugin.openRunnerSession(original);
+    original.targetNote.path = 'notes/renamed.md';
+    await plugin.openRunnerSession(original);
+    const afterRename = plugin.getOpenInlineRunners();
+    await plugin.openRunnerSession(launch());
+
+    expect(afterRename).toHaveLength(1);
+    expect(afterRename[0]).toBe(floatingInstances[0]!.modal);
+    expect(floatingInstances).toHaveLength(2);
+    expect(floatingInstances[0]!.focus).toHaveBeenCalledTimes(1);
+    expect(plugin.getOpenInlineRunners()).toEqual(floatingInstances.map(runner => runner.modal));
+  });
+
+  it('returns mounted sessions in completion order even when reservations finish out of order', async () => {
+    const { plugin } = makePlugin({});
+    const release = holdFloatingBoot();
+    const slow = plugin.openRunnerSession(launch('slow'));
+    await plugin.openRunnerSession(launch('fast'));
+    const whileLoading = plugin.getOpenInlineRunners();
+    release(true);
+    await slow;
+
+    expect(whileLoading).toEqual([floatingInstances[1]!.modal]);
+    expect(plugin.getOpenInlineRunners()).toEqual([floatingInstances[1]!.modal, floatingInstances[0]!.modal]);
+  });
+
+  it.each(['unmounted', 'rejected'])('releases a %s mount so that it can be retried', async (failure) => {
+    const { plugin } = makePlugin({});
+    const context = launch();
+    const error = new Error('test failed mount');
+    floatingBoots.push(async () => {
+      if (failure === 'rejected') throw error;
+      return false;
+    });
+    const opening = plugin.openRunnerSession(context);
+    if (failure === 'rejected') await expect(opening).rejects.toBe(error);
+    else await opening;
+    expect(plugin.getOpenInlineRunners()).toEqual([]);
+
+    await plugin.openRunnerSession(context);
+    expect(floatingInstances).toHaveLength(2);
+    expect(floatingInstances[0]!.close).toHaveBeenCalledWith(true);
+    expect(plugin.getOpenInlineRunners()).toEqual([floatingInstances[1]!.modal]);
+  });
+
+  it('closes a pending mount on unload without a late continuation claiming the replacement', async () => {
+    const { plugin } = makePlugin({});
+    const context = launch();
+    const release = holdFloatingBoot();
+    const old = plugin.openRunnerSession(context);
+    await plugin.onunload();
+    await plugin.openRunnerSession(context);
+    release(true);
+    await old;
+
+    expect(floatingInstances[0]!.close).toHaveBeenCalledTimes(1);
+    expect(floatingInstances[0]!.close).toHaveBeenCalledWith(true);
+    expect(floatingInstances).toHaveLength(2);
+    expect(plugin.getOpenInlineRunners()).toEqual([floatingInstances[1]!.modal]);
   });
 });
 
@@ -370,8 +460,8 @@ describe('runner presentation unload wiring', () => {
     const { plugin, workspace } = makePlugin({ useSidebarRunner: true });
     const firstClose = vi.fn();
     const secondClose = vi.fn();
-    plugin.inlineRunners.set('one', { close: firstClose });
-    plugin.inlineRunners.set('two', { close: secondClose });
+    plugin.inlineRunners.add({ close: firstClose });
+    plugin.inlineRunners.add({ close: secondClose });
 
     await plugin.onunload();
 

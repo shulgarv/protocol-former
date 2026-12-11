@@ -123,23 +123,16 @@ interface ModalInternals {
   headerEl: FakeElement | null;
 }
 
-// Phase 85 INLINE-MULTI-02: shared registry so two mount() calls in a single
-// test can simulate two open inline runners against the same plugin.
-// Cast to RadiProtocolPlugin for the InlineRunnerModal constructor only —
-// the registry/saveSpy/inlineRunners surface intentionally aliases the
-// private members on the real plugin (necessary for cascade observability).
+// The layout tests supply already-open panels to the cascade lookup.
 type TestPlugin = Omit<RadiProtocolPlugin, 'inlineRunners'> & {
   saved: InlineRunnerLayout | null;
   saveSpy: ReturnType<typeof vi.fn>;
-  inlineRunners: Map<string, unknown>;
-  registerInlineRunner: (key: string, modal: unknown) => void;
-  unregisterInlineRunner: (key: string) => void;
-  getInlineRunner: (key: string) => unknown;
+  inlineRunners: Set<unknown>;
   getOpenInlineRunners: () => unknown[];
 };
 
 function makePlugin(saved: InlineRunnerLayout | null = null): TestPlugin {
-  const inlineRunners = new Map<string, unknown>();
+  const inlineRunners = new Set<unknown>();
   const plugin = {
     saved,
     saveSpy: vi.fn(async (position: InlineRunnerLayout | null) => {
@@ -159,10 +152,8 @@ function makePlugin(saved: InlineRunnerLayout | null = null): TestPlugin {
     // Phase 85 INLINE-MULTI-01: registry mock — `applyInitialLayout` reads
     // `getOpenInlineRunners()` to drive the cascade-vs-default branch.
     inlineRunners,
-    registerInlineRunner: (key: string, modal: unknown) => { inlineRunners.set(key, modal); },
-    unregisterInlineRunner: (key: string) => { inlineRunners.delete(key); },
-    getInlineRunner: (key: string) => inlineRunners.get(key) ?? null,
-    getOpenInlineRunners: () => Array.from(inlineRunners.values()),
+    unregisterInlineRunner: (modal: unknown) => { inlineRunners.delete(modal); },
+    getOpenInlineRunners: () => Array.from(inlineRunners),
   };
   return plugin as unknown as TestPlugin;
 }
@@ -299,7 +290,7 @@ describe('Phase 85 INLINE-MULTI-02 cascade positioning', () => {
     const plugin = makePlugin({ left: 220, top: 180 });
     const { modal: first } = mount({ plugin, canvasPath: 'a.canvas', notePath: 'a.md' });
     first.applyInitialLayout();
-    plugin.registerInlineRunner('a.canvas#a.md', first);
+    plugin.inlineRunners.add(first);
     expect(first.containerEl?.style.left).toBe('220px');
     expect(first.containerEl?.style.top).toBe('180px');
 
@@ -314,7 +305,7 @@ describe('Phase 85 INLINE-MULTI-02 cascade positioning', () => {
     const plugin = makePlugin({ left: 864, top: 728 });
     const { modal: first } = mount({ plugin, canvasPath: 'a.canvas', notePath: 'a.md' });
     first.applyInitialLayout();
-    plugin.registerInlineRunner('a.canvas#a.md', first);
+    plugin.inlineRunners.add(first);
     // Pre-condition: first sits at the maxLeft / maxTop allowed by clampInlineRunnerPosition
     // for a 1024x768 viewport (maxLeft = viewport.width - MIN_VISIBLE_WIDTH=160 = 864;
     // maxTop = viewport.height - MIN_VISIBLE_HEADER_HEIGHT=40 = 728).
@@ -333,7 +324,7 @@ describe('Phase 85 INLINE-MULTI-02 cascade positioning', () => {
     const plugin = makePlugin({ left: 200, top: 200, width: 600, height: 500 });
     const { modal: first } = mount({ plugin, canvasPath: 'a.canvas', notePath: 'a.md' });
     first.applyInitialLayout();
-    plugin.registerInlineRunner('a.canvas#a.md', first);
+    plugin.inlineRunners.add(first);
 
     const { modal: second } = mount({ plugin, canvasPath: 'b.canvas', notePath: 'b.md' });
     second.applyInitialLayout();
