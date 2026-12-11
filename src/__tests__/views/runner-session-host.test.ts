@@ -67,10 +67,10 @@ function graph(nodes: RPNode[], edges: RPEdge[]): ProtocolGraph {
 
 const base = { x: 0, y: 0, width: 100, height: 60 };
 
-function answerGraph(): ProtocolGraph {
+function answerGraph(openingSeparator?: 'newline' | 'space'): ProtocolGraph {
   return graph([
     { ...base, id: 'start', kind: 'start' },
-    { ...base, id: 'seed', kind: 'text-block', content: 'Seed' },
+    { ...base, id: 'seed', kind: 'text-block', content: 'Opening', radiprotocol_separator: openingSeparator },
     { ...base, id: 'question', kind: 'question', questionText: 'Choose' },
     { ...base, id: 'answer', kind: 'answer', answerText: 'Finding' },
   ], [
@@ -521,7 +521,7 @@ describe('RunnerSessionHost conclusion draft', () => {
     h.host.requestClose();
     expect(h.onRequestClose).not.toHaveBeenCalled();
     expect(h.notify).toHaveBeenCalled();
-    pending.resolve('Seed\nFinding');
+    pending.resolve('Seed\nOpening\nFinding');
     await writing;
     h.host.dispose();
   });
@@ -579,7 +579,7 @@ describe('RunnerSessionHost conclusion draft', () => {
     expect(disk).toBe('ABCConclusionDEF');
     h.root.querySelector('.rp-answer-btn')!.dispatchEvent({ type: 'click' });
     await flushMicrotasks();
-    expect(disk).toBe('ABCConclusionDEF\nFinding');
+    expect(disk).toBe('ABCConclusionDEF\nOpening\nFinding');
     expect(bound.getText()).toBe(disk);
     expect(h.app.vault.process).not.toHaveBeenCalled();
     expect(h.app.vault.modify).not.toHaveBeenCalled();
@@ -600,7 +600,7 @@ describe('RunnerSessionHost conclusion draft', () => {
     h.root.querySelector('.rp-answer-btn')!.dispatchEvent({ type: 'click' });
     await flushMicrotasks();
     expect(h.host.hasCloseProtection()).toBe(true);
-    expect(h.root.querySelector('pre')?._text).toBe('\nFinding');
+    expect(h.root.querySelector('pre')?._text).toBe('Opening\nFinding');
     expect(replacement.save).not.toHaveBeenCalled();
     expect(replacement.editor.replaceRange).not.toHaveBeenCalled();
     h.host.dispose();
@@ -766,11 +766,11 @@ describe('RunnerSessionHost conclusion draft', () => {
     h.root.querySelector('.rp-answer-btn')!.dispatchEvent({ type: 'click' });
     await flushMicrotasks();
     warning.mockRestore();
-    expect(bound.getText()).toBe('ABCDEF\nFinding');
+    expect(bound.getText()).toBe('ABCDEF\nOpening\nFinding');
     bound.editor.replaceRange(' manual', bound.editor.offsetToPos(bound.getText().length));
     h.root.querySelector('.rp-answer-btn')!.dispatchEvent({ type: 'click' });
     await flushMicrotasks();
-    expect(bound.getText()).toBe('ABCDEF\nFinding manual');
+    expect(bound.getText()).toBe('ABCDEF\nOpening\nFinding manual');
     expect(bound.editor.replaceRange).toHaveBeenCalledTimes(2);
     expect(bound.save).toHaveBeenCalledTimes(1);
     expect(h.host.hasCloseProtection()).toBe(true);
@@ -895,14 +895,112 @@ describe('RunnerSessionHost note deltas and snippets', () => {
     await flushMicrotasks();
 
     expect(h.app.vault.process).toHaveBeenCalledWith(h.targetNote, expect.any(Function));
-    expect(h.app.vault.modify).toHaveBeenCalledWith(h.targetNote, 'Seed\nSeed');
+    expect(h.app.vault.modify).toHaveBeenCalledExactlyOnceWith(h.targetNote, 'Seed\nOpening');
   });
 
-  it('does not flush an initial buffer for a regular protocol start', async () => {
+  it('does not write or guard closing a regular protocol before the first action', async () => {
     const h = harness(answerGraph());
     expect(await h.host.mount(h.root as unknown as HTMLElement)).toBe(true);
     await flushMicrotasks();
-    expect(h.app.vault.modify).not.toHaveBeenCalled();
+    expect(h.app.vault.process).not.toHaveBeenCalled();
+    h.host.requestClose();
+    expect(h.onRequestClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('uses the opening node separator even when the first answer uses a different separator', async () => {
+    const h = harness(answerGraph('space'));
+    h.app.vault.read.mockImplementation(async (file: { path: string }) =>
+      file.path === h.protocolFile.path ? '{}' : 'Existing.');
+    expect(await h.host.mount(h.root as unknown as HTMLElement)).toBe(true);
+    expect(h.app.vault.process).not.toHaveBeenCalled();
+    h.root.querySelector('.rp-answer-btn')!.dispatchEvent({ type: 'click' });
+    await flushMicrotasks();
+    expect(h.app.vault.modify).toHaveBeenCalledExactlyOnceWith(h.targetNote, 'Existing. Opening\nFinding');
+  });
+
+  it('flushes the opening text on a first Skip even when Skip contributes no text', async () => {
+    const h = harness(answerGraph());
+    expect(await h.host.mount(h.root as unknown as HTMLElement)).toBe(true);
+    h.root.querySelector('.rp-skip-btn')!.dispatchEvent({ type: 'click' });
+    await flushMicrotasks();
+    expect(h.app.vault.modify).toHaveBeenCalledExactlyOnceWith(h.targetNote, 'Seed\nOpening');
+  });
+
+  it('flushes a textless first question transition once across Back, Redo and the next answer', async () => {
+    const h = harness(graph([
+      { ...base, id: 'start', kind: 'start' },
+      { ...base, id: 'opening', kind: 'text-block', content: 'Opening' },
+      { ...base, id: 'q1', kind: 'question', questionText: 'First question' },
+      { ...base, id: 'q2', kind: 'question', questionText: 'Second question' },
+      { ...base, id: 'answer', kind: 'answer', answerText: 'Finding' },
+    ], [
+      { id: 'start-opening', fromNodeId: 'start', toNodeId: 'opening' },
+      { id: 'opening-q1', fromNodeId: 'opening', toNodeId: 'q1' },
+      { id: 'q1-q2', fromNodeId: 'q1', toNodeId: 'q2' },
+      { id: 'q2-answer', fromNodeId: 'q2', toNodeId: 'answer' },
+    ]));
+    let note = '';
+    h.app.vault.read.mockImplementation(async file => file.path === h.protocolFile.path ? '{}' : note);
+    h.app.vault.modify.mockImplementation(async (_file, next: string) => { note = next; });
+    expect(await h.host.mount(h.root as unknown as HTMLElement)).toBe(true);
+    h.root.querySelector('.rp-question-transition-btn')!.dispatchEvent({ type: 'click' });
+    await flushMicrotasks();
+    expect(note).toBe('Opening');
+    h.root.querySelector('.rp-step-back-btn')!.dispatchEvent({ type: 'click' });
+    await flushMicrotasks();
+    h.root.querySelector('.rp-step-redo-btn')!.dispatchEvent({ type: 'click' });
+    expect(h.app.vault.modify).toHaveBeenCalledTimes(1);
+    h.root.querySelector('.rp-answer-btn')!.dispatchEvent({ type: 'click' });
+    await flushMicrotasks();
+    expect(note).toBe('Opening\nFinding');
+    expect(h.app.vault.modify).toHaveBeenCalledTimes(2);
+  });
+
+  it('includes the opening text when a file-bound snippet completes automatically', async () => {
+    const h = harness(graph([
+      { ...base, id: 'start', kind: 'start' },
+      { ...base, id: 'opening', kind: 'text-block', content: 'Opening' },
+      { ...base, id: 'snippet', kind: 'snippet', radiprotocol_snippetPath: 'report.md' },
+    ], [
+      { id: 'start-opening', fromNodeId: 'start', toNodeId: 'opening' },
+      { id: 'opening-snippet', fromNodeId: 'opening', toNodeId: 'snippet' },
+    ]));
+    h.plugin.snippetService.resolveSnippet.mockResolvedValue({
+      status: 'found', snippet: { kind: 'md', name: 'Report', path: 'report.md', content: 'Snippet' },
+    });
+    expect(await h.host.mount(h.root as unknown as HTMLElement)).toBe(true);
+    await flushMicrotasks();
+    expect(h.app.vault.modify).toHaveBeenCalledExactlyOnceWith(h.targetNote, 'Seed\nOpening\nSnippet');
+  });
+
+  it('writes an automatically completed protocol before allowing the completion timer to close it', async () => {
+    vi.useFakeTimers();
+    const h = harness(graph([
+      { ...base, id: 'start', kind: 'start' },
+      { ...base, id: 'opening', kind: 'text-block', content: 'Opening' },
+      { ...base, id: 'tail', kind: 'text-block', content: 'Tail' },
+    ], [
+      { id: 'start-opening', fromNodeId: 'start', toNodeId: 'opening' },
+      { id: 'opening-tail', fromNodeId: 'opening', toNodeId: 'tail' },
+    ]));
+    const note = deferred<string>();
+    h.app.vault.read.mockImplementation((file: { path: string }) =>
+      file.path === h.protocolFile.path ? Promise.resolve('{}') : note.promise);
+    try {
+      const mounting = h.host.mount(h.root as unknown as HTMLElement);
+      await flushMicrotasks();
+      expect(h.app.vault.process).toHaveBeenCalledTimes(1);
+      vi.advanceTimersByTime(0);
+      expect(h.onRequestClose).not.toHaveBeenCalled();
+      note.resolve('Existing.');
+      expect(await mounting).toBe(true);
+      expect(h.app.vault.modify).toHaveBeenCalledExactlyOnceWith(h.targetNote, 'Existing.\nOpening\nTail');
+      vi.advanceTimersByTime(0);
+      expect(h.onRequestClose).toHaveBeenCalledTimes(1);
+    } finally {
+      h.host.dispose();
+      vi.useRealTimers();
+    }
   });
 
   it('offers clickable Redo after Back returns to an explicit free-text start without rewriting the note', async () => {
@@ -955,7 +1053,7 @@ describe('RunnerSessionHost note deltas and snippets', () => {
     await flushMicrotasks();
 
     expect(h.withTargetNoteLock).toHaveBeenCalledWith(h.targetNote.path, expect.any(Function));
-    expect(h.app.vault.modify).toHaveBeenCalledWith(h.targetNote, 'Seed\nFinding');
+    expect(h.app.vault.modify).toHaveBeenCalledExactlyOnceWith(h.targetNote, 'Seed\nOpening\nFinding');
     expect(h.app.vault.modify.mock.calls[0]?.[0]).toBe(h.targetNote);
     expect(h.root.querySelector('.rp-runner-session-self-check')).not.toBeNull();
   });
@@ -995,8 +1093,7 @@ describe('RunnerSessionHost note deltas and snippets', () => {
     pendingRead.resolve('Seed\n');
     await flushMicrotasks();
 
-    expect(h.app.vault.modify).toHaveBeenCalledTimes(1);
-    expect(h.app.vault.modify).toHaveBeenCalledWith(h.targetNote, 'Seed\nFinding');
+    expect(h.app.vault.modify).toHaveBeenCalledExactlyOnceWith(h.targetNote, 'Seed\nOpening\nFinding');
     expect(h.root.querySelector('.rp-question-text')).toBeNull();
   });
 
@@ -1030,7 +1127,7 @@ describe('RunnerSessionHost note deltas and snippets', () => {
       h.app.vault.read.mockResolvedValue('Seed\n');
       retry?.dispatchEvent({ type: 'click' });
       await flushMicrotasks();
-      expect(h.app.vault.modify).toHaveBeenCalledWith(h.targetNote, 'Seed\nFinding');
+      expect(h.app.vault.modify).toHaveBeenCalledExactlyOnceWith(h.targetNote, 'Seed\nOpening\nFinding');
       expect(h.root.querySelector('.rp-runner-session-self-check')).not.toBeNull();
     } finally {
       consoleError.mockRestore();

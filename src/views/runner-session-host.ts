@@ -75,6 +75,7 @@ export class RunnerSessionHost {
   private readonly options: RunnerSessionHostOptions;
   private readonly runner: ProtocolRunner;
   private output: RunnerOutput | null = null;
+  private deferredOpening: AccumulatorDelta | null = null;
 
   private mounted = false;
   /** Mount/dispose ownership: bootstrap and accepted note writes. */
@@ -324,14 +325,13 @@ export class RunnerSessionHost {
     // seed the protocol's preconfigured items once the document is validated.
     this.conclusionDraft?.setPresetLines(this.conclusionDraftItems);
     this.runner.start(this.graph, this.options.startNodeId);
-    // Start-from-node auto-appended content (e.g. starting AT a preset Answer or
-    // a text-block chain between the chosen node and the first question) lands in
-    // the accumulator without a user action, so the host must flush the initial
-    // buffer to the target note itself — normal writes are deltas only. Regular
-    // start-of-protocol sessions keep their lazy first-action delta semantics.
-    const initialDelta = this.options.startNodeId === undefined ? null : this.captureAccumulatorDelta('');
-    if (initialDelta !== null) {
-      await this.appendToTargetNote(initialDelta, lifecycleGeneration);
+    // Startup can emit text before a user action. Keep it separate from
+    // accepted output until the first advance, except for explicit starts and
+    // protocols with no interaction left to trigger a write.
+    this.deferredOpening = this.captureAccumulatorDelta('');
+    if (this.deferredOpening !== null
+      && (this.options.startNodeId !== undefined || this.runner.getState().status === 'complete')) {
+      await this.appendToTargetNote(null, lifecycleGeneration);
     } else {
       this.render();
     }
@@ -357,6 +357,7 @@ export class RunnerSessionHost {
     this.draftTarget?.clear();
     this.draftTarget = null;
     this.draftInsertionAttempt = null;
+    this.deferredOpening = null;
     if (this.draftEditorEventRef !== null) {
       this.options.app.workspace.offref(this.draftEditorEventRef);
       this.draftEditorEventRef = null;
@@ -732,7 +733,11 @@ export class RunnerSessionHost {
             onChooseQuestionBranch: (edge) => {
               if (!this.isOperationCurrent(lifecycleGeneration, operationGeneration)) return;
               this.runner.chooseQuestionBranch(edge.id);
-              this.render();
+              if (this.deferredOpening !== null && this.runner.getState().status !== 'error') {
+                void this.appendToTargetNote(null, lifecycleGeneration);
+              } else {
+                this.render();
+              }
             },
             onChooseSnippetBranch: (snippetNode, isFileBound) => {
               if (!this.isOperationCurrent(lifecycleGeneration, operationGeneration)) return;
@@ -1428,8 +1433,14 @@ export class RunnerSessionHost {
     delta: AccumulatorDelta | null,
     lifecycleGeneration: number,
   ): Promise<void> {
-    if (delta === null || !this.isLifecycleCurrent(lifecycleGeneration)) return;
-    this.output?.accept(delta);
+    if (!this.isLifecycleCurrent(lifecycleGeneration) || this.output === null) return;
+    const opening = this.deferredOpening;
+    // Queue one delta: the opening owns the note boundary, while the advance
+    // already owns the separator between its text and the opening.
+    const accepted = opening === null ? delta : { ...opening, text: opening.text + (delta?.text ?? '') };
+    if (accepted === null) return;
+    this.output.accept(accepted);
+    this.deferredOpening = null;
     await this.flushOutput(lifecycleGeneration);
   }
 
