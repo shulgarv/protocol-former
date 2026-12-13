@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
   canCreateProtocolEditorEdge,
-  clampProtocolEditorZoom,
   defaultColorForProtocolEditorNodeKind,
   defaultProtocolEditorEdgeLabelForTarget,
   displayProtocolEditorEdgeLabel,
@@ -10,13 +9,13 @@ import {
   nodeTitle,
   normalizeProtocolEditorEdgeLabel,
   normalizeProtocolEditorSnippetFolderSelection,
-  protocolEditorEdgeRoute,
   protocolMissingFileError,
   removeProtocolEditorEdge,
-  screenDeltaToProtocolEditorDelta,
   shouldAutoRefreshProtocolEditorEdgeLabel,
   shouldDisplayProtocolEditorEdgeLabel,
 } from '../views/protocol-editor-view';
+import { protocolEditorEdgeRoute } from '../views/protocol-editor/edge-routing';
+import { clampProtocolEditorZoom, screenDeltaToProtocolEditorDelta } from '../views/protocol-editor/geometry';
 import type { ProtocolNodeRecord } from '../protocol/protocol-document';
 
 describe('protocol editor helper functions', () => {

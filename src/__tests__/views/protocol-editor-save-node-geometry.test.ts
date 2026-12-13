@@ -223,6 +223,43 @@ describe('ProtocolEditorView — saveNodeGeometry', () => {
   });
 });
 
+describe('ProtocolEditorView — auto-layout save', () => {
+  it('persists measured sizes and positions without replacing newer document fields or nodes', async () => {
+    const source = makeNode({ id: 'source' });
+    const target = makeNode({ id: 'target', width: 100, height: 0 });
+    const extra = makeNode({ id: 'extra' });
+    const doc = {
+      ...makeDoc(source),
+      nodes: [source, target],
+      edges: [{ id: 'edge', fromNodeId: 'source', toNodeId: 'target' }],
+    };
+    const newest = { ...doc, nodes: [{ ...source, text: 'Newer text' }, target, extra] };
+    const saved: ProtocolDocumentV1[] = [];
+    const update = vi.fn<StoreUpdate>(async (_protocolPath, mutate) => {
+      const next = mutate(newest);
+      saved.push(next);
+      return next;
+    });
+    const { view, nodeEl } = createView(update, doc);
+    Object.assign(nodeEl, { offsetWidth: 240, offsetHeight: 100 });
+    const reload = vi.spyOn(view, 'loadProtocol').mockResolvedValue(undefined);
+
+    (view as any).autoLayoutNodes('TB');
+
+    await vi.waitFor(() => expect(reload).toHaveBeenCalledWith('Protocols/current.rp.json', expect.anything()));
+    expect(saved).toHaveLength(1);
+    expect(saved[0]).toMatchObject({
+      layoutDirection: 'TB',
+      viewport: { x: 10, y: 20, zoom: 1 },
+      nodes: [
+        { id: 'source', x: -120, y: -162, width: 240, height: 100, text: 'Newer text' },
+        { id: 'target', x: -60, y: 82, width: 120, height: 80 },
+        extra,
+      ],
+    });
+  });
+});
+
 describe('ProtocolEditorView — node creation modal handoff', () => {
   it('runs standalone creation handoff only after opening the edit modal', async () => {
     const update = vi.fn<StoreUpdate>(async (_protocolPath, mutator) => mutator(makeDoc(makeNode())));

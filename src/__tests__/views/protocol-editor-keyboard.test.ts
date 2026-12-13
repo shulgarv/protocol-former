@@ -793,49 +793,69 @@ describe('ProtocolEditorView: floating action button aria-labels', () => {
     expect(minimap!.classList.has('is-hidden')).toBe(true);
   });
 
-  it('adaptive minimap sets size custom props from the content aspect ratio', () => {
-    const { view } = createTestView();
-    (view as any).minimapSvgEl = makeEl('svg');
-    (view as any).minimapEl = makeEl('div');
-    // Wide flat graph (aspect 2:1)
-    (view as any).doc = {
-      schema: 'radiprotocol.protocol', version: 1, id: 't', title: 'T',
-      createdAt: '2025-01-01T00:00:00Z', updatedAt: '2025-01-01T00:00:00Z',
-      nodes: [{ id: 'n', kind: null, x: 0, y: 0, width: 1000, height: 400, fields: {} }],
-      edges: [],
-    } as ProtocolDocumentV1;
+  it.each([
+    { clientWidth: 0, clientHeight: 0, width: 640, height: 309 },
+    { clientWidth: 1000, clientHeight: 800, width: 900, height: 434 },
+  ])('fits minimap content in a $clientWidth×$clientHeight viewport', ({ clientWidth, clientHeight, width, height }) => {
+    const { view, rootEl } = createShellView();
+    const viewport = rootEl.querySelector('.rp-protocol-editor-viewport')!;
+    Object.assign(viewport, { clientWidth, clientHeight });
+    const doc = (view as any).doc as ProtocolDocumentV1;
+    doc.nodes = [{ id: 'n', kind: null, x: 0, y: 0, width: 1000, height: 400, fields: {} }];
     (view as any).renderMinimap();
 
-    const minimap = (view as any).minimapEl as MockEl;
-    const w = Number.parseFloat(minimap._cssProps['--rp-minimap-width'] ?? '0');
-    const h = Number.parseFloat(minimap._cssProps['--rp-minimap-height'] ?? '0');
-    // No measurable viewport in this shell → fallback caps at 640×720;
-    // the wide graph hits the width cap.
-    expect(w).toBeLessThanOrEqual(640);
-    expect(h).toBeLessThanOrEqual(720);
-    // Aspect ratio preserved within rounding (content 1160×680 incl. padding).
-    const vb = (view as any).minimapSvgEl._attrs['viewBox'].split(' ').map(Number);
-    expect(w / h).toBeCloseTo(vb[2] / vb[3], 1);
+    const minimap = rootEl.querySelector('.rp-protocol-editor-minimap')!;
+    expect(minimap._cssProps).toMatchObject({
+      '--rp-minimap-width': `${width}px`,
+      '--rp-minimap-height': `${height}px`,
+    });
+    expect(findAllByTag(minimap, 'svg')[0]!._attrs['viewBox']).toBe('-80 -80 1160 560');
   });
 
-  it('adaptive minimap caps derive from the editor viewport when measurable', () => {
-    const { view } = createTestView();
-    (view as any).minimapSvgEl = makeEl('svg');
-    (view as any).minimapEl = makeEl('div');
-    (view as any).viewportEl = Object.assign(makeEl('div'), { clientWidth: 1000, clientHeight: 800 });
-    (view as any).doc = {
-      schema: 'radiprotocol.protocol', version: 1, id: 't', title: 'T',
-      createdAt: '2025-01-01T00:00:00Z', updatedAt: '2025-01-01T00:00:00Z',
-      nodes: [{ id: 'n', kind: null, x: 0, y: 0, width: 1000, height: 400, fields: {} }],
-      edges: [],
-    } as ProtocolDocumentV1;
+  it('pans at the current zoom, updates the viewport outline and releases the drag on mouseup', () => {
+    const { view, rootEl } = createShellView();
+    const minimap = rootEl.querySelector('.rp-protocol-editor-minimap')!;
+    const svg = findAllByTag(minimap, 'svg')[0]!;
+    Object.assign(svg, { getBoundingClientRect: () => ({ left: 10, top: 20, width: 200, height: 120 }) });
+    const viewport = Object.assign(rootEl.querySelector('.rp-protocol-editor-viewport')!, {
+      clientWidth: 800, clientHeight: 600, scrollLeft: 30000, scrollTop: 24000,
+    });
+    const doc = (view as any).doc as ProtocolDocumentV1;
+    doc.nodes = [{ id: 'n', kind: 'question', x: -100, y: -50, width: 400, height: 200, fields: {} }];
+    (view as any).zoom = 2;
+    (view as any).applyZoom();
     (view as any).renderMinimap();
+    const outline = svg.children.find(node => node._attrs['class'] === 'rp-protocol-editor-minimap-viewport')!;
+    expect(minimap.querySelector('.rp-protocol-editor-zoom-indicator')!._text).toBe('200%');
+    expect(outline._attrs).toMatchObject({ x: '0', y: '0', width: '400', height: '300' });
 
-    const minimap = (view as any).minimapEl as MockEl;
-    const w = Number.parseFloat(minimap._cssProps['--rp-minimap-width'] ?? '0');
-    // Viewport-derived width cap is 900px — wide graph hits it.
-    expect(w).toBeLessThanOrEqual(900);
-    expect(w).toBeGreaterThan(340); // larger than the old fixed cap
+    const schedule = vi.spyOn(view as any, 'scheduleViewportSave').mockImplementation(() => {});
+    const persist = vi.spyOn(view as any, 'persistViewportState').mockResolvedValue(undefined);
+    const dispatch = (element: MockEl, event: string, clientX: number, clientY: number) => {
+      for (const handler of element._listeners.get(event) ?? []) {
+        handler({ button: 0, clientX, clientY, preventDefault() {}, stopPropagation() {} });
+      }
+    };
+    const docEvents = makeEl();
+    const previousDocument = globalThis.document;
+    globalThis.document = docEvents as unknown as Document;
+    try {
+      dispatch(minimap, 'mousedown', 110, 80);
+      expect(minimap.hasClass('is-dragging')).toBe(true);
+      expect(viewport).toMatchObject({ scrollLeft: 29800, scrollTop: 23800 });
+      expect(outline._attrs).toMatchObject({ x: '-100', y: '-100' });
+      dispatch(docEvents, 'mousemove', 210, 140);
+      expect(viewport).toMatchObject({ scrollLeft: 30360, scrollTop: 24160 });
+      expect(outline._attrs).toMatchObject({ x: '180', y: '80' });
+      expect(schedule).toHaveBeenCalledTimes(2);
+      dispatch(docEvents, 'mouseup', 210, 140);
+      expect(minimap.hasClass('is-dragging')).toBe(false);
+      expect(persist).toHaveBeenCalledTimes(1);
+      expect(docEvents._listeners.get('mousemove')).toHaveLength(0);
+      expect(docEvents._listeners.get('mouseup')).toHaveLength(0);
+    } finally {
+      globalThis.document = previousDocument;
+    }
   });
 });
 

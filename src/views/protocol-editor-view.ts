@@ -7,8 +7,35 @@ import type { RPNodeKind } from '../graph/graph-model';
 import { SnippetTreePicker, type SnippetTreePickerResult } from './snippet-tree-picker';
 import { mountOptionOrderChips, type OptionOrderChipItem } from './option-order-chip-editor';
 import { defaultT, type Translator } from '../i18n';
-import dagre from 'dagre';
 import { ProtocolEditorDocumentOwner, type EditorDocumentLease } from './protocol-editor-document-owner';
+import { layoutProtocolNodes } from './protocol-editor/auto-layout';
+import { protocolEditorEdgeRoute } from './protocol-editor/edge-routing';
+import {
+  clampProtocolEditorZoom,
+  DEFAULT_NODE_HEIGHT,
+  DEFAULT_NODE_WIDTH,
+  DEFAULT_VIEWPORT_HEIGHT,
+  DEFAULT_VIEWPORT_WIDTH,
+  documentNodeRect,
+  inputPortSide,
+  MIN_NODE_HEIGHT,
+  MIN_NODE_WIDTH,
+  normalizeNodeSize,
+  outputPortSide,
+  portAnchor,
+  PROTOCOL_EDITOR_ORIGIN_X,
+  PROTOCOL_EDITOR_ORIGIN_Y,
+  screenDeltaToProtocolEditorDelta,
+  surfaceToWorld,
+  worldToSurface,
+  ZOOM_STEP,
+  type LayoutDirection,
+  type Point,
+  type PortSide,
+  type Rect,
+  type Size,
+} from './protocol-editor/geometry';
+import { ProtocolEditorMinimap } from './protocol-editor/minimap';
 
 export const PROTOCOL_EDITOR_VIEW_TYPE = 'radiprotocol-protocol-editor';
 
@@ -43,21 +70,9 @@ export function createModalBackdropCloseGuard(backdrop: HTMLElement): {
 	};
 }
 
-/* Phase 4D — default node dimensions and kind-specific defaults */
-const DEFAULT_NODE_WIDTH = 200;
-const DEFAULT_NODE_HEIGHT = 80;
 /** Unique label target for the conclusion-draft preset textarea. */
 let nextConclusionDraftFieldId = 0;
 let nextNodeEditorDialogId = 0;
-const DEFAULT_VIEWPORT_WIDTH = 30000;
-const DEFAULT_VIEWPORT_HEIGHT = 24000;
-const PROTOCOL_EDITOR_ORIGIN_X = DEFAULT_VIEWPORT_WIDTH / 2;
-const PROTOCOL_EDITOR_ORIGIN_Y = DEFAULT_VIEWPORT_HEIGHT / 2;
-const MIN_NODE_WIDTH = 120;
-const MIN_NODE_HEIGHT = 50;
-const MIN_ZOOM = 0.1;
-const MAX_ZOOM = 2;
-const ZOOM_STEP = 0.1;
 
 interface NodeKindDefault {
   kind: RPNodeKind | null;
@@ -66,10 +81,6 @@ interface NodeKindDefault {
   color?: string;
 }
 
-type ProtocolEditorLayoutDirection = 'LR' | 'TB';
-
-type ProtocolEditorPortSide = 'left' | 'right' | 'top' | 'bottom';
-
 interface ConnectionDragState {
   fromNodeId: string;
   startX: number;
@@ -77,189 +88,10 @@ interface ConnectionDragState {
   previewPath: SVGPathElement;
 }
 
-interface ProtocolEditorEdgeRoute {
-  d: string;
-  labelX: number;
-  labelY: number;
-}
-
-interface ProtocolEditorEdgePoint {
-  x: number;
-  y: number;
-}
-
-const EDGE_ROUTE_EPSILON = 0.5;
-
-function roundProtocolEditorEdgeCoord(value: number): number {
-  return Math.round(value * 100) / 100;
-}
-
-function formatProtocolEditorEdgeCoord(value: number): string {
-  return String(roundProtocolEditorEdgeCoord(value));
-}
-
-function sameProtocolEditorEdgePoint(a: ProtocolEditorEdgePoint, b: ProtocolEditorEdgePoint): boolean {
-  return Math.hypot(a.x - b.x, a.y - b.y) < EDGE_ROUTE_EPSILON;
-}
-
-function normalizeProtocolEditorEdgePoints(points: ProtocolEditorEdgePoint[]): ProtocolEditorEdgePoint[] {
-  const normalized: ProtocolEditorEdgePoint[] = [];
-  for (const point of points) {
-    const rounded = { x: roundProtocolEditorEdgeCoord(point.x), y: roundProtocolEditorEdgeCoord(point.y) };
-    const previous = normalized[normalized.length - 1];
-    if (previous !== undefined && sameProtocolEditorEdgePoint(previous, rounded)) continue;
-    normalized.push(rounded);
-  }
-  return normalized;
-}
-
-function protocolEditorLineCommand(point: ProtocolEditorEdgePoint): string {
-  return `L ${formatProtocolEditorEdgeCoord(point.x)} ${formatProtocolEditorEdgeCoord(point.y)}`;
-}
-
-function roundedProtocolEditorOrthogonalPath(points: ProtocolEditorEdgePoint[], maxBend: number): string {
-  const normalized = normalizeProtocolEditorEdgePoints(points);
-  if (normalized.length === 0) return '';
-  if (normalized.length === 1) return `M ${formatProtocolEditorEdgeCoord(normalized[0]!.x)} ${formatProtocolEditorEdgeCoord(normalized[0]!.y)}`;
-
-  const commands = [`M ${formatProtocolEditorEdgeCoord(normalized[0]!.x)} ${formatProtocolEditorEdgeCoord(normalized[0]!.y)}`];
-  for (let index = 1; index < normalized.length; index += 1) {
-    const current = normalized[index]!;
-    const next = normalized[index + 1];
-    if (next === undefined || maxBend <= EDGE_ROUTE_EPSILON) {
-      commands.push(protocolEditorLineCommand(current));
-      continue;
-    }
-
-    const previous = normalized[index - 1]!;
-    const inLength = Math.hypot(current.x - previous.x, current.y - previous.y);
-    const outLength = Math.hypot(next.x - current.x, next.y - current.y);
-    const bend = Math.min(maxBend, inLength / 2, outLength / 2);
-    if (bend <= EDGE_ROUTE_EPSILON) {
-      commands.push(protocolEditorLineCommand(current));
-      continue;
-    }
-
-    const inUnit = { x: (current.x - previous.x) / inLength, y: (current.y - previous.y) / inLength };
-    const outUnit = { x: (next.x - current.x) / outLength, y: (next.y - current.y) / outLength };
-    const bendStart = { x: current.x - inUnit.x * bend, y: current.y - inUnit.y * bend };
-    const bendEnd = { x: current.x + outUnit.x * bend, y: current.y + outUnit.y * bend };
-
-    commands.push(protocolEditorLineCommand(bendStart));
-    commands.push(`Q ${formatProtocolEditorEdgeCoord(current.x)} ${formatProtocolEditorEdgeCoord(current.y)} ${formatProtocolEditorEdgeCoord(bendEnd.x)} ${formatProtocolEditorEdgeCoord(bendEnd.y)}`);
-  }
-
-  return commands.join(' ');
-}
-
-interface ProtocolEditorPortAnchor {
-  x: number;
-  y: number;
-  side: ProtocolEditorPortSide;
-}
-
-interface ProtocolEditorNodeMeasurement {
-  width: number;
-  height: number;
-}
-
-interface ProtocolEditorMeasuredNodeGeometry extends ProtocolEditorNodeMeasurement {
-  x: number;
-  y: number;
-}
-
-interface ProtocolEditorLiveNodeGeometry extends ProtocolEditorMeasuredNodeGeometry {
-  id: string;
-}
-
-interface ProtocolEditorLayoutOptions {
-  direction: ProtocolEditorLayoutDirection;
-  nodesep: number;
-  ranksep: number;
-  edgesep: number;
-}
-
 interface ProtocolEditorCreateNodeOptions {
   onEditModalOpened?: () => void;
   onCreateAbandoned?: () => void;
   onCreateFailed?: () => void;
-}
-
-const PROTOCOL_EDITOR_LAYOUT_CONFIG: Record<ProtocolEditorLayoutDirection, ProtocolEditorLayoutOptions> = {
-  LR: {
-    direction: 'LR',
-    nodesep: 96,
-    ranksep: 152,
-    edgesep: 32,
-  },
-  TB: {
-    direction: 'TB',
-    nodesep: 112,
-    ranksep: 144,
-    edgesep: 36,
-  },
-};
-
-function protocolEditorInputPortSide(direction: ProtocolEditorLayoutDirection): ProtocolEditorPortSide {
-  return direction === 'TB' ? 'top' : 'left';
-}
-
-function protocolEditorOutputPortSide(direction: ProtocolEditorLayoutDirection): ProtocolEditorPortSide {
-  return direction === 'TB' ? 'bottom' : 'right';
-}
-
-function protocolEditorPortAnchor(node: Pick<ProtocolNodeRecord, 'x' | 'y' | 'width' | 'height'>, side: ProtocolEditorPortSide): ProtocolEditorPortAnchor {
-  switch (side) {
-    case 'left':
-      return { x: node.x, y: node.y + node.height / 2, side };
-    case 'right':
-      return { x: node.x + node.width, y: node.y + node.height / 2, side };
-    case 'top':
-      return { x: node.x + node.width / 2, y: node.y, side };
-    case 'bottom':
-      return { x: node.x + node.width / 2, y: node.y + node.height, side };
-  }
-}
-
-function protocolEditorNodeMeasurement(node: Pick<ProtocolNodeRecord, 'width' | 'height'>): ProtocolEditorNodeMeasurement {
-  return {
-    width: Math.max(MIN_NODE_WIDTH, Math.round(node.width || DEFAULT_NODE_WIDTH)),
-    height: Math.max(MIN_NODE_HEIGHT, Math.round(node.height || DEFAULT_NODE_HEIGHT)),
-  };
-}
-
-function protocolEditorNormalizeNodeMeasurement(width: number, height: number): ProtocolEditorNodeMeasurement {
-  return {
-    width: Math.max(MIN_NODE_WIDTH, Math.round(width || DEFAULT_NODE_WIDTH)),
-    height: Math.max(MIN_NODE_HEIGHT, Math.round(height || DEFAULT_NODE_HEIGHT)),
-  };
-}
-
-function protocolEditorMeasuredNodeAnchor(
-  nodeEl: HTMLElement,
-  side: ProtocolEditorPortSide,
-): ProtocolEditorPortAnchor {
-  const left = parseFloat(nodeEl.style.left || '0');
-  const top = parseFloat(nodeEl.style.top || '0');
-  const width = Math.max(MIN_NODE_WIDTH, nodeEl.offsetWidth);
-  const height = Math.max(MIN_NODE_HEIGHT, nodeEl.offsetHeight);
-  return protocolEditorPortAnchor({
-    x: left - PROTOCOL_EDITOR_ORIGIN_X,
-    y: top - PROTOCOL_EDITOR_ORIGIN_Y,
-    width,
-    height,
-  }, side);
-}
-
-function protocolEditorAnchorToSurfacePoint(anchor: ProtocolEditorPortAnchor): { x: number; y: number } {
-  return {
-    x: worldXToSurfaceX(anchor.x),
-    y: worldYToSurfaceY(anchor.y),
-  };
-}
-
-function protocolEditorLayoutDirectionFromDocument(doc: ProtocolDocumentV1 | null | undefined): ProtocolEditorLayoutDirection {
-  return doc?.layoutDirection === 'TB' ? 'TB' : 'LR';
 }
 
 interface PanState {
@@ -269,12 +101,17 @@ interface PanState {
   startScrollTop: number;
 }
 
-function worldXToSurfaceX(x: number): number {
-  return x + PROTOCOL_EDITOR_ORIGIN_X;
+function measuredPortAnchor(nodeEl: HTMLElement, side: PortSide): Point {
+  const point = surfaceToWorld({ x: parseFloat(nodeEl.style.left || '0'), y: parseFloat(nodeEl.style.top || '0') });
+  return portAnchor({
+    ...point,
+    width: Math.max(MIN_NODE_WIDTH, nodeEl.offsetWidth),
+    height: Math.max(MIN_NODE_HEIGHT, nodeEl.offsetHeight),
+  }, side);
 }
 
-function worldYToSurfaceY(y: number): number {
-  return y + PROTOCOL_EDITOR_ORIGIN_Y;
+function protocolEditorLayoutDirectionFromDocument(doc: ProtocolDocumentV1): LayoutDirection {
+  return doc.layoutDirection === 'TB' ? 'TB' : 'LR';
 }
 
 const NODE_KIND_DEFAULTS: Record<string, NodeKindDefault> = {
@@ -464,15 +301,6 @@ function edgeUid(): string {
   return `edge-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
-export function clampProtocolEditorZoom(zoom: number): number {
-  if (!Number.isFinite(zoom)) return 1;
-  return Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom));
-}
-
-export function screenDeltaToProtocolEditorDelta(delta: number, zoom: number): number {
-  return delta / clampProtocolEditorZoom(zoom);
-}
-
 export function canCreateProtocolEditorEdge(
   edges: Pick<ProtocolEdgeRecord, 'fromNodeId' | 'toNodeId'>[],
   fromNodeId: string,
@@ -495,126 +323,6 @@ export function normalizeProtocolEditorSnippetFolderSelection(relativePath: stri
   return trimmed === '' ? undefined : trimmed;
 }
 
-/** Maximum configured bend radius for edge Q-curves. */
-const CONFIGURED_MAX_BEND = 32;
-/** Backward route exit/entry offset in pixels. */
-const BACKWARD_OFFSET = 40;
-
-function computeEdgeBend(
-  rankDelta: number,
-  normalDelta: number,
-  forward: boolean,
-): number {
-  if (forward) {
-    // Forward: first L segment is rankDelta/2 - bend (must be >= 0)
-    // Middle L segment is |normalDelta| - 2*bend (must be >= 0)
-    // The computed safe maximum is authoritative: applying a visual minimum above
-    // this value reintroduces backtracking on very short doglegs.
-    return Math.max(0, Math.min(
-      rankDelta / 2,
-      Math.abs(normalDelta) / 2,
-      CONFIGURED_MAX_BEND,
-    ));
-  }
-  // Backward: exit/entry offset constrains first/last L: BACKWARD_OFFSET - bend >= 0
-  // Cross-direction constraint: L2 + L4 = |normalDelta| - 2*bend >= 0 → bend <= |normalDelta|/2
-  // Conservative bound |normalDelta|/2 always ≤ actual L2/L4 constraint (TB adds 40-56px margin).
-  return Math.max(0, Math.min(
-    BACKWARD_OFFSET,
-    Math.abs(normalDelta) / 2,
-    CONFIGURED_MAX_BEND,
-  ));
-}
-
-export function protocolEditorEdgeRoute(
-  x1: number,
-  y1: number,
-  x2: number,
-  y2: number,
-  direction: ProtocolEditorLayoutDirection = 'LR',
-): ProtocolEditorEdgeRoute {
-  const rankDelta = direction === 'TB' ? y2 - y1 : x2 - x1;
-  const normalDelta = direction === 'TB' ? x2 - x1 : y2 - y1;
-  const forward = rankDelta >= 0;
-  const bend = computeEdgeBend(rankDelta, normalDelta, forward);
-
-  if (forward) {
-    if (direction === 'TB') {
-      if (Math.abs(normalDelta) < 1) {
-        return {
-          d: `M ${x1} ${y1} L ${x2} ${y2}`,
-          labelX: (x1 + x2) / 2,
-          labelY: (y1 + y2) / 2 - 10,
-        };
-      }
-      const midY = y1 + rankDelta / 2;
-      return {
-        d: roundedProtocolEditorOrthogonalPath([
-          { x: x1, y: y1 },
-          { x: x1, y: midY },
-          { x: x2, y: midY },
-          { x: x2, y: y2 },
-        ], bend),
-        labelX: (x1 + x2) / 2,
-        labelY: midY - 10,
-      };
-    }
-
-    const midX = x1 + rankDelta / 2;
-    if (Math.abs(normalDelta) < 1) {
-      return {
-        d: `M ${x1} ${y1} L ${x2} ${y2}`,
-        labelX: midX,
-        labelY: y1 - 10,
-      };
-    }
-    return {
-      d: roundedProtocolEditorOrthogonalPath([
-        { x: x1, y: y1 },
-        { x: midX, y: y1 },
-        { x: midX, y: y2 },
-        { x: x2, y: y2 },
-      ], bend),
-      labelX: midX,
-      labelY: (y1 + y2) / 2 - 10,
-    };
-  }
-
-  if (direction === 'TB') {
-    const routeX = Math.max(x1, x2) + Math.max(56, Math.abs(normalDelta) / 2 + 40);
-    const exitY = y1 + 40;
-    const entryY = y2 - 40;
-    return {
-      d: roundedProtocolEditorOrthogonalPath([
-        { x: x1, y: y1 },
-        { x: x1, y: exitY },
-        { x: routeX, y: exitY },
-        { x: routeX, y: entryY },
-        { x: x2, y: entryY },
-        { x: x2, y: y2 },
-      ], bend),
-      labelX: routeX + 14,
-      labelY: (exitY + entryY) / 2,
-    };
-  }
-
-  const routeY = Math.max(y1, y2) + Math.max(48, Math.abs(normalDelta) / 2 + 32);
-  const exitX = x1 + 40;
-  const entryX = x2 - 40;
-  return {
-    d: roundedProtocolEditorOrthogonalPath([
-      { x: x1, y: y1 },
-      { x: exitX, y: y1 },
-      { x: exitX, y: routeY },
-      { x: entryX, y: routeY },
-      { x: entryX, y: y2 },
-      { x: x2, y: y2 },
-    ], bend),
-    labelX: (exitX + entryX) / 2,
-    labelY: routeY - 10,
-  };
-}
-
 export class ProtocolEditorView extends ItemView {
   private readonly plugin: RadiProtocolPlugin;
   private protocolPath: string | null = null;
@@ -622,21 +330,17 @@ export class ProtocolEditorView extends ItemView {
   // subtree; every mutating entry point is guarded via isLibraryReadOnly().
   private libraryReadOnly = false;
   private doc: ProtocolDocumentV1 | null = null;
-  private rootEl: HTMLElement | null = null;
   private viewportEl: HTMLElement | null = null;
   private surfaceEl: HTMLElement | null = null;
   private svgEl: SVGSVGElement | null = null;
-  private minimapEl: HTMLElement | null = null;
-  private minimapSvgEl: SVGSVGElement | null = null;
-  private minimapViewportEl: SVGRectElement | null = null;
-  private minimapWorldBounds: { x: number; y: number; width: number; height: number } | null = null;
+  private minimap: ProtocolEditorMinimap | null = null;
   private readonly nodeElementById = new Map<string, HTMLElement>();
-  private readonly liveNodeGeometryById = new Map<string, ProtocolEditorLiveNodeGeometry>();
+  private readonly liveNodeGeometryById = new Map<string, Rect>();
   private panState: PanState | null = null;
 
   private connectionDragState: ConnectionDragState | null = null;
   private viewportSaveTimer: number | null = null;
-  private layoutDirection: ProtocolEditorLayoutDirection = 'LR';
+  private layoutDirection: LayoutDirection = 'LR';
   private zoom: number = 1;
   private loadGeneration = 0;
   private readonly documentOwner: ProtocolEditorDocumentOwner;
@@ -663,14 +367,10 @@ export class ProtocolEditorView extends ItemView {
   async onClose(): Promise<void> {
     this.documentOwner.close();
     this.clearPendingViewportSave();
-    this.rootEl = null;
     this.viewportEl = null;
     this.surfaceEl = null;
     this.svgEl = null;
-    this.minimapEl = null;
-    this.minimapSvgEl = null;
-    this.minimapViewportEl = null;
-    this.minimapWorldBounds = null;
+    this.minimap = null;
     this.doc = null;
     this.protocolPath = null;
     this.libraryReadOnly = false;
@@ -729,9 +429,8 @@ export class ProtocolEditorView extends ItemView {
     const container = this.containerEl.children[1] as HTMLElement | undefined;
     if (container === undefined) return;
     container.empty();
-    this.rootEl = container.createDiv({ cls: 'rp-protocol-editor' });
-
-    const workspace = this.rootEl.createDiv({ cls: 'rp-protocol-editor-workspace' });
+    const rootEl = container.createDiv({ cls: 'rp-protocol-editor' });
+    const workspace = rootEl.createDiv({ cls: 'rp-protocol-editor-workspace' });
 
     const floatingActions = workspace.createDiv({ cls: 'rp-protocol-editor-floating-actions' });
     const selfCheckBtn = floatingActions.createEl('button', {
@@ -762,7 +461,7 @@ export class ProtocolEditorView extends ItemView {
       },
     });
     setIcon(minimapToggleBtn, 'map');
-    minimapToggleBtn.addEventListener('click', () => this.toggleMinimap());
+    minimapToggleBtn.addEventListener('click', () => this.minimap?.toggle());
 
     const autoLayoutBtn = floatingActions.createEl('button', {
       cls: 'rp-protocol-editor-floating-action',
@@ -802,27 +501,7 @@ export class ProtocolEditorView extends ItemView {
     this.surfaceEl = this.viewportEl.createDiv({ cls: 'rp-protocol-editor-surface' });
     this.svgEl = this.viewportEl.createSvg('svg', { cls: 'rp-protocol-editor-edges' });
 
-    if (this.doc !== null) {
-      this.minimapEl = workspace.createDiv({ cls: 'rp-protocol-editor-minimap' });
-      this.minimapEl.setAttr('role', 'button');
-      this.minimapEl.setAttr('tabindex', '0');
-      // No aria-label: Obsidian renders it as a hover tooltip over the whole
-      // minimap; keyboard/screen-reader users get the role + focus ring.
-      this.minimapSvgEl = this.minimapEl.createSvg('svg', {
-        attr: {
-          class: 'rp-protocol-editor-minimap-svg',
-          viewBox: `0 0 ${DEFAULT_VIEWPORT_WIDTH} ${DEFAULT_VIEWPORT_HEIGHT}`,
-          preserveAspectRatio: 'none',
-        },
-      }) as SVGSVGElement;
-      const zoomIndicator = this.minimapEl.createDiv({ cls: 'rp-protocol-editor-zoom-indicator' });
-      zoomIndicator.setText(`${Math.round(this.zoom * 100)}%`);
-    } else {
-      this.minimapEl = null;
-      this.minimapSvgEl = null;
-      this.minimapViewportEl = null;
-      this.minimapWorldBounds = null;
-    }
+    this.minimap = this.doc !== null ? new ProtocolEditorMinimap(workspace, this.zoom) : null;
 
     this.applyZoom();
     this.bindViewportControls();
@@ -1126,13 +805,13 @@ export class ProtocolEditorView extends ItemView {
     const inputPort = nodeEl.createDiv({ cls: 'rp-protocol-editor-port rp-protocol-editor-port-input' });
     inputPort.setAttr('data-node-id', node.id);
     inputPort.setAttr('data-port-kind', 'input');
-    inputPort.setAttr('data-port-side', protocolEditorInputPortSide(this.layoutDirection));
+    inputPort.setAttr('data-port-side', inputPortSide(this.layoutDirection));
     inputPort.setAttr('aria-label', this.plugin.i18n.t('protocolEditor.inputPortLabel'));
 
     const outputPort = nodeEl.createDiv({ cls: 'rp-protocol-editor-port rp-protocol-editor-port-output' });
     outputPort.setAttr('data-node-id', node.id);
     outputPort.setAttr('data-port-kind', 'output');
-    outputPort.setAttr('data-port-side', protocolEditorOutputPortSide(this.layoutDirection));
+    outputPort.setAttr('data-port-side', outputPortSide(this.layoutDirection));
     outputPort.setAttr('aria-label', this.plugin.i18n.t('protocolEditor.outputPortLabel'));
 
     nodeEl.createDiv({ cls: 'rp-protocol-editor-node-kind', text: node.kind ?? this.plugin.i18n.t('protocolEditor.untyped') });
@@ -1204,20 +883,16 @@ export class ProtocolEditorView extends ItemView {
     if (this.doc === null || this.svgEl === null) return;
     this.svgEl.empty();
     const nodeById = new Map(this.doc.nodes.map(node => [node.id, node]));
-    const outputSide = protocolEditorOutputPortSide(this.layoutDirection);
-    const inputSide = protocolEditorInputPortSide(this.layoutDirection);
+    const outputSide = outputPortSide(this.layoutDirection);
+    const inputSide = inputPortSide(this.layoutDirection);
     for (const edge of this.doc.edges) {
       const from = nodeById.get(edge.fromNodeId);
       const to = nodeById.get(edge.toNodeId);
       if (from === undefined || to === undefined) continue;
       const sourceNodeEl = this.nodeElementById.get(from.id);
       const targetNodeEl = this.nodeElementById.get(to.id);
-      const source = sourceNodeEl !== undefined
-        ? protocolEditorAnchorToSurfacePoint(protocolEditorMeasuredNodeAnchor(sourceNodeEl, outputSide))
-        : protocolEditorAnchorToSurfacePoint(protocolEditorPortAnchor(from, outputSide));
-      const target = targetNodeEl !== undefined
-        ? protocolEditorAnchorToSurfacePoint(protocolEditorMeasuredNodeAnchor(targetNodeEl, inputSide))
-        : protocolEditorAnchorToSurfacePoint(protocolEditorPortAnchor(to, inputSide));
+      const source = worldToSurface(sourceNodeEl !== undefined ? measuredPortAnchor(sourceNodeEl, outputSide) : portAnchor(from, outputSide));
+      const target = worldToSurface(targetNodeEl !== undefined ? measuredPortAnchor(targetNodeEl, inputSide) : portAnchor(to, inputSide));
       const route = protocolEditorEdgeRoute(source.x, source.y, target.x, target.y, this.layoutDirection);
       const isLoopExit = edge.isLoopExit === true;
       const group = this.svgEl.createSvg('g', {
@@ -1298,22 +973,22 @@ export class ProtocolEditorView extends ItemView {
    * Incrementally update edge path geometry in-place during drag/resize.
    * Unlike renderEdges(), this does NOT destroy or recreate SVG elements —
    * it only updates the `d` attribute on existing hitbox and visible path elements,
-   * plus label position. Modeled after updateConnectionPreview() at line 1093.
+   * plus label position.
    * Uses cached live node geometry first, falling back to document coordinates,
    * so drag listeners remain correct after async saves replace this.doc.
    */
   private updateEdgePaths(): void {
     if (this.doc === null || this.svgEl === null) return;
     const nodeById = new Map(this.doc.nodes.map(node => [node.id, node]));
-    const outputSide = protocolEditorOutputPortSide(this.layoutDirection);
-    const inputSide = protocolEditorInputPortSide(this.layoutDirection);
+    const outputSide = outputPortSide(this.layoutDirection);
+    const inputSide = inputPortSide(this.layoutDirection);
     for (const edge of this.doc.edges) {
       const from = nodeById.get(edge.fromNodeId);
       const to = nodeById.get(edge.toNodeId);
       if (from === undefined || to === undefined) continue;
       // Use live geometry when available, fall back to document coordinates
-      const source = protocolEditorAnchorToSurfacePoint(protocolEditorPortAnchor(this.currentNodeGeometry(from), outputSide));
-      const target = protocolEditorAnchorToSurfacePoint(protocolEditorPortAnchor(this.currentNodeGeometry(to), inputSide));
+      const source = worldToSurface(portAnchor(this.currentNodeGeometry(from), outputSide));
+      const target = worldToSurface(portAnchor(this.currentNodeGeometry(to), inputSide));
       const route = protocolEditorEdgeRoute(source.x, source.y, target.x, target.y, this.layoutDirection);
       const group = this.svgEl.querySelector(`[data-edge-id="${CSS.escape(edge.id)}"]`) as SVGGElement | null;
       if (group === null) continue;
@@ -1339,178 +1014,22 @@ export class ProtocolEditorView extends ItemView {
   }
 
   private renderMinimap(): void {
-    if (this.doc === null || this.minimapSvgEl === null) return;
-    this.minimapSvgEl.empty();
-
-    const nodeById = new Map(this.doc.nodes.map(node => [node.id, node]));
-
-    // Compute content bounds so the viewBox fits all nodes with some padding.
-    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-    for (const node of this.doc.nodes) {
-      if (node.x < minX) minX = node.x;
-      if (node.y < minY) minY = node.y;
-      const right = node.x + node.width;
-      const bottom = node.y + node.height;
-      if (right > maxX) maxX = right;
-      if (bottom > maxY) maxY = bottom;
-    }
-    // Include edges in bounds
-    for (const edge of this.doc.edges) {
-      const from = nodeById.get(edge.fromNodeId);
-      const to = nodeById.get(edge.toNodeId);
-      if (from === undefined || to === undefined) continue;
-      const x1 = from.x + from.width;
-      const x2 = to.x;
-      if (x1 < minX) minX = x1;
-      if (x2 < minX) minX = x2;
-      if (x1 > maxX) maxX = x1;
-      if (x2 > maxX) maxX = x2;
-      const y1 = from.y + from.height / 2;
-      const y2 = to.y + to.height / 2;
-      if (y1 < minY) minY = y1;
-      if (y2 < minY) minY = y2;
-      if (y1 > maxY) maxY = y1;
-      if (y2 > maxY) maxY = y2;
-    }
-
-    if (!Number.isFinite(minX) || !Number.isFinite(minY) || !Number.isFinite(maxX) || !Number.isFinite(maxY)) {
-      minX = -100;
-      minY = -100;
-      maxX = 100;
-      maxY = 100;
-    }
-
-    const PADDING = 80;
-    const vbWidth = Math.max(maxX - minX + PADDING * 2, 300);
-    const vbHeight = Math.max(maxY - minY + PADDING * 2, 220);
-    const vbX = minX - PADDING;
-    const vbY = minY - PADDING;
-    this.minimapWorldBounds = { x: vbX, y: vbY, width: vbWidth, height: vbHeight };
-    this.minimapSvgEl.setAttr('viewBox', `${vbX} ${vbY} ${vbWidth} ${vbHeight}`);
-
-    // Adaptive container size: match the element's aspect ratio to the
-    // content's aspect ratio, bounded by the live viewport of the editor
-    // (~90% width / ~92% height) so large protocols can use nearly the whole
-    // canvas while small ones stay compact. The SVG keeps
-    // preserveAspectRatio="none", which stays distortion-free because the
-    // element aspect tracks the viewBox aspect.
-    const MINIMAP_MIN_WIDTH = 180;
-    const MINIMAP_MIN_HEIGHT = 130;
-    let MINIMAP_MAX_WIDTH = 640;
-    let MINIMAP_MAX_HEIGHT = 720;
-    const vpW = this.viewportEl?.clientWidth ?? 0;
-    const vpH = this.viewportEl?.clientHeight ?? 0;
-    if (Number.isFinite(vpW) && vpW > 0 && Number.isFinite(vpH) && vpH > 0) {
-      MINIMAP_MAX_WIDTH = Math.max(MINIMAP_MIN_WIDTH, Math.round(vpW * 0.9));
-      MINIMAP_MAX_HEIGHT = Math.max(MINIMAP_MIN_HEIGHT, Math.round(vpH * 0.92));
-    }
-    if (this.minimapEl !== null) {
-      const scale = Math.min(MINIMAP_MAX_WIDTH / vbWidth, MINIMAP_MAX_HEIGHT / vbHeight);
-      let cssWidth = vbWidth * scale;
-      let cssHeight = vbHeight * scale;
-      if (cssWidth < MINIMAP_MIN_WIDTH) {
-        cssHeight *= MINIMAP_MIN_WIDTH / cssWidth;
-        cssWidth = MINIMAP_MIN_WIDTH;
-      }
-      if (cssHeight < MINIMAP_MIN_HEIGHT) {
-        cssWidth *= MINIMAP_MIN_HEIGHT / cssHeight;
-        cssHeight = MINIMAP_MIN_HEIGHT;
-      }
-      this.minimapEl.setCssProps({
-        '--rp-minimap-width': `${Math.round(cssWidth)}px`,
-        '--rp-minimap-height': `${Math.round(cssHeight)}px`,
-      });
-    }
-
-    // Background
-    this.minimapSvgEl.createSvg('rect', {
-      attr: {
-        x: String(vbX),
-        y: String(vbY),
-        width: String(vbWidth),
-        height: String(vbHeight),
-        class: 'rp-protocol-editor-minimap-bg',
-      },
-    });
-
-    // Edges
-    for (const edge of this.doc.edges) {
-      const from = nodeById.get(edge.fromNodeId);
-      const to = nodeById.get(edge.toNodeId);
-      if (from === undefined || to === undefined) continue;
-      const minimapEdgeEl = this.minimapSvgEl.createSvg('line', {
-        attr: {
-          x1: String(from.x + from.width / 2),
-          y1: String(from.y + from.height / 2),
-          x2: String(to.x + to.width / 2),
-          y2: String(to.y + to.height / 2),
-          class: 'rp-protocol-editor-minimap-edge',
-        },
-      });
-      if (edge.isLoopExit === true) minimapEdgeEl.classList.add('is-loop-exit');
-    }
-
-    // Nodes — deliberately no SVG <title> tooltips: they duplicated the node
-    // title already visible on the canvas and added hover noise while panning.
-    for (const node of this.doc.nodes) {
-      this.minimapSvgEl.createSvg('rect', {
-        attr: {
-          x: String(node.x),
-          y: String(node.y),
-          width: String(node.width),
-          height: String(node.height),
-          rx: '4',
-          class: `rp-protocol-editor-minimap-node rp-protocol-editor-minimap-node-${nodeKindToken(node.kind)}`,
-        },
-      });
-    }
-
-    this.minimapViewportEl = this.minimapSvgEl.createSvg('rect', {
-      attr: {
-        class: 'rp-protocol-editor-minimap-viewport',
-        x: '0',
-        y: '0',
-        width: '0',
-        height: '0',
-      },
-    }) as SVGRectElement;
-    this.updateMinimapViewport();
+    if (this.doc !== null) this.minimap?.render(this.doc, this.viewportEl, this.zoom);
   }
 
   private updateMinimapViewport(): void {
-    if (this.viewportEl === null || this.minimapViewportEl === null) return;
-    const x = this.viewportEl.scrollLeft / this.zoom - PROTOCOL_EDITOR_ORIGIN_X;
-    const y = this.viewportEl.scrollTop / this.zoom - PROTOCOL_EDITOR_ORIGIN_Y;
-    const width = this.viewportEl.clientWidth / this.zoom;
-    const height = this.viewportEl.clientHeight / this.zoom;
-    this.minimapViewportEl.setAttr('x', String(x));
-    this.minimapViewportEl.setAttr('y', String(y));
-    this.minimapViewportEl.setAttr('width', String(width));
-    this.minimapViewportEl.setAttr('height', String(height));
-  }
-
-  private centerViewportOnSurfacePoint(surfaceX: number, surfaceY: number): void {
-    if (this.viewportEl === null) return;
-    this.viewportEl.scrollLeft = (surfaceX + PROTOCOL_EDITOR_ORIGIN_X) * this.zoom - this.viewportEl.clientWidth / 2;
-    this.viewportEl.scrollTop = (surfaceY + PROTOCOL_EDITOR_ORIGIN_Y) * this.zoom - this.viewportEl.clientHeight / 2;
-    this.updateMinimapViewport();
-    this.scheduleViewportSave();
-  }
-
-  private minimapClientPointToSurfacePoint(clientX: number, clientY: number): { x: number; y: number } | null {
-    if (this.minimapSvgEl === null || this.minimapWorldBounds === null) return null;
-    const rect = this.minimapSvgEl.getBoundingClientRect();
-    if (rect.width <= 0 || rect.height <= 0) return null;
-    return {
-      x: this.minimapWorldBounds.x + ((clientX - rect.left) / rect.width) * this.minimapWorldBounds.width,
-      y: this.minimapWorldBounds.y + ((clientY - rect.top) / rect.height) * this.minimapWorldBounds.height,
-    };
+    this.minimap?.updateViewport(this.viewportEl, this.zoom);
   }
 
   private panViewportFromMinimapPointer(clientX: number, clientY: number): void {
-    const point = this.minimapClientPointToSurfacePoint(clientX, clientY);
-    if (point === null) return;
-    this.centerViewportOnSurfacePoint(point.x, point.y);
+    if (this.viewportEl === null) return;
+    const worldPoint = this.minimap?.worldPointAt(clientX, clientY) ?? null;
+    if (worldPoint === null) return;
+    const point = worldToSurface(worldPoint);
+    this.viewportEl.scrollLeft = point.x * this.zoom - this.viewportEl.clientWidth / 2;
+    this.viewportEl.scrollTop = point.y * this.zoom - this.viewportEl.clientHeight / 2;
+    this.updateMinimapViewport();
+    this.scheduleViewportSave();
   }
 
   private async deleteEdge(edgeId: string): Promise<void> {
@@ -1539,54 +1058,24 @@ export class ProtocolEditorView extends ItemView {
   }
 
   private applyNodePosition(nodeEl: HTMLElement, node: ProtocolNodeRecord): void {
-    this.rememberLiveNodeGeometry(node);
-    nodeEl.setAttr('style', `left:${worldXToSurfaceX(node.x)}px;top:${worldYToSurfaceY(node.y)}px;width:${node.width}px;min-height:${node.height}px;${node.color !== undefined ? `--rp-node-color:${node.color};` : ''}`);
+    const { x, y, width, height } = node;
+    this.liveNodeGeometryById.set(node.id, { x, y, width, height });
+    const point = worldToSurface(node);
+    nodeEl.setAttr('style', `left:${point.x}px;top:${point.y}px;width:${width}px;min-height:${height}px;${node.color !== undefined ? `--rp-node-color:${node.color};` : ''}`);
   }
 
-  private fallbackNodeGeometry(node: ProtocolNodeRecord): ProtocolEditorMeasuredNodeGeometry {
-    const measurement = protocolEditorNodeMeasurement(node);
-    return {
-      x: node.x,
-      y: node.y,
-      width: measurement.width,
-      height: measurement.height,
-    };
+  private currentNodeGeometry(node: ProtocolNodeRecord): Rect {
+    return this.liveNodeGeometryById.get(node.id) ?? documentNodeRect(node);
   }
 
-  private rememberLiveNodeGeometry(node: Pick<ProtocolNodeRecord, 'id' | 'x' | 'y' | 'width' | 'height'>): void {
-    this.liveNodeGeometryById.set(node.id, {
-      id: node.id,
-      x: node.x,
-      y: node.y,
-      width: node.width,
-      height: node.height,
-    });
-  }
-
-  private currentNodeGeometry(node: ProtocolNodeRecord): ProtocolEditorMeasuredNodeGeometry {
-    return this.liveNodeGeometryById.get(node.id) ?? this.fallbackNodeGeometry(node);
-  }
-
-  private collectCurrentNodeGeometry(): Map<string, ProtocolEditorMeasuredNodeGeometry> {
-    const geometry = new Map<string, ProtocolEditorMeasuredNodeGeometry>();
-    if (this.doc === null) return geometry;
-    for (const node of this.doc.nodes) {
-      const nodeEl = this.nodeElementById.get(node.id);
-      if (nodeEl === undefined) {
-        geometry.set(node.id, this.fallbackNodeGeometry(node));
-        continue;
-      }
-      const left = parseFloat(nodeEl.style.left || '0');
-      const top = parseFloat(nodeEl.style.top || '0');
-      const measurement = protocolEditorNormalizeNodeMeasurement(nodeEl.offsetWidth, nodeEl.offsetHeight);
-      geometry.set(node.id, {
-        x: left - PROTOCOL_EDITOR_ORIGIN_X,
-        y: top - PROTOCOL_EDITOR_ORIGIN_Y,
-        width: measurement.width,
-        height: measurement.height,
-      });
+  private collectNodeMeasurements(nodes: readonly ProtocolNodeRecord[]): Map<string, Size> {
+    const measurements = new Map<string, Size>();
+    for (const { id } of nodes) {
+      const nodeEl = this.nodeElementById.get(id);
+      if (nodeEl === undefined) continue; // Layout falls back to the stored size.
+      measurements.set(id, normalizeNodeSize({ width: nodeEl.offsetWidth, height: nodeEl.offsetHeight }));
     }
-    return geometry;
+    return measurements;
   }
 
   private bindConnectionDrag(outputPort: HTMLElement, node: ProtocolNodeRecord): void {
@@ -1602,7 +1091,7 @@ export class ProtocolEditorView extends ItemView {
       e.preventDefault();
       e.stopPropagation();
 
-      const start = protocolEditorAnchorToSurfacePoint(protocolEditorPortAnchor(node, protocolEditorOutputPortSide(this.layoutDirection)));
+      const start = worldToSurface(portAnchor(node, outputPortSide(this.layoutDirection)));
       const previewPath = this.svgEl.createSvg('path', {
         attr: {
           d: protocolEditorEdgeRoute(start.x, start.y, start.x + (this.layoutDirection === 'TB' ? 0 : 80), start.y + (this.layoutDirection === 'TB' ? 80 : 0), this.layoutDirection).d,
@@ -2161,68 +1650,12 @@ export class ProtocolEditorView extends ItemView {
     });
   }
 
-  private autoLayoutNodes(direction: ProtocolEditorLayoutDirection): void {
+  private autoLayoutNodes(direction: LayoutDirection): void {
     if (this.doc === null || this.protocolPath === null) return;
     if (this.isLibraryReadOnly()) return;
-    const nodes = this.doc.nodes;
-    const edges = this.doc.edges;
+    const { nodes, edges } = this.doc;
     if (nodes.length === 0) return;
-
-    const layout = PROTOCOL_EDITOR_LAYOUT_CONFIG[direction];
-    const g = new dagre.graphlib.Graph({ compound: false });
-    g.setGraph({
-      rankdir: layout.direction,
-      nodesep: layout.nodesep,
-      ranksep: layout.ranksep,
-      edgesep: layout.edgesep,
-      marginx: 64,
-      marginy: 64,
-    });
-    g.setDefaultEdgeLabel(() => ({}));
-
-    const currentGeometry = this.collectCurrentNodeGeometry();
-    const nodeMap = new Map<string, ProtocolNodeRecord>();
-    for (const node of nodes) {
-      nodeMap.set(node.id, node);
-      const measurement = currentGeometry.get(node.id) ?? this.fallbackNodeGeometry(node);
-      g.setNode(node.id, measurement);
-    }
-    for (const edge of edges) {
-      if (!nodeMap.has(edge.fromNodeId) || !nodeMap.has(edge.toNodeId)) continue;
-      g.setEdge(edge.fromNodeId, edge.toNodeId);
-    }
-
-    dagre.layout(g);
-
-    const positions = new Map<string, { x: number; y: number }>();
-    const measuredSizes = new Map<string, ProtocolEditorNodeMeasurement>();
-    for (const node of nodes) {
-      const dagreNode = g.node(node.id);
-      if (dagreNode === undefined) continue;
-      const measurement = currentGeometry.get(node.id) ?? this.fallbackNodeGeometry(node);
-      measuredSizes.set(node.id, { width: measurement.width, height: measurement.height });
-      positions.set(node.id, {
-        x: dagreNode.x - measurement.width / 2,
-        y: dagreNode.y - measurement.height / 2,
-      });
-    }
-
-    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-    for (const node of nodes) {
-      const p = positions.get(node.id);
-      if (p === undefined) continue;
-      const measurement = measuredSizes.get(node.id) ?? protocolEditorNodeMeasurement(node);
-      if (p.x < minX) minX = p.x;
-      if (p.x + measurement.width > maxX) maxX = p.x + measurement.width;
-      if (p.y < minY) minY = p.y;
-      if (p.y + measurement.height > maxY) maxY = p.y + measurement.height;
-    }
-    const shiftX = Number.isFinite(minX) && Number.isFinite(maxX) ? (minX + maxX) / 2 : 0;
-    const shiftY = Number.isFinite(minY) && Number.isFinite(maxY) ? (minY + maxY) / 2 : 0;
-    for (const position of positions.values()) {
-      position.x = Math.round(position.x - shiftX);
-      position.y = Math.round(position.y - shiftY);
-    }
+    const layout = layoutProtocolNodes(nodes, edges, this.collectNodeMeasurements(nodes), direction);
 
     this.layoutDirection = direction;
     const owner = this.documentOwner.capture();
@@ -2230,10 +1663,8 @@ export class ProtocolEditorView extends ItemView {
     void this.documentOwner.update(owner, (existing) => {
       if (existing === null) protocolMissingFileError();
       const updatedNodes = existing.nodes.map((n) => {
-        const p = positions.get(n.id);
-        if (p === undefined) return n;
-        const measurement = measuredSizes.get(n.id) ?? protocolEditorNodeMeasurement(n);
-        return { ...n, x: p.x, y: p.y, width: measurement.width, height: measurement.height };
+        const position = layout.get(n.id);
+        return position === undefined ? n : { ...n, ...position };
       });
       return {
         ...existing,
@@ -2251,29 +1682,24 @@ export class ProtocolEditorView extends ItemView {
     });
   }
 
-  private toggleMinimap(): void {
-    if (this.minimapEl === null) return;
-    this.minimapEl.toggleClass('is-hidden', !this.minimapEl.hasClass('is-hidden'));
-  }
-
   private bindMinimapControls(): void {
     const owner = this.documentOwner.capture();
-    if (owner === null) return;
-    if (this.minimapEl === null) return;
+    const element = this.minimap?.element;
+    if (owner === null || element === undefined) return;
 
-    this.minimapEl.addEventListener('keydown', (e: KeyboardEvent) => {
+    element.addEventListener('keydown', (e: KeyboardEvent) => {
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
-        this.toggleMinimap();
+        this.minimap?.toggle();
       }
     });
 
-    this.minimapEl.addEventListener('mousedown', (e: MouseEvent) => {
+    element.addEventListener('mousedown', (e: MouseEvent) => {
       if (!this.documentOwner.isCurrent(owner)) return;
       if (e.button !== 0) return;
       e.preventDefault();
       e.stopPropagation();
-      this.minimapEl?.addClass('is-dragging');
+      this.minimap?.element.addClass('is-dragging');
       this.panViewportFromMinimapPointer(e.clientX, e.clientY);
 
       const onMove = (ev: MouseEvent) => {
@@ -2281,10 +1707,10 @@ export class ProtocolEditorView extends ItemView {
         this.panViewportFromMinimapPointer(ev.clientX, ev.clientY);
       };
       const onUp = () => {
-        this.minimapEl?.removeClass('is-dragging');
+        this.minimap?.element.removeClass('is-dragging');
         void this.persistViewportState();
       };
-      this.bindOwnedPointerGesture(owner, onMove, onUp, () => this.minimapEl?.removeClass('is-dragging'));
+      this.bindOwnedPointerGesture(owner, onMove, onUp, () => this.minimap?.element.removeClass('is-dragging'));
     });
   }
 
@@ -2295,8 +1721,7 @@ export class ProtocolEditorView extends ItemView {
       this.viewportEl.setAttr('data-zoom', String(this.zoom));
       this.viewportEl.setAttr('data-layout-direction', this.layoutDirection);
       this.viewportEl.style.setProperty('--rp-protocol-editor-zoom', String(this.zoom));
-      const indicator = this.rootEl?.querySelector('.rp-protocol-editor-zoom-indicator');
-      indicator?.setText(`${Math.round(this.zoom * 100)}%`);
+      this.minimap?.setZoom(this.zoom);
     }
     if (this.surfaceEl !== null) {
       this.surfaceEl.setAttr('style', `width:${DEFAULT_VIEWPORT_WIDTH}px;height:${DEFAULT_VIEWPORT_HEIGHT}px;transform:scale(${this.zoom});`);
@@ -2311,7 +1736,7 @@ export class ProtocolEditorView extends ItemView {
     }
   }
 
-  private clientPointToCanvasPoint(clientX: number, clientY: number): { x: number; y: number } {
+  private clientPointToCanvasPoint(clientX: number, clientY: number): Point {
     if (this.viewportEl === null) return { x: 0, y: 0 };
     const rect = this.viewportEl.getBoundingClientRect();
     return {
@@ -2320,9 +1745,8 @@ export class ProtocolEditorView extends ItemView {
     };
   }
 
-  private clientPointToWorldPoint(clientX: number, clientY: number): { x: number; y: number } {
-    const point = this.clientPointToCanvasPoint(clientX, clientY);
-    return { x: point.x - PROTOCOL_EDITOR_ORIGIN_X, y: point.y - PROTOCOL_EDITOR_ORIGIN_Y };
+  private clientPointToWorldPoint(clientX: number, clientY: number): Point {
+    return surfaceToWorld(this.clientPointToCanvasPoint(clientX, clientY));
   }
 
   private bindOwnedPointerGesture(

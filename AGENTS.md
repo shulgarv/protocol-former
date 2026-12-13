@@ -10,6 +10,7 @@ Protocol Former is a desktop Obsidian plugin for authoring and running radiology
 | `src/protocol/`, `src/graph/` | `.rp.json` document parsing and migration, vault store, and the typed runtime graph |
 | `src/runner/`, `src/runner/render/` | Pure execution state and history; separate DOM projection |
 | `src/views/` | Obsidian adapters: protocol editor, floating/sidebar Runner shells, shared session host, pickers and managers |
+| `src/views/protocol-editor/` | Editor geometry, edge routing, auto-layout and minimap projection; the view owns document updates and gestures |
 | `src/snippets/`, `src/expansion/` | Markdown snippets and placeholders; shared text expansion for editor and plugin fields |
 | `src/library/` | Optional network client, package installation, submission and recovery |
 | `src/i18n/`, `src/styles/`, `src/__tests__/` | EN/RU messages, stylesheet sources and Vitest coverage |
