@@ -909,11 +909,8 @@ export class ProtocolRunner {
             this.runnerStatus = RUNNER_STATUS.AWAITING_LOOP_PICK;
             return;
           }
-          // Ordinary question — halt at at-node.
-          // Phase 56 D-02: Phase 51 D-13 auto-insert block removed per CONTEXT D-02
-          // (explicit exception to CLAUDE.md never-remove rule — this is the phase mandate).
-          // File-bound Snippet dispatch now flows through the host click handler →
-          // ProtocolRunner.pickFileBoundSnippet (see Task 2 of this plan).
+          // Wait for the user's choice. The host dispatches a selected file-bound
+          // snippet through pickFileBoundSnippet.
           this.currentNodeId = cursor;
           this.runnerStatus = RUNNER_STATUS.AT_NODE;
           return;
@@ -968,24 +965,14 @@ export class ProtocolRunner {
           return;
         }
         case 'snippet': {
-          // Phase 67 D-14 — file-bound snippet bypass picker; directory-bound preserves Phase 30 D-07 picker path.
-          // Mandate exception to CLAUDE.md "never remove existing code you didn't add": the original 4-line block
-          // at this location (Phase 30 D-07) was the bug — it unconditionally halted at 'awaiting-snippet-pick'
-          // regardless of radiprotocol_snippetPath, breaking loop-body and direct-edge traversals to file-bound
-          // snippets. Phase 56 fixed only the sibling-button dispatch (pickFileBoundSnippet); the runner-core
-          // traversal arm was the root cause of FIX-07 and is replaced here.
-          //
-          // No undo push here — advanceThrough never pushes (Pitfall 1). The caller has already pushed the
-          // appropriate undo entry (e.g. chooseLoopBranch line ~238 pushes the loop-picker undo before invoking
-          // advanceThrough(edge.toNodeId)). Mirroring pickFileBoundSnippet (line 349) with its undo push removed.
+          // File-bound snippets bypass the picker even on direct edges and in
+          // loop bodies. Traversal must not add another undo entry for this step.
           this.currentNodeId = cursor;
           if (typeof node.radiprotocol_snippetPath === 'string' && node.radiprotocol_snippetPath !== '') {
-            // File-bound: direct dispatch — view's existing 'awaiting-snippet-fill' arm handles handleSnippetFill.
             this.snippetId = node.radiprotocol_snippetPath;
             this.snippetNodeId = cursor;
             this.runnerStatus = RUNNER_STATUS.AWAITING_SNIPPET_FILL;
           } else {
-            // Directory-bound (or unbound) — Phase 30 D-07 picker path preserved.
             this.runnerStatus = RUNNER_STATUS.AWAITING_SNIPPET_PICK;
           }
           return;

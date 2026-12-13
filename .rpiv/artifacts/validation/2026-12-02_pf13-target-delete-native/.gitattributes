@@ -1,2 +1,0 @@
-# Preserve raw test and driver log whitespace verbatim.
-*.log -whitespace

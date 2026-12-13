@@ -7,16 +7,15 @@ import { dirname, join, resolve } from 'node:path';
 
 const env = { ...process.env, OBSIDIAN_DEV_VAULT_COPY: '0', PROTOCOL_FORMER_TEST_PROTOCOL_PATH: '' };
 const roots: string[] = [];
-const inventory = '.rpiv/artifacts/research/2026-12-01_pf10-host-api-inventory.md';
 const checklist = 'RELEASE_READINESS.md';
 const files = ['package.json', 'package-lock.json', 'manifest.json', 'versions.json', 'README.md', 'README.ru.md',
-  'LICENSE', 'THIRD-PARTY-NOTICES.md', '.github/workflows/release.yml', inventory, checklist];
+  'LICENSE', 'THIRD-PARTY-NOTICES.md', '.github/workflows/release.yml', checklist];
 let built: string;
 
 function temp() {
   const scratch = process.env.TMPDIR ?? join(homedir(), '.hermes/cache/scratch');
   mkdirSync(scratch, { recursive: true });
-  const root = mkdtempSync(join(scratch, 'pf12-readiness-'));
+  const root = mkdtempSync(join(scratch, 'release-readiness-'));
   roots.push(root);
   return root;
 }
@@ -102,7 +101,7 @@ function futureVersion(f: ReturnType<typeof fixture>, version = '99.0.0') {
 
 // Real subprocesses and filesystem fixtures need bounded headroom on ARM when
 // the notices suite is concurrently building; do not relax global test limits.
-describe('PF-12 real read-only local prerequisites and publication preflight', { timeout: 20_000 }, () => {
+describe('read-only local prerequisites and publication preflight', { timeout: 20_000 }, () => {
   it('passes local source prerequisites but clearly reports publication blocks, without writing', () => {
     const f = fixture();
     // Reproduce the historical source-only transition even after a release bump.
@@ -114,7 +113,7 @@ describe('PF-12 real read-only local prerequisites and publication preflight', {
     expect(result.output).toContain('NOT publication readiness');
     expect(result.output).toContain('Publication BLOCKED: versions.json[3.7.2]');
     expect(result.output).toContain('Release retention verified');
-    expect(result.output).toContain('Native acceptance: OPEN');
+    expect(result.output).toContain('Native acceptance: not evaluated');
     for (const file of ['main.js', 'styles.css', 'manifest.json']) {
       const hash = createHash('sha256').update(f.read(file)).digest('hex');
       expect(result.output).toContain(hash);
@@ -141,7 +140,7 @@ describe('PF-12 real read-only local prerequisites and publication preflight', {
     const result = f.run(['--publication']);
     expect(result.status, result.output).toBe(0);
     expect(result.output).toContain('Release retention verified');
-    expect(result.output).toContain('Native acceptance: OPEN');
+    expect(result.output).toContain('Native acceptance: not evaluated');
     expect(result.output).toContain('Owner authorization');
     expect(result.output).not.toContain('Publication BLOCKED');
     expect(result.output).not.toContain('source-only transition is not publishable');
@@ -152,7 +151,9 @@ describe('PF-12 real read-only local prerequisites and publication preflight', {
     const f = fixture();
     futureVersion(f, '99.0.0-beta.1');
     expect(f.run().status).toBe(0);
-    expect(f.run(['--publication']).output).toContain('stable x.y.z');
+    const result = f.run(['--publication']);
+    expect(result.status).toBe(1);
+    expect(result.output).toContain('stable x.y.z');
   });
 
   it('rejects unreviewed workflow bytes in source and publication mode, without writing', () => {
@@ -211,7 +212,7 @@ describe('PF-12 real read-only local prerequisites and publication preflight', {
     expect(result.output).toContain('notices');
   });
 
-  it.each(['LICENSE', inventory, checklist, 'README.md', 'README.ru.md', '.github/workflows/release.yml'])('fails closed on missing %s', file => {
+  it.each(['LICENSE', checklist, 'README.md', 'README.ru.md', '.github/workflows/release.yml'])('fails closed on missing %s', file => {
     const f = fixture();
     rmSync(join(f.cwd, file));
     const before = f.snapshot();
@@ -270,7 +271,9 @@ describe('PF-12 real read-only local prerequisites and publication preflight', {
     const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
     expect(pkg.scripts['check:readiness']).toBe('node scripts/check-release-readiness.mjs');
     expect(pkg.scripts['check:publication']).toBe('node scripts/check-release-readiness.mjs --publication');
-    expect(pkg.scripts['check:release']).toContain('npm run check:notices && npm run check:readiness');
+    const releaseChecks = pkg.scripts['check:release'].split(' && ');
+    expect(releaseChecks).toContain('npm run check:readiness');
+    expect(releaseChecks).not.toContain('npm run check:notices'); // Readiness already verifies notices.
     const workflow = readFileSync('.github/workflows/release.yml', 'utf8');
     expect(workflow).not.toMatch(/Prune old|KEEP=|gh release delete|--cleanup-tag|git push origin/);
     expect(workflow).toMatch(/^\s+overwrite_files: false$/m);

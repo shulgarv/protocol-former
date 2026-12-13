@@ -1,7 +1,6 @@
 import publishedHistory from './published-version-history.json' with { type: 'json' };
 
-// Offline source/release contract. The verified public minimum supersedes
-// the API-only floor; see .rpiv/artifacts/validation/2026-12-03_pf13-public-minimum.md.
+// See the compatibility notes in RELEASE_READINESS.md for the public-runtime floor.
 const SOURCE_MIN_APP_VERSION = '1.7.4';
 const PUBLISHED_BASELINE = { version: '3.7.2', minimum: '1.5.7' };
 const coreVersion = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;

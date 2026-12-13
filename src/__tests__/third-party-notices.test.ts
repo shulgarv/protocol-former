@@ -193,11 +193,10 @@ describe('PF-11 third-party notices in real generated assets', () => {
     expect(f.read('.bundle-notices.json') === before).toBe(true);
   }, 20_000);
 
-  it('rejects misspelled options and wires the artifact gate into the existing release check', () => {
+  it('exposes a standalone notices check that rejects misspelled options', () => {
     const f = fixture();
     expect(f.run('scripts/check-third-party-notices.mjs', ['--wrtie']).status).toBe(1);
     const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
-    expect(pkg.scripts['check:release']).toContain('npm run check:notices');
     expect(pkg.scripts['check:notices']).toBe('node scripts/check-third-party-notices.mjs');
   });
 });

@@ -30,7 +30,7 @@ Protocol Former is a documentation aid. The radiologist remains responsible for 
 
 Protocol Former is a desktop-only plugin.
 
-**Current source compatibility:** Obsidian Desktop **1.7.4 or newer**. The first public 1.7 release passed the [bounded native checks on Linux ARM64](.rpiv/artifacts/validation/2026-12-03_pf13-public-minimum.md), including sidebar and floating Runner launch. The [API inventory](.rpiv/artifacts/research/2026-12-01_pf10-host-api-inventory.md) records why the API floor was 1.7.2; its Early Access runtime was not tested. See [release readiness](RELEASE_READINESS.md) for what remains unverified. Published assets keep their own manifests and historical minimums.
+**Current source compatibility:** Obsidian Desktop **1.7.4 or newer**. See the [compatibility notes](RELEASE_READINESS.md#compatibility-and-native-evidence) for the scope of native testing. Older releases retain the minimum in their own manifests.
 
 ### BRAT (recommended)
 
@@ -45,7 +45,7 @@ Protocol Former is a desktop-only plugin.
 3. Reload Obsidian.
 4. Enable **Protocol Former** in Obsidian's Community plugins list.
 
-> **Rebrand status.** The visible name is **Protocol Former**. The plugin id, install folder (`radiprotocol`), settings path, view types, command ids, and the `.rp.json` schema keep the old identifier for compatibility, so existing installs and protocols keep working. Renaming the id is planned as a separate, explicitly migrated release.
+> **Compatibility.** The visible name is **Protocol Former**. The plugin ID and install folder remain `radiprotocol`; settings paths, view and command IDs, and the `.rp.json` schema are preserved.
 
 ## Run your first protocol
 
@@ -250,14 +250,7 @@ Requirements: Node.js 22 and npm.
 ```bash
 npm ci
 export OBSIDIAN_DEV_VAULT_COPY=0 PROTOCOL_FORMER_TEST_PROTOCOL_PATH=
-npm run build   # strict TypeScript check, then production bundle
-npm test        # Vitest suite
-npm run check   # build, lint, tests, planning/consistency/agent-docs checks
-npm run check:release  # automated source gate, including local readiness prerequisites; NOT publication readiness
-npm run check:readiness  # read-only local prerequisites; reports publication blockers without approving them
-npm run check:publication  # strict local preflight; current version/minimum transition intentionally exits 1
-npm run check:notices  # inspect the built main.js and matching local esbuild report
-npm run check:metadata  # offline source metadata validation
+npm run check   # build, lint, tests, metadata, locale and README checks
 ```
 
 For a live development vault, copy `.env.example` to `.env` and set `OBSIDIAN_DEV_VAULT_PATH`. `npm run dev` watches the source and copies `main.js`, `styles.css`, and `manifest.json` into that vault's plugin folder. The dev build does not run `tsc`; run `npm run build` before committing.
@@ -268,23 +261,11 @@ Repository hooks live in `.githooks/` and are optional for each local clone. To 
 
 The pre-commit hook runs staged TypeScript/CSS lint plus affected Vitest tests. The pre-push hook runs `npm run check`. Bypass hooks only when you have a clear reason and run the equivalent checks manually before opening a pull request.
 
-Architecture notes live in `.rpiv/guidance/`; keep them in sync when a layer boundary changes. Release assets are `main.js`, `styles.css`, and `manifest.json`.
+See [the project map](AGENTS.md) for architecture and development conventions, and the [release checklist](RELEASE_READINESS.md) for compatibility testing, automated preflight and publication.
 
 ### Bundled third-party code
 
-[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) records the original notices for dagre, graphlib (including its BSD-3-Clause entry-point header), lodash (including Underscore attribution), async-mutex, and Microsoft's TypeScript helper embedded in async-mutex. The same complete text is embedded at the start of **main.js**, so it is delivered through the standard three installed assets; users do not need a fourth file.
-
-Builds check their actual esbuild input inventory before optional dev-vault copying. `npm run check:notices` checks the **on-disk bundle**, readable notices, reviewed package versions/license-source hashes, and the matching generated `.bundle-notices.json` report. The report is local build evidence, not an installed asset, a source-history record or a cryptographic signature. Missing/altered notices, unreviewed packages (including nested copies), or stale reports fail closed. Both production minification and development watch builds retain notices; restart watch after changing reviewed notice sources.
-
-After an intentional dependency change, inspect its actual bundled inputs and original license headers/files, then update `scripts/third-party-notices.json` with reviewed versions and source SHA-256 values before running `npm run notices:generate`, build, and `npm run check:release`. Generation does not approve unknown license changes. Do not copy every development dependency into the runtime notices inventory or edit generated main.js by hand.
-
-Source metadata checks explicitly allow only the pending transition for version `3.7.2`: current source minimum `1.7.4`, historical release mapping `3.7.2 → 1.5.7`. Do not rewrite that historical entry or hand-edit automatically managed versions. `npm run check:metadata:release` is the separate **strict publication metadata gate**; it intentionally fails in this unversioned source state and runs before the existing tag-workflow checks. A passing source `check:release` does not waive this gate or the pending runtime and release-readiness work.
-
-Only for a separately authorized release, use `npm version X.Y.Z` so the validated version lifecycle carries the current minimum into a new history entry and refuses conflicting historical remaps. Git tags are numeric because `.npmrc` sets an empty tag prefix. **Approved retention: preserve all stable releases, exact tags and assets indefinitely.** The locally edited workflow has no pruning step and sets `overwrite_files: false` to preserve existing assets on reruns. This decision authorizes no push, tag, release, installation or catalog submission; the remote workflow remains unchanged until an authorized push.
-
-## Release and directory preparation
-
-Use the [release-readiness and submission checklist](RELEASE_READINESS.md) and [unsubmitted listing draft](COMMUNITY_LISTING_DRAFT.md). Local `check:readiness` verifies bounded technical/documentation prerequisites and reports publication blockers. Both source readiness and strict preflight reject unreviewed changes to the approved keep-all-stable/no-overwrite workflow fingerprint; existing `check:release` runs this check before the publisher. `check:publication` still rejects the source-only version/minimum transition. It is a **local preflight, not a remote trigger interlock or authorization**. Native acceptance, explicit authorization, final public-asset readback and directory review remain separate. The [dated public-history audit](.rpiv/artifacts/research/2026-12-01_pf12-release-history.md) records the pre-change availability gap; it does not prove why older artifacts are absent or authorize their restoration. Skipping an existing asset on a rerun is not proof that its bytes match a new build.
+[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) records the notices for bundled dependencies. The same text is embedded in `main.js`; no fourth install file is required. Run `npm run check:notices` to verify the built bundle and its local esbuild report.
 
 ## License
 

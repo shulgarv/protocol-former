@@ -163,11 +163,11 @@ describe('PF-10 metadata gates (real CLI, synthetic fixture)', () => {
     expect(strict.output).toContain('historical');
   });
 
-  it('wires source validation into consistency and strict validation before tag publication', () => {
+  it('wires source metadata into the shared check and strict metadata before tag publication', () => {
     const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
+    expect(pkg.scripts['check:metadata']).toBe('node scripts/check-plugin-metadata.mjs');
+    expect(pkg.scripts.check.split(' && ')).toContain('npm run check:metadata');
     expect(pkg.scripts['check:metadata:release']).toBe('node scripts/check-plugin-metadata.mjs --release');
-    const consistency = readFileSync('scripts/check-consistency.mjs', 'utf8');
-    expect(consistency).toContain('validatePluginMetadata({ pkg, manifest, lock, versions })');
     const workflow = readFileSync('.github/workflows/release.yml', 'utf8');
     const strict = workflow.indexOf('run: npm run check:metadata:release');
     const checks = workflow.indexOf('run: npm run check:release');

@@ -15,8 +15,8 @@ src/styles.css
 .DS_Store
 Thumbs.db
 
-# Inline agent guidance (canonical guidance lives in .rpiv/guidance/ shadow tree)
+# Local agent overrides; shared project guidance is in AGENTS.md.
 CLAUDE.md
 
-# CodeGraph local index (pilot 2026-08-28; daemon watches and syncs)
+# Local CodeGraph index
 .codegraph/

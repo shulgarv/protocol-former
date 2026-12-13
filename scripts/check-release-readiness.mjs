@@ -8,7 +8,6 @@ import { checkThirdPartyNotices } from './third-party-notices.mjs';
 // Pin reviewed workflow bytes; unknown changes fail both source and strict
 // modes. Review actual semantics before updating this hash, never just rehash.
 const RETAIN_ALL_WORKFLOW_SHA256 = '71e4409088baa38d36e61d35b6b16d8152b550ab49938f2dc85a2dfa5e867574';
-const API_INVENTORY = '.rpiv/artifacts/research/2026-12-01_pf10-host-api-inventory.md';
 const CHECKLIST = 'RELEASE_READINESS.md';
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 
@@ -37,7 +36,7 @@ try {
     catch (error) { errors.push(`${file}: ${error.message}`); return null; }
   };
 
-  // Source metadata may use ONLY the narrow PF-10 documented transition.
+  // Source and publication metadata rules differ for the historical minimum transition.
   const metadata = { pkg: json('package.json'), lock: json('package-lock.json'),
     manifest: json('manifest.json'), versions: json('versions.json') };
   const source = validatePluginMetadata(metadata);
@@ -52,8 +51,8 @@ try {
     blockers.push('Catalogue publication requires a stable x.y.z version and exact matching tag (no v prefix or prerelease).');
   }
 
-  // Present local bytes only; hashes do not establish source freshness or public
-  // availability. check:release builds first. Existing PF-11 verifier is reused.
+  // Local hashes do not establish source freshness or public availability.
+  // check:release builds first and runs this bundle verifier once.
   for (const file of ['main.js', 'styles.css', 'manifest.json']) {
     const bytes = read(file);
     if (bytes) console.log(`Asset ${file}: ${bytes.length} bytes; SHA-256 ${hash(bytes)}`);
@@ -63,17 +62,9 @@ try {
     console.log('Built-bundle notices: verified with matching local esbuild report.');
   } catch (error) { errors.push(`Built-bundle notices: ${error.message}`); }
 
-  const api = read(API_INVENTORY)?.toString('utf8');
-  if (api && (!api.includes(manifest?.minAppVersion ?? 'INVALID') || !api.includes('runtime'))) {
-    errors.push(`${API_INVENTORY}: must document the declared minimum and runtime limitations`);
-  }
   read('LICENSE');
-  const checklist = read(CHECKLIST)?.toString('utf8');
-  if (checklist && !['PF-13', 'retention', 'https://community.obsidian.md', 'Publication blockers'].every(text => checklist.includes(text))) {
-    errors.push(`${CHECKLIST}: missing publication blockers, retention, PF-13 or official submission route`);
-  }
-  // Bounded textual-presence checks, NOT a natural-language policy audit.
-  // Keep the full manual disclosure/licensing/native matrix in the checklist.
+  read(CHECKLIST);
+  // Bounded public disclosure checks, not a review of the manual checklist.
   for (const [file, purpose, desktop, networkHeading, patientWarning] of [
     ['README.md', 'radiologists', 'desktop-only', '## Network and privacy', 'patient data'],
     ['README.ru.md', 'врачу-рентгенологу', 'настольной', '## Сеть и конфиденциальность', 'данные пациентов'],
@@ -82,8 +73,8 @@ try {
     if (!text) continue;
     const sections = text.split(/^## /m);
     const network = sections.find(section => section.startsWith(networkHeading.slice(3) + '\n')) ?? '';
-    if (!['Protocol Former', purpose, desktop, manifest?.minAppVersion ?? 'INVALID', API_INVENTORY, CHECKLIST].every(value => text.includes(value))) {
-      errors.push(`${file}: missing purpose, desktop/minimum, API evidence or readiness checklist`);
+    if (!['Protocol Former', purpose, desktop, manifest?.minAppVersion ?? 'INVALID', `](${CHECKLIST})`].every(value => text.includes(value))) {
+      errors.push(`${file}: missing purpose, desktop/minimum or release checklist link`);
     }
     if (!['https://library.radiprotocol.pro', 'https://radiprotocol.pages.dev', '/api/submit', '/api/submissions/', 'GitHub', patientWarning].every(value => network.includes(value))) {
       errors.push(`${file}: missing network/public submission disclosures`);
@@ -102,7 +93,7 @@ try {
   for (const error of errors) console.error(`FAIL: ${error}`);
   console.log(errors.length ? 'Local prerequisites failed.' : 'Local prerequisites passed — NOT publication readiness.');
   for (const blocker of blockers) console.log(`Publication BLOCKED: ${blocker}`);
-  console.log('Native acceptance: OPEN / not evaluated here (minimum/current host, keyboard/focus, screen reader, multi-editor/sync).');
+  console.log('Native acceptance: not evaluated by this check.');
   console.log(`Owner authorization, native acceptance, fresh public asset/history verification and catalogue review remain separate; see ${CHECKLIST}.`);
   console.log('Read-only local preflight; not a remote trigger interlock. No build, copy, network, version, tag, release or workflow mutation.');
   if (errors.length || (publication && blockers.length)) process.exitCode = 1;

@@ -1,7 +1,0 @@
-{
-  "mode": "Chromium CDP offline plus fail-closed synthetic registry transport",
-  "guardedClients": 3,
-  "rendererHttp": [],
-  "registryAttempts": [],
-  "pageErrors": []
-}
