@@ -214,6 +214,17 @@ function snippetGraph(fileBound: boolean): ProtocolGraph {
   ]);
 }
 
+function selectReport(): void {
+  const picker = getPickerMockInstances()[0]!;
+  (picker.options.onSelect as (result: { relativePath: string }) => void)({ relativePath: 'report.md' });
+}
+
+const reportTemplate = {
+  kind: 'md-template', name: 'report', path: 'Snippets/Chest/report.md',
+  template: 'Value: {{value}}', validationError: null,
+  placeholders: [{ id: 'value', label: 'Value', type: 'free-text' }],
+};
+
 interface Harness {
   host: RunnerSessionHost;
   root: MockEl;
@@ -279,6 +290,10 @@ function harness(
     notify,
     withTargetNoteLock,
   };
+}
+
+function hintKeys(root: MockEl): string[] {
+  return root.querySelectorAll('.rp-runner-key-hint-key').map(el => el._text);
 }
 
 async function flushMicrotasks(turns = 8): Promise<void> {
@@ -445,10 +460,16 @@ describe('RunnerSessionHost conclusion draft', () => {
     h.host.dispose();
   });
 
-  it('does not treat historical cached answers as unsubmitted work', async () => {
-    const h = harness(freeTextDraftGraph());
+  it('does not treat an answer in loop history as unsubmitted work', async () => {
+    const h = harness(freeTextLoopGraph());
     await h.host.mount(h.root as unknown as HTMLElement);
-    (h.host as any).answerDrafts.set('free-a', 'Historical');
+    const field = h.root.querySelector('.rp-free-text-answer-textarea')!;
+    field.value = 'Historical';
+    field.dispatchEvent({ type: 'input' });
+    h.root.querySelector('.rp-free-text-answer-submit')!.dispatchEvent({ type: 'click' });
+    await flushMicrotasks();
+    h.root.querySelector('.rp-step-back-btn')!.dispatchEvent({ type: 'click' });
+    expect(h.root.querySelector('.rp-step-redo-btn')).not.toBeNull();
     expect(h.host.hasCloseProtection()).toBe(false);
     h.host.requestClose();
     expect(confirmations).toHaveLength(0);
@@ -475,11 +496,13 @@ describe('RunnerSessionHost conclusion draft', () => {
     const writeText = vi.fn().mockRejectedValue(new Error('Clipboard unavailable'));
     vi.stubGlobal('navigator', { clipboard: { writeText } });
     try {
+      expect(h.root.querySelector('p')?.textContent).toBe(h.plugin.i18n.t('inlineRunner.noteWriteFailed'));
+      expect(h.root.querySelector('pre')?.textContent).toBe('Opening\nFinding');
       const copy = h.root.querySelectorAll('.rp-answer-btn').find(el =>
         el.textContent === h.plugin.i18n.t('selfCheck.copyResult'))!;
       copy.dispatchEvent({ type: 'click' });
       await flushMicrotasks();
-      expect(writeText).toHaveBeenCalled();
+      expect(writeText).toHaveBeenCalledWith('Opening\nFinding');
       expect(h.host.hasCloseProtection()).toBe(true);
       expect(h.notify).toHaveBeenCalledWith(h.plugin.i18n.t('selfCheck.copyFailed'));
       h.host.requestClose();
@@ -712,9 +735,14 @@ describe('RunnerSessionHost conclusion draft', () => {
     await flushMicrotasks();
     expect(h.root.hasClass('rp-state-content-only')).toBe(true);
     expect(h.root.hasClass('rp-state-actions')).toBe(false);
+    expect(h.root.querySelector('p')?.textContent).toBe(h.plugin.i18n.t('protocolRunner.processing'));
+    expect(h.root.querySelector('pre')).toBeNull();
+    expect(h.root.querySelectorAll('.rp-answer-btn')).toHaveLength(0);
     saving.reject(new Error('save failed after editor mutation'));
     await flushMicrotasks();
     warning.mockRestore();
+    expect(h.root.querySelector('p')?.textContent).toBe(h.plugin.i18n.t('inlineRunner.noteWriteUncertain'));
+    expect(h.root.querySelector('pre')?.textContent).toBe('Opening\nFinding');
     expect(h.root.hasClass('rp-state-actions')).toBe(true);
     expect(h.root.hasClass('rp-state-content-only')).toBe(false);
     expect(h.root.querySelectorAll('.rp-answer-btn').map(button => button._text)).toEqual([
@@ -728,6 +756,87 @@ describe('RunnerSessionHost conclusion draft', () => {
     expect(h.root.hasClass('rp-state-actions')).toBe(false);
     expect(h.root.hasClass('rp-state-content-only')).toBe(true);
     h.host.dispose();
+  });
+
+  it('ignores detached output recovery buttons after another failure and after disposal', async () => {
+    const h = harness(answerGraph());
+    const writeText = vi.fn();
+    vi.stubGlobal('navigator', { clipboard: { writeText } });
+    const warning = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      await h.host.mount(h.root as unknown as HTMLElement);
+      h.app.vault.process.mockRejectedValue(new Error('Synthetic failure'));
+      h.root.querySelector('.rp-answer-btn')!.dispatchEvent({ type: 'click' });
+      await flushMicrotasks();
+      const first = h.root.querySelectorAll('.rp-answer-btn');
+      first[0]!.dispatchEvent({ type: 'click' });
+      await flushMicrotasks();
+      const second = h.root.querySelectorAll('.rp-answer-btn');
+      expect(second).toHaveLength(2);
+      expect(second[0]).not.toBe(first[0]);
+      for (const button of first) button.dispatchEvent({ type: 'click' });
+      expect(h.withTargetNoteLock).toHaveBeenCalledTimes(2);
+      h.host.dispose();
+      for (const button of second) button.dispatchEvent({ type: 'click' });
+      expect(h.withTargetNoteLock).toHaveBeenCalledTimes(2);
+      expect(writeText).not.toHaveBeenCalled();
+    } finally { warning.mockRestore(); vi.unstubAllGlobals(); h.host.dispose(); }
+  });
+
+  it.each(['resolve', 'reject'] as const)('does not report a late clipboard %s to a remounted session', async result => {
+    const h = harness(answerGraph());
+    const copying = deferred<void>();
+    const writeText = vi.fn(() => copying.promise);
+    vi.stubGlobal('navigator', { clipboard: { writeText } });
+    const warning = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      await h.host.mount(h.root as unknown as HTMLElement);
+      h.app.vault.process.mockRejectedValueOnce(new Error('Synthetic failure'));
+      h.root.querySelector('.rp-answer-btn')!.dispatchEvent({ type: 'click' });
+      await flushMicrotasks();
+      h.root.querySelectorAll('.rp-answer-btn')[1]!.dispatchEvent({ type: 'click' });
+      expect(writeText).toHaveBeenCalledWith('Opening\nFinding');
+      h.host.dispose();
+      await h.host.mount(h.root as unknown as HTMLElement);
+      h.notify.mockClear();
+      if (result === 'resolve') copying.resolve();
+      else copying.reject(new Error('Clipboard unavailable'));
+      await flushMicrotasks();
+      expect(h.notify).not.toHaveBeenCalled();
+    } finally { warning.mockRestore(); vi.unstubAllGlobals(); h.host.dispose(); }
+  });
+
+  it('copies the attempted draft, and a detached retry cannot insert a newer draft', async () => {
+    const h = harness(answerGraph(), '{}', true);
+    const bound = bindEditor(h);
+    const writeText = vi.fn();
+    vi.stubGlobal('navigator', { clipboard: { writeText } });
+    const warning = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      await h.host.mount(h.root as unknown as HTMLElement);
+      typeDraft(h, 'First draft');
+      bound.save.mockRejectedValueOnce(new Error('Synthetic failure'));
+      await insert(h);
+      typeDraft(h, 'New draft');
+      const [retry, copy] = h.root.querySelectorAll('.rp-answer-btn');
+      copy!.dispatchEvent({ type: 'click' });
+      await flushMicrotasks();
+      expect(writeText).toHaveBeenCalledWith('First draft');
+      expect(h.notify).toHaveBeenCalledWith(h.plugin.i18n.t('selfCheck.copied'));
+      retry!.dispatchEvent({ type: 'click' });
+      expect(h.root.querySelector('p')?.textContent).toBe(h.plugin.i18n.t('protocolRunner.processing'));
+      expect(h.root.querySelectorAll('.rp-answer-btn')).toHaveLength(0);
+      copy!.dispatchEvent({ type: 'click' });
+      await flushMicrotasks();
+      expect(bound.save).toHaveBeenCalledTimes(2);
+      expect(h.host.hasUninsertedDraft()).toBe(true);
+      retry!.dispatchEvent({ type: 'click' });
+      copy!.dispatchEvent({ type: 'click' });
+      await flushMicrotasks();
+      expect(bound.getText()).toBe('ABCFirst draftDEF');
+      expect(writeText).toHaveBeenCalledTimes(1);
+      expect(h.withTargetNoteLock).toHaveBeenCalledTimes(2);
+    } finally { warning.mockRestore(); vi.unstubAllGlobals(); h.host.dispose(); }
   });
 
   it('shows draft recovery actions even after content-only completion', async () => {
@@ -744,6 +853,9 @@ describe('RunnerSessionHost conclusion draft', () => {
     warning.mockRestore();
     expect(h.root.hasClass('rp-state-actions')).toBe(true);
     expect(h.root.hasClass('rp-state-content-only')).toBe(false);
+    expect(h.root.querySelector('p')?.textContent).toBe(h.plugin.i18n.t('runnerDraft.insertUncertain'));
+    expect(h.root.querySelector('pre')).toBeNull();
+    expect(hintKeys(h.root)).toEqual(['Esc']);
     expect(h.root.querySelectorAll('.rp-answer-btn').map(button => button._text)).toEqual([
       h.plugin.i18n.t('runnerDraft.insert'),
       h.plugin.i18n.t('selfCheck.copyResult'),
@@ -792,8 +904,10 @@ describe('RunnerSessionHost conclusion draft', () => {
     const first = insert(h);
     await insert(h);
     typeDraft(h, 'New text');
+    expect(hintKeys(h.root)).toEqual([]);
     gate.resolve();
     await first;
+    expect(hintKeys(h.root)).toContain('V');
     expect(bound.getText()).toBe('ABCSnapshotDEF');
     expect(h.host.hasUninsertedDraft()).toBe(true);
     const nextGate = deferred<void>();
@@ -851,6 +965,29 @@ describe('RunnerSessionHost progress bar', () => {
     return el?.getAttribute('aria-valuenow') ?? '';
   }
 
+  it('keeps the fill, text and accessible value in sync from an explicit start to completion', async () => {
+    const h = harness(progressShrinkGraph(), '{}', false, { startNodeId: 'q2' });
+    expect(await h.host.mount(h.root as unknown as HTMLElement)).toBe(true);
+    const bar = h.root.querySelector('.rp-runner-session-progress')!;
+    expect(bar.getAttribute('role')).toBe('progressbar');
+    expect(bar.getAttribute('aria-valuemin')).toBe('0');
+    expect(bar.getAttribute('aria-valuemax')).toBe('100');
+    function expectPercent(percent: string): void {
+      expect(bar.getAttribute('aria-valuenow')).toBe(percent);
+      expect(bar.getAttribute('aria-label')).toBe(h.plugin.i18n.t('protocolRunner.progressLabel', { percent }));
+      expect(bar.querySelector('.rp-runner-session-progress-fill')?.style.width).toBe(`${percent}%`);
+      expect(bar.querySelector('.rp-runner-session-progress-text')?._text).toBe(`${percent}%`);
+    }
+    expectPercent('74');
+    h.root.querySelector('.rp-answer-btn')!.dispatchEvent({ type: 'click' });
+    await flushMicrotasks();
+    expectPercent('91'); // q3 is two of three hops from q2, not two of four from start.
+    h.root.querySelector('.rp-answer-btn')!.dispatchEvent({ type: 'click' });
+    await flushMicrotasks();
+    expectPercent('100');
+    h.host.dispose();
+  });
+
   function pressArrowLeft(h: Harness): void {
     const event = {
       key: 'ArrowLeft', ctrlKey: true, altKey: false, target: null,
@@ -882,6 +1019,32 @@ describe('RunnerSessionHost progress bar', () => {
     pressArrowLeft(h);
     await flushMicrotasks();
     expect(progressValue(h.root)).toBe('25');
+
+    // Redo restores each node's own position, not the previous high of 74%.
+    h.root.querySelector('.rp-step-redo-btn')!.dispatchEvent({ type: 'click' });
+    expect(progressValue(h.root)).toBe('74');
+    h.root.querySelector('.rp-step-redo-btn')!.dispatchEvent({ type: 'click' });
+    expect(progressValue(h.root)).toBe('50');
+    h.host.dispose();
+  });
+
+  it('ignores a stale Skip button and resets progress on remount', async () => {
+    const h = harness(progressShrinkGraph());
+    await h.host.mount(h.root as unknown as HTMLElement);
+    const skip = h.root.querySelector('.rp-skip-btn')!;
+    skip.dispatchEvent({ type: 'click' });
+    expect(skip.disabled).toBe(true);
+    await flushMicrotasks();
+    expect(progressValue(h.root)).toBe('74');
+    skip.dispatchEvent({ type: 'click' });
+    await flushMicrotasks();
+    expect(h.root.querySelector('.rp-question-text')?._text).toBe('Second?');
+    h.host.dispose();
+
+    const root = makeEl('div');
+    await h.host.mount(root as unknown as HTMLElement);
+    expect(progressValue(root)).toBe('25');
+    h.host.dispose();
   });
 });
 
@@ -1203,6 +1366,103 @@ describe('RunnerSessionHost note deltas and snippets', () => {
     await flushMicrotasks(12);
     expect(targetReads).toBe(2);
     expect(noteContent).toBe('A\nTail\nB\nTail');
+  });
+
+  it.each(['picker', 'file'] as const)('queues opening, static template and downstream text together (%s)', async (source) => {
+    const h = harness(graph([
+      { ...base, id: 'start', kind: 'start' },
+      { ...base, id: 'opening', kind: 'text-block', content: 'Opening' },
+      { ...base, id: 'snippet', kind: 'snippet', radiprotocol_snippetSeparator: 'space',
+        ...(source === 'file' ? { radiprotocol_snippetPath: 'report.md' } : { subfolderPath: 'Chest' }) },
+      { ...base, id: 'tail', kind: 'text-block', content: 'Tail' },
+    ], [
+      { id: 'start-opening', fromNodeId: 'start', toNodeId: 'opening' },
+      { id: 'opening-snippet', fromNodeId: 'opening', toNodeId: 'snippet' },
+      { id: 'snippet-tail', fromNodeId: 'snippet', toNodeId: 'tail' },
+    ]));
+    const snippet = { ...reportTemplate, template: 'Static {{literal}}', placeholders: [] };
+    h.plugin.snippetService.load.mockResolvedValue(snippet);
+    h.plugin.snippetService.resolveSnippet.mockResolvedValue({ status: 'found', snippet });
+    expect(await h.host.mount(h.root as unknown as HTMLElement)).toBe(true);
+    if (source === 'picker') selectReport();
+    await flushMicrotasks();
+    expect(getFillModalInstances()).toHaveLength(0);
+    expect(h.withTargetNoteLock).toHaveBeenCalledTimes(1);
+    expect(h.app.vault.modify).toHaveBeenCalledExactlyOnceWith(h.targetNote, 'Seed\nOpening Static {{literal}}\nTail');
+    h.host.dispose();
+  });
+
+  it('uses the picked template once, ignores its stale result after Back and resolves anew on Redo', async () => {
+    const h = harness(snippetGraph(false));
+    h.plugin.snippetService.load.mockResolvedValue(reportTemplate);
+    const refreshed = { ...reportTemplate, template: 'New: {{value}}' };
+    h.plugin.snippetService.resolveSnippet.mockResolvedValue({ status: 'found', snippet: refreshed });
+    await h.host.mount(h.root as unknown as HTMLElement);
+    selectReport();
+    await flushMicrotasks();
+    expect(h.plugin.snippetService.load).toHaveBeenCalledExactlyOnceWith(reportTemplate.path);
+    expect(h.plugin.snippetService.resolveSnippet).not.toHaveBeenCalled();
+    const first = getFillModalInstances()[0]!;
+    expect(first.snippet).toBe(reportTemplate);
+    expect(getPickerMockInstances()[0]!.unmounted).toBe(true);
+    first.__resolve('Stale value');
+    h.root.querySelector('.rp-step-back-btn')!.dispatchEvent({ type: 'click' });
+    await flushMicrotasks();
+    expect(first.closed).toBe(true);
+    expect(h.withTargetNoteLock).not.toHaveBeenCalled();
+    selectReport(); // Detached picker, same node ID: no new load or loss of Redo.
+    await flushMicrotasks();
+    expect(h.plugin.snippetService.load).toHaveBeenCalledTimes(1);
+    h.root.querySelector('.rp-step-redo-btn')!.dispatchEvent({ type: 'click' });
+    await flushMicrotasks();
+    expect(h.plugin.snippetService.resolveSnippet).toHaveBeenCalledExactlyOnceWith(reportTemplate.path);
+    const second = getFillModalInstances()[1]!;
+    expect(second.snippet).toBe(refreshed);
+    second.__resolve('New: accepted');
+    await flushMicrotasks();
+    expect(h.app.vault.modify).toHaveBeenCalledExactlyOnceWith(h.targetNote, 'Seed\nNew: accepted');
+    h.host.dispose();
+  });
+
+  it('retries a filled snippet from pending output without reopening or rereading it', async () => {
+    const h = harness(snippetGraph(false));
+    h.plugin.snippetService.load.mockResolvedValue(reportTemplate);
+    h.app.vault.process.mockRejectedValueOnce(new Error('Synthetic failure'));
+    await h.host.mount(h.root as unknown as HTMLElement);
+    selectReport();
+    await flushMicrotasks();
+    getFillModalInstances()[0]!.__resolve('Value: filled');
+    await flushMicrotasks();
+    expect(h.host.hasCloseProtection()).toBe(true);
+    expect(h.root.querySelector('pre')?.textContent).toBe('Value: filled');
+    const retry = h.root.querySelectorAll('.rp-answer-btn').find(el =>
+      el.textContent === h.plugin.i18n.t('inlineRunner.retryNoteWrite'))!;
+    retry.dispatchEvent({ type: 'click' });
+    await flushMicrotasks();
+    expect(h.app.vault.modify).toHaveBeenCalledExactlyOnceWith(h.targetNote, 'Seed\nValue: filled');
+    expect(getFillModalInstances()).toHaveLength(1);
+    expect(h.plugin.snippetService.load).toHaveBeenCalledTimes(1);
+    expect(h.plugin.snippetService.resolveSnippet).not.toHaveBeenCalled();
+    expect(h.host.hasCloseProtection()).toBe(false);
+    h.host.dispose();
+  });
+
+  it('keeps the picker usable after a load rejects and ignores late failures from its old render', async () => {
+    const h = harness(snippetGraph(false));
+    const pending = deferred<never>();
+    h.plugin.snippetService.load.mockReturnValueOnce(pending.promise).mockRejectedValueOnce(new Error('Read failed'));
+    await h.host.mount(h.root as unknown as HTMLElement);
+    selectReport();
+    selectReport();
+    await flushMicrotasks();
+    expect(h.root.querySelector('.rp-empty-state-body')?.textContent).toBe(h.plugin.i18n.t('inlineRunner.snippetLoadFailed'));
+    expect(getPickerMockInstances()).toHaveLength(2);
+    pending.reject(new Error('Late'));
+    await flushMicrotasks();
+    expect(getPickerMockInstances()).toHaveLength(2);
+    expect(getPickerMockInstances()[1]!.unmounted).toBe(false);
+    expect(h.withTargetNoteLock).not.toHaveBeenCalled();
+    h.host.dispose();
   });
 
   it('keeps picker selection on the accumulator path and preserves first-chunk behavior', async () => {
@@ -1667,6 +1927,71 @@ describe('RunnerSessionHost free-text drafts and submission', () => {
     }
   });
 
+  it.each([
+    ['question', freeTextWithDownstreamGraph, undefined],
+    ['explicit Answer start', freeTextWithDownstreamGraph, 'free'],
+    ['loop', freeTextLoopGraph, undefined],
+  ] as const)('restores focus after a blank submission (%s), even after prior input', async (_, makeGraph, startNodeId) => {
+    vi.useFakeTimers();
+    const h = harness(makeGraph(), '{}', false, { startNodeId });
+    try {
+      await h.host.mount(h.root as unknown as HTMLElement);
+      vi.runAllTimers();
+      const field = h.root.querySelector('.rp-free-text-answer-textarea')!;
+      field.value = '  \n';
+      field.dispatchEvent({ type: 'input' });
+      h.root.querySelector('.rp-free-text-answer-submit')!.dispatchEvent({ type: 'click' });
+      const rejected = h.root.querySelector('.rp-free-text-answer-textarea')!;
+      expect(rejected.value).toBe('  \n');
+      expect(rejected.getAttribute('aria-invalid')).toBe('true');
+      expect(h.host.hasCloseProtection()).toBe(false);
+      expect(h.withTargetNoteLock).not.toHaveBeenCalled();
+      vi.runAllTimers();
+      expect(rejected.focusCount).toBe(1);
+    } finally { h.host.dispose(); vi.useRealTimers(); }
+  });
+
+  it('transfers pending validation focus to the replacement field exactly once', async () => {
+    vi.useFakeTimers();
+    const h = harness(freeTextDraftGraph());
+    try {
+      await h.host.mount(h.root as unknown as HTMLElement);
+      h.root.querySelectorAll('.rp-free-text-answer-submit')[1]!.dispatchEvent({ type: 'click' });
+      const detached = h.root.querySelectorAll('.rp-free-text-answer-textarea')[1]!;
+      (h.host as any).render();
+      vi.runAllTimers();
+      expect(detached.focusCount).toBe(0);
+      expect(h.root.querySelectorAll('.rp-free-text-answer-textarea').map(el => el.focusCount)).toEqual([0, 1]);
+      (h.host as any).render();
+      vi.runAllTimers();
+      expect(h.root.querySelectorAll('.rp-free-text-answer-textarea').map(el => el.focusCount)).toEqual([0, 0]);
+    } finally { h.host.dispose(); vi.useRealTimers(); }
+  });
+
+  it('cancels pending error focus on input without losing resize or another draft', async () => {
+    vi.useFakeTimers();
+    const h = harness(freeTextDraftGraph());
+    try {
+      await h.host.mount(h.root as unknown as HTMLElement);
+      const detached = h.root.querySelectorAll('.rp-free-text-answer-textarea');
+      h.root.querySelectorAll('.rp-free-text-answer-submit')[1]!.dispatchEvent({ type: 'click' });
+      const [first, second] = h.root.querySelectorAll('.rp-free-text-answer-textarea');
+      first!.value = 'Alternative';
+      first!.dispatchEvent({ type: 'input' });
+      vi.runAllTimers();
+      expect(detached.map(field => field.style.height)).toEqual([undefined, undefined]);
+      expect(second!.style.height).toBe(`${second!.scrollHeight}px`);
+      expect(second!.focusCount).toBe(0);
+      expect(second!.getAttribute('aria-invalid')).toBe('true');
+      second!.value = 'Accepted';
+      second!.dispatchEvent({ type: 'input' });
+      h.root.querySelectorAll('.rp-free-text-answer-submit')[1]!.dispatchEvent({ type: 'click' });
+      await flushMicrotasks();
+      expect(h.app.vault.modify).toHaveBeenCalledExactlyOnceWith(h.targetNote, 'Seed\nAccepted');
+      expect(h.host.hasCloseProtection()).toBe(true);
+    } finally { h.host.dispose(); vi.useRealTimers(); }
+  });
+
   it('ignores input and submission events from controls detached by disposal', async () => {
     const h = harness(freeTextMixedGraph());
     expect(await h.host.mount(h.root as unknown as HTMLElement)).toBe(true);
@@ -1681,11 +2006,14 @@ describe('RunnerSessionHost free-text drafts and submission', () => {
     submit.dispatchEvent({ type: 'click' });
     await flushMicrotasks();
 
-    expect((h.host as any).answerDrafts.size).toBe(0);
-    expect((h.host as any).answerErrors.size).toBe(0);
+    expect(h.host.hasCloseProtection()).toBe(false);
     expect(runner.getState()).toEqual(stateBefore);
     expect(h.withTargetNoteLock).not.toHaveBeenCalled();
     expect(h.app.vault.modify).not.toHaveBeenCalled();
+    await h.host.mount(h.root as unknown as HTMLElement);
+    expect(h.root.querySelector('.rp-free-text-answer-textarea')?.value).toBe('');
+    expect(h.root.querySelector('.rp-free-text-answer-error')).toBeNull();
+    h.host.dispose();
   });
 
   it('applies sole-answer focus only on the initial projection, not every rerender', async () => {
@@ -1798,6 +2126,27 @@ describe('RunnerSessionHost free-text Answer as a direct loop branch target', ()
     expect(h.root.querySelector('.rp-free-text-answer-textarea')?.value).toBe('');
   });
 
+  it('retries an accepted loop answer from the output queue without restoring its draft', async () => {
+    const h = harness(freeTextLoopGraph());
+    await h.host.mount(h.root as unknown as HTMLElement);
+    h.app.vault.process.mockRejectedValueOnce(new Error('Synthetic failure'));
+    const field = h.root.querySelector('.rp-free-text-answer-textarea')!;
+    field.value = 'Queued answer';
+    field.dispatchEvent({ type: 'input' });
+    h.root.querySelector('.rp-free-text-answer-submit')!.dispatchEvent({ type: 'click' });
+    await flushMicrotasks();
+    expect(h.host.hasCloseProtection()).toBe(true);
+    expect(h.root.querySelector('pre')?.textContent).toBe('Queued answer');
+    const retry = h.root.querySelectorAll('.rp-answer-btn').find(el =>
+      el.textContent === h.plugin.i18n.t('inlineRunner.retryNoteWrite'))!;
+    retry.dispatchEvent({ type: 'click' });
+    await flushMicrotasks();
+    expect(h.app.vault.modify).toHaveBeenCalledExactlyOnceWith(h.targetNote, 'Seed\nQueued answer');
+    expect(h.root.querySelector('.rp-free-text-answer-textarea')?.value).toBe('');
+    expect(h.host.hasCloseProtection()).toBe(false);
+    h.host.dispose();
+  });
+
   it('rejects blank loop free-text without runner mutation, lock, read, or write', async () => {
     const h = harness(freeTextLoopGraph());
     expect(await h.host.mount(h.root as unknown as HTMLElement)).toBe(true);
@@ -1896,6 +2245,58 @@ describe('RunnerSessionHost keyboard model', () => {
 
     expect(h.app.vault.modify).toHaveBeenCalledWith(h.targetNote, 'Seed\nA2');
     expect(h.root.querySelector('.rp-question-text')?._text).toBe('Second?');
+    h.host.dispose();
+  });
+
+  it('limits badges, accessible shortcuts and the hint range to the first nine choices', async () => {
+    const answers = Array.from({ length: 10 }, (_, index) => ({
+      ...base, id: `a${index}`, kind: 'answer' as const, answerText: `Option ${index}`,
+    }));
+    const h = harness(graph([
+      { ...base, id: 'start', kind: 'start' },
+      { ...base, id: 'q', kind: 'question', questionText: 'Choose' },
+      ...answers,
+    ], [
+      { id: 'start-q', fromNodeId: 'start', toNodeId: 'q' },
+      ...answers.map(({ id }) => ({ id: `q-${id}`, fromNodeId: 'q', toNodeId: id })),
+    ]));
+    await h.host.mount(h.root as unknown as HTMLElement);
+    expect(optionKeys(h.root)).toEqual(['1', '2', '3', '4', '5', '6', '7', '8', '9', '']);
+    expect(h.root.querySelectorAll('.rp-answer-btn')[9]?.getAttribute('aria-keyshortcuts')).toBeNull();
+    expect(h.root.querySelector('.rp-runner-key-hint-key')?._text).toBe('1–9');
+    h.host.dispose();
+  });
+
+  it('keeps loop shortcuts in authored order and ignores the old field after re-entry', async () => {
+    const runtimeGraph = freeTextLoopGraph();
+    const loop = runtimeGraph.nodes.get('loop');
+    if (loop?.kind !== 'question') throw new Error('Missing loop fixture');
+    loop.optionOrder = ['loop-exit', 'loop-free'];
+    const h = harness(runtimeGraph);
+    await h.host.mount(h.root as unknown as HTMLElement);
+    const field = h.root.querySelector('.rp-free-text-answer-textarea')!;
+    const oldSubmit = h.root.querySelector('.rp-free-text-answer-submit')!;
+    expect(h.root.querySelector('.rp-loop-exit-btn')?.getAttribute('data-rp-key')).toBe('1');
+    expect(h.root.querySelector('.rp-free-text-answer')?.getAttribute('data-rp-key')).toBe('2');
+    expect(field.getAttribute('aria-keyshortcuts')).toBe('2');
+    expect(hintKeys(h.root)).toEqual(['1–2', 'Z', 'F', 'H', 'Esc']);
+    expect(h.host.handleKeydown(keyboard({ code: 'Digit2' }).event)).toBe(true);
+    expect(field.focusCount).toBe(1);
+    field.value = 'Loop input';
+    field.dispatchEvent({ type: 'input' });
+    const confirm = keyboard({ code: 'Space', ctrlKey: true, target: field });
+    expect(h.host.handleKeydown(confirm.event)).toBe(true);
+    await flushMicrotasks();
+    expect(h.app.vault.modify).toHaveBeenCalledExactlyOnceWith(h.targetNote, 'Seed\nLoop input');
+
+    field.value = 'Detached';
+    field.dispatchEvent({ type: 'input' });
+    oldSubmit.dispatchEvent({ type: 'click' });
+    expect(h.host.handleKeydown(confirm.event)).toBe(false);
+    await flushMicrotasks();
+    expect(h.host.hasCloseProtection()).toBe(false);
+    expect(h.app.vault.modify).toHaveBeenCalledTimes(1);
+    expect(h.root.querySelector('.rp-free-text-answer-textarea')?.value).toBe('');
     h.host.dispose();
   });
 
@@ -2021,9 +2422,12 @@ describe('RunnerSessionHost keyboard model', () => {
 
     expect(h.host.handleKeydown(keyboard({ code: 'KeyH', key: 'h' }).event)).toBe(true);
     expect(hints.hasClass('is-hidden')).toBe(true);
+    expect(hints.children).toHaveLength(0);
+    expect(optionKeys(h.root)).toEqual(['1']);
 
     expect(h.host.handleKeydown(keyboard({ code: 'KeyH', key: 'h' }).event)).toBe(true);
     expect(hints.hasClass('is-hidden')).toBe(false);
+    expect(hintKeys(h.root)).toEqual(['1', 'Z', 'S', 'H', 'Esc']);
     h.host.dispose();
   });
 
@@ -2035,6 +2439,24 @@ describe('RunnerSessionHost keyboard model', () => {
     expect(hints.hasClass('is-hidden')).toBe(true);
     expect(h.host.handleKeydown(keyboard({ code: 'KeyH', key: 'h' }).event)).toBe(true);
     expect(hints.hasClass('is-hidden')).toBe(false);
+    h.host.dispose();
+  });
+
+  it('keeps hints hidden across draft edits and writes without disabling active shortcuts', async () => {
+    const h = harness(twoOptionGraph(), '{}', true);
+    await h.host.mount(h.root as unknown as HTMLElement);
+    expect(h.host.handleKeydown(keyboard({ code: 'KeyH' }).event)).toBe(true);
+    const draft = h.root.querySelector('.rp-runner-draft-input')!;
+    draft.value = 'Draft';
+    draft.dispatchEvent({ type: 'input' });
+    expect(hintKeys(h.root)).toEqual([]);
+    expect(h.host.handleKeydown(keyboard({ code: 'Digit1' }).event)).toBe(true);
+    expect(h.host.handleKeydown(keyboard({ code: 'KeyH' }).event)).toBe(false);
+    await flushMicrotasks();
+    expect(hintKeys(h.root)).toEqual([]);
+    expect(optionKeys(h.root)).toEqual(['1']);
+    expect(h.host.handleKeydown(keyboard({ code: 'KeyH' }).event)).toBe(true);
+    expect(hintKeys(h.root)).toEqual(['1', 'Z', 'S', 'C', 'V', 'H', 'Esc']);
     h.host.dispose();
   });
 
@@ -2092,7 +2514,7 @@ describe('RunnerSessionHost keyboard model', () => {
     dirty.host.dispose();
   });
 
-  it('inserts the conclusion draft with V and reports it in the hint row', async () => {
+  it('updates V live without rebuilding the question and suspends shortcuts during insertion', async () => {
     const h = harness(twoOptionGraph(), '{}', true);
     let text = 'Seed';
     const editor = {
@@ -2108,18 +2530,38 @@ describe('RunnerSessionHost keyboard model', () => {
     }));
     await h.host.mount(h.root as unknown as HTMLElement);
 
-    const draft = h.root.querySelector('.rp-runner-draft')!.querySelector('textarea')!;
-    draft.value = 'Drafted conclusion';
-    draft.dispatchEvent({ type: 'input' });
-    // The hint row refreshes on the next render (V availability is per-render).
-    (h.host as any).render();
-    const labels = h.root.querySelector('.rp-runner-key-hints')!
-      .querySelectorAll('.rp-runner-key-hint-label').map((el) => el._text);
-    expect(labels).toContain('Вставить');
-
+    const draft = h.root.querySelector('.rp-runner-draft-input')!;
+    const option = h.root.querySelector('.rp-answer-btn')!;
+    const edit = (value: string) => {
+      draft.value = value;
+      draft.dispatchEvent({ type: 'input' });
+    };
+    expect(hintKeys(h.root)).not.toContain('V');
+    edit('Draft');
+    expect(hintKeys(h.root)).toContain('V');
+    const firstHint = h.root.querySelector('.rp-runner-key-hint')!;
+    edit('Drafted');
+    expect(h.root.querySelector('.rp-runner-key-hint')).toBe(firstHint);
+    edit('  ');
+    expect(hintKeys(h.root)).not.toContain('V');
+    expect(h.host.handleKeydown(keyboard({ code: 'KeyV' }).event)).toBe(false);
+    edit('Drafted conclusion');
     expect(h.host.handleKeydown(keyboard({ code: 'KeyV', key: 'v' }).event)).toBe(true);
+    expect(hintKeys(h.root)).toEqual([]);
+    expect(h.root.querySelector('.rp-answer-btn')).toBe(option);
+    expect(option.getAttribute('aria-keyshortcuts')).toBeNull();
+    expect(optionKeys(h.root)).toEqual(['', '']);
+    expect(h.host.handleKeydown(keyboard({ code: 'Digit1' }).event)).toBe(false);
+    expect(h.host.handleKeydown(keyboard({ code: 'KeyV' }).event)).toBe(false);
     await flushMicrotasks();
     expect(text).toBe('SeedDrafted conclusion');
+    expect(hintKeys(h.root)).toEqual(['1–2', 'S', 'C', 'H', 'Esc']);
+    expect(optionKeys(h.root)).toEqual(['1', '2']);
+    expect(h.root.querySelector('.rp-answer-btn')?.getAttribute('aria-keyshortcuts')).toBe('1');
+    edit('Changed');
+    expect(hintKeys(h.root)).toContain('V');
+    edit('Drafted conclusion');
+    expect(hintKeys(h.root)).not.toContain('V');
     h.host.dispose();
   });
 
@@ -2139,7 +2581,55 @@ describe('RunnerSessionHost keyboard model', () => {
     h.host.dispose();
   });
 
-  it('keeps the whole keymap inert while a note write is blocked', async () => {
+  it('leaves V native during snippet fill and restores it on Back', async () => {
+    const h = harness(snippetGraph(false), '{}', true);
+    h.plugin.snippetService.load.mockResolvedValue(reportTemplate);
+    await h.host.mount(h.root as unknown as HTMLElement);
+    const draft = h.root.querySelector('.rp-runner-draft-input')!;
+    draft.value = 'Conclusion';
+    draft.dispatchEvent({ type: 'input' });
+    selectReport();
+    await flushMicrotasks();
+    expect(getFillModalInstances()).toHaveLength(1);
+    expect(hintKeys(h.root)).not.toContain('V');
+    const insert = keyboard({ code: 'KeyV' });
+    expect(h.host.handleKeydown(insert.event)).toBe(false);
+    expect(insert.preventDefault).not.toHaveBeenCalled();
+    expect(h.withTargetNoteLock).not.toHaveBeenCalled();
+    expect(h.host.handleKeydown(keyboard({ code: 'KeyZ' }).event)).toBe(true);
+    expect(hintKeys(h.root)).toContain('V');
+    h.host.dispose();
+  });
+
+  it('offers only Esc during recovery, then restores the shortcuts of the next question', async () => {
+    const h = harness(twoOptionGraph(), '{}', true);
+    await h.host.mount(h.root as unknown as HTMLElement);
+    h.app.vault.process.mockRejectedValueOnce(new Error('Synthetic failure'));
+    const warning = vi.spyOn(console, 'error').mockImplementation(() => {});
+    h.root.querySelector('.rp-answer-btn')!.dispatchEvent({ type: 'click' });
+    await flushMicrotasks();
+    warning.mockRestore();
+    const draft = h.root.querySelector('.rp-runner-draft-input')!;
+    draft.value = 'Still editable';
+    draft.dispatchEvent({ type: 'input' });
+    expect(hintKeys(h.root)).toEqual(['Esc']);
+    for (const code of ['KeyZ', 'KeyS', 'KeyH', 'KeyC', 'KeyV', 'Digit1']) {
+      const { event, preventDefault } = keyboard({ code });
+      expect(h.host.handleKeydown(event)).toBe(false);
+      expect(preventDefault).not.toHaveBeenCalled();
+    }
+    expect(h.host.handleKeydown(keyboard({ code: 'Escape' }).event)).toBe(true);
+    expect(confirmations).toHaveLength(1);
+    confirmations[0]!.resolve('cancel');
+    await flushMicrotasks();
+    h.root.querySelector('.rp-answer-btn')!.dispatchEvent({ type: 'click' });
+    expect(hintKeys(h.root)).toEqual([]);
+    await flushMicrotasks();
+    expect(hintKeys(h.root)).toEqual(['1', 'Z', 'S', 'C', 'V', 'H', 'Esc']);
+    h.host.dispose();
+  });
+
+  it('hides shortcuts during a write but still routes Esc to the busy notice', async () => {
     const h = harness(twoOptionGraph());
     const pendingRead = deferred<string>();
     h.app.vault.read.mockImplementation((file: { path: string }) =>
@@ -2148,9 +2638,14 @@ describe('RunnerSessionHost keyboard model', () => {
     h.root.querySelector('.rp-answer-btn')!.dispatchEvent({ type: 'click' });
     await flushMicrotasks(2);
 
+    expect(hintKeys(h.root)).toEqual([]);
+    expect(h.root.querySelector('.rp-runner-key-hints')?.hasClass('is-hidden')).toBe(true);
     const { event, preventDefault } = keyboard({ code: 'Digit1', key: '1' });
     expect(h.host.handleKeydown(event)).toBe(false);
     expect(preventDefault).not.toHaveBeenCalled();
+    expect(h.host.handleKeydown(keyboard({ code: 'Escape' }).event)).toBe(true);
+    expect(h.notify).toHaveBeenCalledWith(h.plugin.i18n.t('protocolRunner.processing'));
+    expect(h.onRequestClose).not.toHaveBeenCalled();
     pendingRead.resolve('Seed\n');
     await flushMicrotasks();
     h.host.dispose();

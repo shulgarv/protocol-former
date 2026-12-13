@@ -2,6 +2,7 @@
 // Implements the "Start from specific node" picker (RUN-10 / D-06)
 import { App, SuggestModal } from 'obsidian';
 import type { ProtocolGraph, QuestionNode, TextBlockNode, SnippetNode, RPNodeKind } from '../graph/graph-model';
+import { shortestDistances } from '../graph/shortest-distances';
 import type { ProtocolEdgeRecord, ProtocolNodeRecord } from '../protocol/protocol-document';
 import type RadiProtocolPlugin from '../main';
 import { defaultT, type Translator } from '../i18n';
@@ -121,7 +122,7 @@ function stringField(record: ProtocolNodeRecord, key: string): string | undefine
  * from start get distance Infinity and sort last, keeping their relative
  * document order.
  */
-function graphDistancesFromStart(nodes: ProtocolNodeRecord[], edges: ProtocolEdgeRecord[]): Map<string, number> {
+function graphDistancesFromStart(nodes: ProtocolNodeRecord[], edges: ProtocolEdgeRecord[]): ReadonlyMap<string, number> {
   const adjacency = new Map<string, string[]>();
   for (const edge of edges) {
     const list = adjacency.get(edge.fromNodeId);
@@ -129,21 +130,7 @@ function graphDistancesFromStart(nodes: ProtocolNodeRecord[], edges: ProtocolEdg
     else list.push(edge.toNodeId);
   }
   const startNode = nodes.find((node) => node.kind === 'start');
-  const distances = new Map<string, number>();
-  if (startNode === undefined) return distances;
-  distances.set(startNode.id, 0);
-  const queue = [startNode.id];
-  while (queue.length > 0) {
-    const current = queue.shift();
-    if (current === undefined) break;
-    const distance = distances.get(current) ?? 0;
-    for (const next of adjacency.get(current) ?? []) {
-      if (distances.has(next)) continue;
-      distances.set(next, distance + 1);
-      queue.push(next);
-    }
-  }
-  return distances;
+  return startNode === undefined ? new Map() : shortestDistances(adjacency, startNode.id).distances;
 }
 
 export function buildStartableProtocolNodeOptions(

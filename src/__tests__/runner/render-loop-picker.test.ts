@@ -535,6 +535,23 @@ describe('shared loop picker — numbered option registration', () => {
     );
   });
 
+  it('submits the exact edge for parallel free-text branches to one answer', () => {
+    const first = { id: 'first', fromNodeId: 'loop', toNodeId: 'text' };
+    const second = { id: 'second', fromNodeId: 'loop', toNodeId: 'text' };
+    const runtimeGraph = graph([first, second]);
+    runtimeGraph.nodes.set('text', node('text', 'answer', { freeText: true }));
+    const actions = new MockEl('div');
+    const host = makeHost();
+    renderLoopPicker(asHtml(new MockEl('div')), asHtml(actions), runtimeGraph, state, host);
+
+    expect(host.requestAnswerFocus).not.toHaveBeenCalled();
+    const fields = findByClass(actions, 'rp-free-text-answer-textarea');
+    const buttons = findByClass(actions, 'rp-free-text-answer-submit');
+    fields[1]!.value = 'Second branch';
+    buttons[1]!.clickHandler!({} as MouseEvent);
+    expect(host.onSubmitFreeText).toHaveBeenCalledExactlyOnceWith(second, 'Second branch');
+  });
+
   it('focuses a free-text loop target instead of choosing it', () => {
     const registered: Array<{
       element: MockEl;

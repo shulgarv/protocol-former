@@ -1,26 +1,10 @@
-// runner/render/render-snippet-picker.ts
-// Phase 75 Plan 04 (DEDUP-01) — shared awaiting-snippet-pick renderer.
-//
-// Owns:
-//   - host-class wrapper div + SnippetTreePicker construction (file-only mode)
-//   - stale-result guard (state status + nodeId)
-//   - optional DOM-attached guard (inline modal)
-//   - localised not-found / validation-error dispatch via host copy
-//   - shared Back footer
-//
-// Hosts retain:
-//   - SnippetTreePicker instance lifetime (returned from this function so the
-//     host can call unmount() on state-change / step-back)
-//   - autosave / accumulator-delta side effects
-//   - snippet placeholder modal flow (handleSnippetPickerSelection)
-//   - re-render entry point
-//
-// Historical Phase 75 shared picker extraction plan.
+// The picker loads selections and rejects stale results. The session host owns
+// teardown, template prompts, history and writes to the bound note.
 import type { App } from 'obsidian';
 import type { Snippet } from '../../snippets/snippet-model';
 import type { SnippetService } from '../../snippets/snippet-service';
 import type { RunnerState } from '../runner-state';
-import type { Translator } from '../../i18n';
+import { defaultT, type Translator } from '../../i18n';
 import { CSS_CLASS } from '../../constants/css-classes';
 import { SnippetTreePicker } from '../../views/snippet-tree-picker';
 import { renderRunnerFooter, type RunnerFooterHost } from './render-footer';
@@ -57,11 +41,9 @@ interface SnippetPickerRenderOptions extends RunnerFooterHost {
    *  and append a `.rp-empty-state-body` paragraph in place. Inline modal
    *  overrides to call its own `render()` first and write to the fresh zone. */
   presentAsyncError?(message: string): void;
-  /** Called when a usable snippet is loaded. Host advances runner / autosaves /
-   *  appends accumulator delta / re-renders. */
+  /** Called only for a successful load in the current picker. */
   onSnippetReady(snippet: Snippet): void | Promise<void>;
-  /** Footer back-button handler. Host owns picker.unmount + runner.stepBack +
-   *  any host-specific autosave + re-render. */
+  /** Host unmounts the picker and restores the previous state. */
   onBack(): void;
   /** Footer redo-button handler. Host calls runner.redo + re-render. */
   onRedo?(): void;
@@ -79,7 +61,8 @@ export function renderSnippetPicker(
   questionZone.empty();
   const pickerHost = questionZone.createDiv({ cls: hostClass });
 
-  const capturedNodeId = state.nodeId;
+  const nodeId = state.nodeId;
+  const isCurrent = () => options.isStillMounted?.() !== false && options.getCurrentNodeId() === nodeId;
 
   const presentAsyncError = options.presentAsyncError ?? ((message: string) => {
     questionZone.empty();
@@ -96,18 +79,19 @@ export function renderSnippetPicker(
     // radiologist can type to filter / arrow through snippets right away.
     autoFocusSearch: true,
     onSelect: (result) => {
+      if (!isCurrent()) return;
       void (async () => {
         const absPath = result.relativePath === ''
           ? nodeRootAbs
           : `${nodeRootAbs}/${result.relativePath}`;
-        const snippet = await snippetService.load(absPath);
-
-        // T-30-04 stale-result guard: bail if runner advanced / stepped-back
-        // during the await.
-        if (options.getCurrentNodeId() !== capturedNodeId) return;
-        // CR-01 (inline-only): bail if the host DOM was detached.
-        if (options.isStillMounted !== undefined && !options.isStillMounted()) return;
-
+        let snippet: Snippet | null;
+        try {
+          snippet = await snippetService.load(absPath);
+        } catch {
+          if (isCurrent()) presentAsyncError((options.t ?? defaultT)('inlineRunner.snippetLoadFailed'));
+          return;
+        }
+        if (!isCurrent()) return;
         if (snippet === null) {
           presentAsyncError(copy.notFound(result.relativePath));
           return;

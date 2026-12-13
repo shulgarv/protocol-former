@@ -8,6 +8,7 @@ import {
 } from '../../runner/keymap';
 
 const ALL_AVAILABLE: RunnerKeyContext = {
+  mode: 'ready',
   optionCount: 3,
   canStepBack: true,
   canRedo: true,
@@ -18,6 +19,7 @@ const ALL_AVAILABLE: RunnerKeyContext = {
 };
 
 const NOTHING_AVAILABLE: RunnerKeyContext = {
+  mode: 'ready',
   optionCount: 0,
   canStepBack: false,
   canRedo: false,
@@ -31,6 +33,21 @@ function resolve(input: RunnerKeyInput, context: RunnerKeyContext = ALL_AVAILABL
   const action = resolveRunnerKey(input, context);
   return action === null ? null : runnerKeyActionId(action);
 }
+
+describe('runner keymap — write protection', () => {
+  it.each(['writing', 'recovery'] as const)('only routes a plain close request in %s mode', mode => {
+    const context: RunnerKeyContext = { mode };
+    for (const code of ['Digit1', 'KeyZ', 'KeyX', 'KeyS', 'KeyF', 'KeyC', 'KeyV', 'KeyH', 'Backspace']) {
+      expect(resolve({ code }, context)).toBeNull();
+    }
+    expect(resolve({ code: 'ArrowLeft', ctrlKey: true }, context)).toBeNull();
+    expect(resolve({ code: 'Space', ctrlKey: true, target: { tagName: 'textarea' } }, context)).toBeNull();
+    expect(resolve({ key: 'Escape', target: { tagName: 'textarea' } }, context)).toBeNull();
+    expect(resolve({ key: 'Escape', isComposing: true }, context)).toBeNull();
+    expect(resolve({ key: 'Escape', altKey: true }, context)).toBeNull();
+    expect(resolve({ key: 'Escape' }, context)).toBe('close');
+  });
+});
 
 describe('runner keymap — numeric selection', () => {
   it.each([1, 2, 3])('selects option %i by main-row digit', (index) => {

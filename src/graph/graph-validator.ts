@@ -5,6 +5,7 @@
 
 import type { ProtocolGraph, RPNode } from './graph-model';
 import { nodeLabel as sharedNodeLabel } from './node-label';
+import { shortestDistances } from './shortest-distances';
 import { defaultT, type Translator } from '../i18n';
 
 /**
@@ -79,7 +80,7 @@ export class GraphValidator {
     }
 
     // Check 3: Reachability — BFS from start node
-    const reachable = this.bfsReachable(graph, startNodeId);
+    const { distances: reachable } = shortestDistances(graph.adjacency, startNodeId);
     const unreachable: string[] = [];
     for (const [id] of graph.nodes) {
       if (!reachable.has(id)) unreachable.push(id);
@@ -169,30 +170,6 @@ export class GraphValidator {
 // Check 7: Snippet reference existence (deferred — handled at build/import time)
 
     return errors;
-  }
-
-  /**
-   * BFS from startNodeId — returns the set of all reachable node IDs.
-   */
-  private bfsReachable(graph: ProtocolGraph, startNodeId: string): Set<string> {
-    const visited = new Set<string>();
-    const queue: string[] = [startNodeId];
-
-    while (queue.length > 0) {
-      const current = queue.shift();
-      if (current === undefined) break;
-      if (visited.has(current)) continue;
-      visited.add(current);
-
-      const neighbors = graph.adjacency.get(current);
-      if (neighbors) {
-        for (const neighbor of neighbors) {
-          if (!visited.has(neighbor)) queue.push(neighbor);
-        }
-      }
-    }
-
-    return visited;
   }
 
   /**

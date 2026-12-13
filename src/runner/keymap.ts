@@ -20,8 +20,11 @@
 //   * Ctrl+Space is the one chord that still resolves from a text-entry target:
 //     it submits the focused free-text field and must not insert a character.
 
-/** What the runner can do for the currently rendered state. */
-export interface RunnerKeyContext {
+/** Writes suspend all shortcuts except a protected request to close. */
+export type RunnerKeyContext = ReadyKeys | { mode: 'writing' | 'recovery' };
+
+interface ReadyKeys {
+  mode: 'ready';
   /** Number of keyboard-selectable options (answers, branches, loop edges). */
   optionCount: number;
   canStepBack: boolean;
@@ -31,7 +34,7 @@ export interface RunnerKeyContext {
   hasFreeTextOption: boolean;
   /** The conclusion draft exists for this session. */
   hasConclusionDraft: boolean;
-  /** The draft has uninserted text and no write is in flight. */
+  /** The draft has uninserted text and the current step permits insertion. */
   canInsertConclusion: boolean;
 }
 
@@ -108,7 +111,7 @@ function hasNavigationModifier(input: RunnerKeyInput): boolean {
   return input.ctrlKey === true || input.metaKey === true || input.altKey === true;
 }
 
-function resolveArrow(code: string, context: RunnerKeyContext): RunnerKeyAction | null {
+function resolveArrow(code: string, context: ReadyKeys): RunnerKeyAction | null {
   if (code === 'ArrowLeft') {
     return context.canStepBack ? { kind: 'back' } : null;
   }
@@ -118,7 +121,7 @@ function resolveArrow(code: string, context: RunnerKeyContext): RunnerKeyAction 
   return null;
 }
 
-function resolveLetter(code: string, context: RunnerKeyContext): RunnerKeyAction | null {
+function resolveLetter(code: string, context: ReadyKeys): RunnerKeyAction | null {
   switch (code) {
     case 'KeyZ':
       return context.canStepBack ? { kind: 'back' } : null;
@@ -149,6 +152,11 @@ export function resolveRunnerKey(
 ): RunnerKeyAction | null {
   if (input.isComposing === true || input.keyCode === 229) return null;
 
+  const code = resolveCode(input);
+  const modified = hasNavigationModifier(input);
+  if (code === 'Escape' && !modified && !isTextEntryTarget(input.target)) return { kind: 'close' };
+  if (context.mode !== 'ready') return null;
+
   // Resolved before the text-entry guard: the chord is only useful while the
   // caret is inside a field, and the host picks the field from the event target.
   if (isConfirmChord(input)) {
@@ -157,14 +165,10 @@ export function resolveRunnerKey(
 
   if (isTextEntryTarget(input.target)) return null;
 
-  const code = resolveCode(input);
-
-  if (hasNavigationModifier(input)) {
+  if (modified) {
     // Legacy aliases only: Ctrl/Alt/Mod + arrows. No modifier-plus-letter chords.
     return resolveArrow(code, context);
   }
-
-  if (code === 'Escape') return { kind: 'close' };
 
   const digit = DIGIT_CODE_RE.exec(code);
   if (digit !== null) {

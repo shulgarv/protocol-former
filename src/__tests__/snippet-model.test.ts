@@ -1,6 +1,22 @@
 import { describe, it, expect } from 'vitest';
 import type { SnippetPlaceholder } from '../snippets/snippet-model';
-import { renderMdTemplateSnippet, slugifyLabel, tokenizeMdTemplate } from '../snippets/snippet-model';
+import { renderMdTemplateSnippet, slugifyLabel, snippetForInsertion, tokenizeMdTemplate } from '../snippets/snippet-model';
+
+describe('snippetForInsertion', () => {
+  const file = { name: 'test', path: 'test.md' };
+  it('returns Markdown verbatim and distinguishes an empty template from a prompt', () => {
+    expect(snippetForInsertion({ ...file, kind: 'md', content: ' {{literal}}\n' })).toBe(' {{literal}}\n');
+    expect(snippetForInsertion({ ...file, kind: 'md-template', template: '', placeholders: [], validationError: null })).toBe('');
+  });
+
+  it('returns the original template when placeholders are declared', () => {
+    const snippet = {
+      ...file, kind: 'md-template' as const, template: '{{value}}', validationError: null,
+      placeholders: [{ id: 'value', label: 'Value', type: 'free-text' as const }],
+    };
+    expect(snippetForInsertion(snippet)).toBe(snippet);
+  });
+});
 
 describe('SnippetPlaceholder interface (SNIP-02, D-16)', () => {
   it('has optional options field for choice', () => {

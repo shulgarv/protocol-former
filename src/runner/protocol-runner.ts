@@ -2,6 +2,7 @@
 // Pure module — zero Obsidian API imports (NFR-01)
 import type { ProtocolGraph, LoopContext } from '../graph/graph-model';
 import { orderedOutgoingEdges } from '../graph/edge-order';
+import { isBlankAnswer } from './answer-text';
 import type { RunnerState, UndoEntry, RedoEntry } from './runner-state';
 import { TextAccumulator, type TextSeparator } from './text-accumulator';
 import { RUNNER_STATUS } from '../constants/runner-states';
@@ -127,7 +128,7 @@ export class ProtocolRunner {
     const textToAppend = answerNode.freeText === true
       ? submittedText
       : answerNode.answerText;
-    if (answerNode.freeText === true && (textToAppend === undefined || textToAppend.trim() === '')) {
+    if (answerNode.freeText === true && isBlankAnswer(textToAppend)) {
       return false;
     }
 
@@ -366,7 +367,7 @@ export class ProtocolRunner {
       && target.freeText === true
       ? target
       : undefined;
-    if (freeTextTarget !== undefined && (submittedText === undefined || submittedText.trim() === '')) {
+    if (freeTextTarget !== undefined && isBlankAnswer(submittedText)) {
       return false;
     }
 

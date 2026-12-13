@@ -68,6 +68,12 @@ export interface MdTemplateSnippet {
  */
 export type Snippet = MdSnippet | MdTemplateSnippet;
 
+/** Ready text (including an empty string), or a template that needs user input. */
+export function snippetForInsertion(snippet: Snippet): string | MdTemplateSnippet {
+  if (snippet.kind === 'md') return snippet.content;
+  return snippet.placeholders.length === 0 ? snippet.template : snippet;
+}
+
 export type MdTemplateSegment = { kind: 'text'; text: string }
   | { kind: 'placeholder'; id: string; text: string };
 

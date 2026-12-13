@@ -1,6 +1,6 @@
 // One keyboard-selectable option as rendered for the current runner state.
-// Renderers create the DOM and register the option; the host owns the numbered
-// dispatch, the badges, and the availability snapshot handed to the keymap.
+// Renderers register options in display order and project their badges. The host
+// owns numbered dispatch and the availability snapshot handed to the keymap.
 
 export interface RunnerOptionTarget {
   /** Element that carries the numeric badge (`data-rp-key`). */

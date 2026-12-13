@@ -1,6 +1,6 @@
 import { App, Modal, Notice } from 'obsidian';
 import type RadiProtocolPlugin from '../main';
-import type { Snippet } from '../snippets/snippet-model';
+import { snippetForInsertion, type Snippet } from '../snippets/snippet-model';
 import { SnippetFillInModal } from './snippet-fill-in-modal';
 import { SnippetTreePicker } from './snippet-tree-picker';
 
@@ -71,10 +71,10 @@ export class InsertSnippetModal extends Modal {
   }
 
   private async renderSnippetForInsert(snippet: Snippet): Promise<string | null> {
-    if (snippet.kind === 'md') return snippet.content;
-    if (snippet.placeholders.length === 0) return snippet.template;
+    const input = snippetForInsertion(snippet);
+    if (typeof input === 'string') return input;
 
-    const fillModal = new SnippetFillInModal(this.app, snippet, this.plugin.i18n.t.bind(this.plugin.i18n));
+    const fillModal = new SnippetFillInModal(this.app, input, this.plugin.i18n.t.bind(this.plugin.i18n));
     fillModal.open();
     return fillModal.result;
   }
