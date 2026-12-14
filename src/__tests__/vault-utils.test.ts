@@ -9,10 +9,6 @@ function makeVault(exists: boolean) {
 }
 
 describe('ensureFolderPath (SNIP-08)', () => {
-  it('is an async function accepting (vault, folderPath)', () => {
-    expect(ensureFolderPath).toBeInstanceOf(Function);
-  });
-
   it('does NOT call createFolder when folder already exists', async () => {
     const vault = makeVault(true);
     await ensureFolderPath(vault as never, '.radiprotocol/snippets');

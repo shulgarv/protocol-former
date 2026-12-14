@@ -2,36 +2,41 @@ import type { Translator } from '../i18n';
 import { createButton, createTextarea, growAutoTextarea } from '../utils/dom-helpers';
 import { attachTextExpansion } from '../expansion/textarea';
 import { normalizeUiScale } from '../utils/ui-scale';
+import { formatConclusion, type ConclusionBlock } from '../protocol/conclusion-blocks';
+import { createBlockHeading } from './conclusion-block-heading';
 
-interface DraftLine { text: string }
+interface Block extends ConclusionBlock { pending: string; folded?: boolean }
+interface BlockView {
+  block: Block;
+  list: HTMLElement;
+  rows: HTMLElement[];
+  input: HTMLTextAreaElement;
+  remove: HTMLButtonElement | null;
+}
 const DRAG_TYPE = 'application/x-radiprotocol-conclusion-line';
 let nextDraftId = 0;
 
 function growDraftTextarea(textarea: HTMLTextAreaElement): void {
   growAutoTextarea(textarea);
-  // scrollHeight excludes borders, while these fields use border-box sizing.
   const borders = textarea.offsetHeight - textarea.clientHeight;
   textarea.setCssProps({ height: `${textarea.scrollHeight + borders}px` });
 }
 
-const GROW_DELAY_MS = 0;
-
 /** Session-local editor. Successful writes acknowledge a snapshot, never clear the draft. */
 export class RunnerConclusionDraft {
   private readonly root: HTMLElement;
-  private readonly list: HTMLElement;
-  private readonly input: HTMLTextAreaElement;
+  private readonly sections: HTMLElement;
   private readonly insert: HTMLButtonElement;
   private readonly dragId = String(++nextDraftId);
   private nextLabelId = 0;
-  private lines: DraftLine[] = [];
-  private readonly rows: HTMLElement[] = [];
-  private dragged: { index: number; row: HTMLElement } | null = null;
+  private blocks: Block[] = [{ title: '', items: [], pending: '' }];
+  private views: BlockView[] = [];
+  private dragged: { view: BlockView; index: number; row: HTMLElement } | null = null;
   private indicator: { row: HTMLElement; cls: string } | null = null;
   private insertedText = '';
+  private initialized = false;
   private busy = false;
   private destroyed = false;
-  private growScheduled = false;
   private growTimer: ReturnType<typeof globalThis.setTimeout> | null = null;
   private resizeObserver: ResizeObserver | null = null;
 
@@ -43,44 +48,29 @@ export class RunnerConclusionDraft {
     initialScale?: number,
   ) {
     this.root = container.createDiv({ cls: 'rp-runner-draft' });
-    this.list = this.root.createDiv({ cls: 'rp-runner-draft-list' });
+    this.sections = this.root.createDiv({ cls: 'rp-draft-sections' });
     this.root.addEventListener('dragover', event => {
-      if (!event.defaultPrevented) this.dragOver(event, () => this.getEdgeSlot(event.clientY));
+      if (!event.defaultPrevented) this.edgeDrop(event, false);
     });
     this.root.addEventListener('dragleave', event => {
       if (!this.root.contains(event.relatedTarget as Node | null)) this.clearIndicator();
     });
     this.root.addEventListener('drop', event => {
-      if (!event.defaultPrevented) this.drop(event, () => this.getEdgeSlot(event.clientY));
+      if (!event.defaultPrevented) this.edgeDrop(event, true);
       // Never let a native textarea drop import foreign/plain text.
       event.preventDefault();
     });
-    this.input = createTextarea(this.root, {
-      cls: 'rp-runner-draft-input', placeholder: t('runnerDraft.inputPlaceholder'),
-      attr: { rows: '1' },
-    });
-    attachTextExpansion(this.input);
-    this.labelControl(this.root, this.input, 'runnerDraft.inputLabel');
-    this.input.addEventListener('input', () => {
-      growDraftTextarea(this.input);
-      this.changed();
-    });
-    this.input.addEventListener('keydown', event => {
-      if (event.key !== 'Enter' || event.shiftKey || event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return;
-      event.preventDefault();
-      if (this.destroyed) return;
-      const added = this.input.value.split(/\r?\n/).filter(text => text.trim());
-      if (!added.length) return;
-      this.lines.push(...added.map(text => ({ text })));
-      this.input.value = '';
-      growDraftTextarea(this.input);
-      this.renderLines();
+    const add = createButton(this.root, { cls: 'rp-draft-add-block', text: t('runnerDraft.addBlock'), attr: { type: 'button' } });
+    add.addEventListener('click', () => {
+      this.blocks.push({ title: '', items: [], pending: '' });
+      this.renderBlocks(this.blocks.length - 1);
       this.changed();
     });
     this.insert = createButton(this.root, { cls: 'rp-runner-draft-insert', text: t('runnerDraft.insert'), attr: { type: 'button' } });
     this.insert.addEventListener('click', () => {
       if (!this.destroyed && !this.busy && this.getText().trim()) onInsert();
     });
+    this.renderBlocks();
     this.updateScale(initialScale);
     this.refresh();
     if (typeof ResizeObserver !== 'undefined') {
@@ -96,8 +86,7 @@ export class RunnerConclusionDraft {
   }
 
   getText(): string {
-    return [...this.lines.map(line => line.text), this.input.value]
-      .filter(text => text.trim()).join('\n');
+    return formatConclusion(this.blocks.map(b => ({ title: b.title, items: [...b.items, b.pending] })));
   }
 
   updateScale(value: number | undefined): void {
@@ -107,30 +96,28 @@ export class RunnerConclusionDraft {
     this.scheduleGrow();
   }
 
-  /** Public focus target for the runner keymap (C). */
   focusInput(): void {
     if (this.destroyed) return;
-    this.input.focus();
+    const open = this.views.find(view => !view.block.folded);
+    if (open) { open.input.focus(); return; }
+    this.blocks[0]!.folded = false;
+    this.renderBlocks();
+    this.refresh();
+    this.scheduleGrow();
+    this.views[0]?.input.focus();
   }
 
-  /**
-   * Seed the draft from the protocol's preconfigured items at session start.
-   *
-   * The preset is a starting template, not unsaved user work: it becomes the
-   * insertion baseline, so closing a session with an untouched preset does not
-   * prompt about discarding a draft and completion auto-close is not blocked.
-   * Any user edit after seeding makes the draft uninserted again. Never clobber
-   * text the user managed to type before the protocol finished loading.
-   */
   setPresetLines(lines: readonly string[]): void {
-    if (this.destroyed) return;
-    if (this.lines.length > 0 || this.input.value.trim() !== '') return;
-    const seeded = lines
-      .map(text => text.trim())
-      .filter(text => text.length > 0);
-    if (seeded.length === 0) return;
-    this.lines = seeded.map(text => ({ text }));
-    this.renderLines();
+    this.setPresetBlocks([{ title: '', items: [...lines] }]);
+  }
+
+  /** A preset is not unsaved work. Never overwrite edits made during bootstrap. */
+  setPresetBlocks(blocks: readonly ConclusionBlock[]): void {
+    if (this.destroyed || this.initialized || !blocks.length) return;
+    const seeded = blocks.map(b => ({ title: b.title.trim(), items: b.items.map(s => s.trim()).filter(Boolean), pending: '' }));
+    if (seeded.length === 1 && !seeded[0]!.title && !seeded[0]!.items.length) return;
+    this.blocks = seeded;
+    this.renderBlocks();
     this.insertedText = this.getText();
     this.changed();
   }
@@ -153,7 +140,7 @@ export class RunnerConclusionDraft {
   destroy(): void {
     this.destroyed = true;
     this.endDrag();
-    this.clearGrowTimer();
+    if (this.growTimer !== null) globalThis.clearTimeout(this.growTimer);
     this.resizeObserver?.disconnect();
     this.resizeObserver = null;
     this.root.remove();
@@ -161,64 +148,87 @@ export class RunnerConclusionDraft {
 
   private refresh(): void {
     this.insert.disabled = this.destroyed || this.busy || !this.getText().trim();
+    for (const { block, remove } of this.views) {
+      if (remove) remove.disabled = Boolean(block.items.length || block.pending.trim());
+    }
   }
 
   private changed(): void {
     if (this.destroyed) return;
+    this.initialized = true;
     this.refresh();
     this.scheduleGrow();
     this.onChange();
   }
 
-  /**
-   * Re-measure every field on the next task, after the DOM rebuilt and the
-   * scroll container's gutter settled.
-   *
-   * A measurement taken inside the rebuild loop is unreliable: the editor is
-   * laid out before its delete button exists (so it measures ~one control
-   * wider), and the container's scrollbar appears only once all rows are in
-   * place. Either way wrapped text re-flows into more lines than the recorded
-   * height shows, which clipped long lines until an unrelated width change
-   * re-measured them. The same deferred pattern guards the host's answer
-   * textareas.
-   */
+  // Re-measure after all rows and the scroll container's gutter have settled.
   private scheduleGrow(): void {
-    if (this.destroyed || this.growScheduled) return;
-    this.growScheduled = true;
+    if (this.destroyed || this.growTimer !== null) return;
     this.growTimer = globalThis.setTimeout(() => {
-      this.growScheduled = false;
       this.growTimer = null;
-      if (this.destroyed) return;
-      this.growFields();
-    }, GROW_DELAY_MS);
+      if (!this.destroyed) this.growFields();
+    }, 0);
   }
 
   private growFields(): void {
-    growDraftTextarea(this.input);
-    this.list.querySelectorAll<HTMLTextAreaElement>('textarea').forEach(editor => growDraftTextarea(editor));
+    this.sections.querySelectorAll<HTMLTextAreaElement>('textarea').forEach(growDraftTextarea);
   }
 
-  private clearGrowTimer(): void {
-    if (this.growTimer === null) return;
-    globalThis.clearTimeout(this.growTimer);
-    this.growTimer = null;
-    this.growScheduled = false;
+  private renderBlocks(focus?: number): void {
+    this.endDrag();
+    this.sections.empty();
+    this.views = this.blocks.map((block, index) => {
+      const section = this.sections.createDiv({ cls: 'rp-draft-section' });
+      const heading = createBlockHeading(section, this.t, block.title, index, this.blocks.length,
+        () => { block.title = heading.input.value; this.changed(); }, target => {
+          this.blocks.splice(index, 1);
+          if (target !== null) this.blocks.splice(target, 0, block);
+          this.renderBlocks(target ?? 0);
+          this.changed();
+        });
+      if (this.blocks.length > 1) {
+        const fold = createButton(section, { cls: 'rp-draft-fold', text: '⌄',
+          attr: { type: 'button', 'aria-label': this.t('runnerDraft.toggleBlock') } });
+        heading.head.prepend(fold);
+        const update = () => {
+          section.toggleClass('rp-draft-folded', block.folded === true);
+          fold.setAttribute('aria-expanded', String(!block.folded));
+        };
+        fold.addEventListener('click', () => { block.folded = !block.folded; update(); this.scheduleGrow(); });
+        update();
+      } else block.folded = false;
+      const list = section.createDiv({ cls: 'rp-runner-draft-list' });
+      const input = createTextarea(section, {
+        cls: 'rp-runner-draft-input', placeholder: this.t('runnerDraft.inputPlaceholder'), attr: { rows: '1' },
+      });
+      input.value = block.pending;
+      const view: BlockView = { block, list, rows: [], input, remove: heading.remove };
+      attachTextExpansion(input);
+      this.labelControl(section, input, 'runnerDraft.inputLabel');
+      input.addEventListener('input', () => {
+        block.pending = input.value;
+        growDraftTextarea(input);
+        this.changed();
+      });
+      input.addEventListener('keydown', event => {
+        if (event.key !== 'Enter' || event.shiftKey || event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return;
+        event.preventDefault();
+        if (this.destroyed) return;
+        const added = input.value.split(/\r?\n/).filter(text => text.trim());
+        if (!added.length) return;
+        block.items.push(...added);
+        block.pending = input.value = '';
+        growDraftTextarea(input);
+        this.renderLines(view);
+        this.changed();
+      });
+      this.renderLines(view);
+      if (focus === index) heading.input.focus();
+      return view;
+    });
   }
 
-  private move(from: number, target: number): void {
-    if (from === target) return;
-    const [line] = this.lines.splice(from, 1);
-    if (!line) return;
-    this.lines.splice(target, 0, line);
-    this.renderLines();
-    this.changed();
-  }
-
-  private get dragType(): string {
-    // DataTransfer data cannot be read in dragover. A per-instance MIME type
-    // means another open draft cannot show a cue for a drop it would reject.
-    return `${DRAG_TYPE}-${this.dragId}`;
-  }
+  private get dragType(): string { return `${DRAG_TYPE}-${this.dragId}`; }
 
   private endDrag(): void {
     this.clearIndicator();
@@ -233,91 +243,85 @@ export class RunnerConclusionDraft {
     this.indicator = null;
   }
 
-  private showIndicator(slot: number, sourceIndex: number): void {
-    if (slot === sourceIndex || slot === sourceIndex + 1) {
-      this.clearIndicator();
+  private edgeDrop(event: DragEvent, drop: boolean): void {
+    if (!this.dragged) return;
+    const view = this.views.find(v => v.input.contains(event.target as Node) || v.list.parentElement?.contains(event.target as Node))
+      ?? (event.clientY <= this.views[0]!.list.getBoundingClientRect().top ? this.views[0] : this.views[this.views.length - 1]);
+    if (!view) return;
+    const { top, bottom } = view.list.getBoundingClientRect();
+    if (event.clientY >= bottom || !view.rows.length) this.atSlot(event, view, view.rows.length, drop);
+    else if (event.clientY <= top) this.atSlot(event, view, 0, drop);
+    else this.clearIndicator();
+  }
+
+  private atSlot(event: DragEvent, view: BlockView, slot: number, drop: boolean): void {
+    const source = this.dragged;
+    if (!source || !event.dataTransfer?.types.includes(this.dragType)) return;
+    if (drop && event.dataTransfer.getData(this.dragType) !== this.dragId) return;
+    event.preventDefault();
+    const same = view === source.view;
+    const target = same && slot > source.index ? slot - 1 : slot;
+    if (drop) this.endDrag();
+    if (same && target === source.index) { this.clearIndicator(); return; }
+    if (drop) {
+      const [line] = source.view.block.items.splice(source.index, 1);
+      if (line === undefined) return;
+      view.block.items.splice(target, 0, line);
+      if (!same) this.renderLines(source.view);
+      this.renderLines(view);
+      this.changed();
       return;
     }
-    // A row's bottom and the next row's top are the same insertion boundary.
-    const row = this.rows[slot] ?? this.rows[slot - 1]!;
-    const cls = slot === this.rows.length ? 'is-drop-after' : 'is-drop-before';
+    event.dataTransfer.dropEffect = 'move';
+    const row = view.rows[slot] ?? view.rows[slot - 1] ?? view.input;
+    const cls = slot === view.rows.length ? 'is-drop-after' : 'is-drop-before';
     if (this.indicator?.row === row && this.indicator.cls === cls) return;
     this.clearIndicator();
     row.addClass(cls);
     this.indicator = { row, cls };
   }
 
-  private getEdgeSlot(y: number): number | undefined {
-    const { top, bottom } = this.list.getBoundingClientRect();
-    // The draft can autoscroll while dragging. The area beyond the list
-    // (including the pending input) still targets the nearest end slot.
-    return y >= bottom ? this.rows.length : y <= top ? 0 : undefined;
-  }
-
-  private dragOver(event: DragEvent, getSlot: () => number | undefined): void {
-    if (!this.dragged || !event.dataTransfer?.types.includes(this.dragType)) return;
-    const slot = getSlot();
-    if (slot === undefined) {
-      this.clearIndicator();
-      return;
-    }
-    event.preventDefault();
-    event.dataTransfer.dropEffect = 'move';
-    this.showIndicator(slot, this.dragged.index);
-  }
-
-  private drop(event: DragEvent, getSlot: () => number | undefined): void {
-    if (!this.dragged || event.dataTransfer?.getData(this.dragType) !== this.dragId) return;
-    const slot = getSlot();
-    if (slot === undefined) return;
-    event.preventDefault();
-    const { index: from } = this.dragged;
-    this.endDrag();
-    this.move(from, slot > from ? slot - 1 : slot);
-  }
-
   private labelControl(parent: HTMLElement, control: HTMLElement, key: string): void {
     const id = `rp-runner-draft-${this.dragId}-label-${++this.nextLabelId}`;
     parent.createEl('span', { cls: 'rp-sr-only', text: this.t(key), attr: { id } });
-    // Obsidian turns aria-label into a tooltip; labelledby keeps the accessible
-    // name without introducing hover noise on fields or icon-only controls.
     control.setAttribute('aria-labelledby', id);
   }
 
-  private renderLines(): void {
+  private renderLines(view: BlockView): void {
     this.endDrag();
-    this.list.empty();
-    this.rows.length = 0;
-    this.lines.forEach((line, index) => {
-      const row = this.list.createDiv({ cls: 'rp-runner-draft-row' });
-      this.rows.push(row);
+    view.list.empty();
+    view.rows.length = 0;
+    const { items } = view.block;
+    items.forEach((text, index) => {
+      const row = view.list.createDiv({ cls: 'rp-runner-draft-row' });
+      view.rows.push(row);
       const handle = createButton(row, { cls: 'rp-runner-draft-drag', text: '⠿', attr: { type: 'button', draggable: 'true' } });
       this.labelControl(row, handle, 'runnerDraft.dragLine');
       handle.addEventListener('dragstart', event => {
         if (!event.dataTransfer || this.destroyed) return;
         this.endDrag();
-        this.dragged = { index, row };
+        this.dragged = { view, index, row };
         this.root.addClass('is-dragging');
         row.addClass('is-drag-source');
         event.dataTransfer.setData(this.dragType, this.dragId);
         event.dataTransfer.effectAllowed = 'move';
       });
-      handle.addEventListener('dragend', () => { this.endDrag(); });
-      const getInsertionSlot = (y: number): number => {
+      handle.addEventListener('dragend', () => this.endDrag());
+      const slot = (y: number): number => {
         const { top, height } = row.getBoundingClientRect();
         return index + (y < top + height / 2 ? 0 : 1);
       };
-      row.addEventListener('dragover', event => this.dragOver(event, () => getInsertionSlot(event.clientY)));
-      row.addEventListener('drop', event => this.drop(event, () => getInsertionSlot(event.clientY)));
+      row.addEventListener('dragover', event => this.atSlot(event, view, slot(event.clientY), false));
+      row.addEventListener('drop', event => this.atSlot(event, view, slot(event.clientY), true));
       const editor = createTextarea(row, { cls: 'rp-runner-draft-line', attr: { rows: '1' } });
       attachTextExpansion(editor);
       this.labelControl(row, editor, 'runnerDraft.editLine');
-      editor.value = line.text;
+      editor.value = text;
       const preview = row.createEl('span', { cls: 'rp-runner-draft-preview', attr: { 'aria-hidden': 'true' } });
-      const updatePreview = () => preview.setText(line.text.replace(/\r\n?|\n/g, ' '));
+      const updatePreview = () => preview.setText(editor.value.replace(/\r\n?|\n/g, ' '));
       updatePreview();
       editor.addEventListener('input', () => {
-        line.text = editor.value;
+        items[index] = editor.value;
         updatePreview();
         growDraftTextarea(editor);
         this.changed();
@@ -325,14 +329,11 @@ export class RunnerConclusionDraft {
       const remove = createButton(row, { cls: 'rp-runner-draft-delete', text: '×', attr: { type: 'button' } });
       this.labelControl(row, remove, 'runnerDraft.deleteLine');
       remove.addEventListener('click', () => {
-        this.lines = this.lines.filter(candidate => candidate !== line);
-        this.renderLines();
-        this.input.focus();
+        items.splice(index, 1);
+        this.renderLines(view);
+        view.input.focus();
         this.changed();
       });
-      // Measure only once the row is complete: the editor's grid column is
-      // `minmax(0, 1fr)`, so without the trailing delete button it reads one
-      // control wider and stores a height that clips the wrapped last line.
       growDraftTextarea(editor);
     });
   }

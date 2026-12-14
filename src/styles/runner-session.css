@@ -228,6 +228,47 @@
   text-align: center;
 }
 
+.rp-edit-question-btn:not(:last-child) {
+  margin-inline-end: var(--size-4-1);
+}
+
+.rp-question-edit {
+  min-width: 0;
+  padding: 0;
+  border: none;
+}
+
+.rp-question-edit-field:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-1);
+  margin-block: var(--size-4-3);
+}
+
+.rp-question-edit-field :is(input, select, textarea) {
+  width: 100%;
+  min-width: 0;
+}
+
+.rp-question-edit-field textarea {
+  resize: vertical;
+}
+
+.rp-question-edit .rp-stp-inline-host {
+  height: min(28vh, 240px);
+}
+
+.rp-question-edit-target {
+  margin-bottom: var(--size-4-2);
+  overflow-wrap: anywhere;
+  color: var(--text-muted);
+}
+
+.rp-question-edit-error {
+  color: var(--text-error);
+  white-space: pre-wrap;
+}
+
 .rp-runner-session-footer-btn-row {
   display: flex;
   align-items: center;
@@ -694,6 +735,207 @@
  * ring around the whole panel. */
 .rp-runner-session-root:focus {
   outline: none;
+}
+
+/* The same heading and block ordering controls edit the template and the live draft. */
+.rp-draft-sections,
+.rp-draft-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-2-2);
+  min-width: 0;
+}
+
+.rp-draft-section + .rp-draft-section {
+  margin-top: var(--size-4-2);
+  padding-top: var(--size-4-2);
+  border-top: 1px solid var(--background-modifier-border);
+}
+
+.rp-draft-heading {
+  display: flex;
+  align-items: center;
+  gap: var(--size-2-1);
+}
+
+.rp-draft-heading input.rp-draft-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: var(--rp-runner-draft-control-height, var(--input-height));
+  font-size: var(--rp-runner-draft-font-size, var(--font-ui-small));
+  font-weight: var(--font-semibold);
+}
+
+.rp-draft-heading input.rp-draft-title:not(:focus),
+.rp-draft-heading button.rp-draft-arrange:not(:hover),
+button.rp-draft-add-block:not(:hover),
+.rp-integrated-runner button.rp-manual-answer:not(:hover) {
+  border-color: transparent;
+  box-shadow: none;
+  background: transparent;
+}
+
+.rp-draft-folded > :not(.rp-draft-heading) {
+  display: none;
+}
+
+.rp-draft-heading button.rp-draft-fold {
+  padding-inline: var(--size-2-2);
+  box-shadow: none;
+  background: transparent;
+  color: var(--text-muted);
+}
+
+.rp-draft-folded .rp-draft-fold {
+  transform: rotate(-90deg);
+}
+
+.rp-draft-heading button.rp-draft-arrange {
+  padding-inline: var(--size-2-2);
+  color: var(--text-muted);
+}
+
+button.rp-draft-add-block {
+  align-self: flex-start;
+  color: var(--text-accent);
+  font-size: var(--rp-runner-draft-font-size, var(--font-ui-small));
+}
+
+.rp-runner-draft-input.is-drop-after {
+  outline: 2px solid var(--interactive-accent);
+}
+
+/* The question is a sibling of the CM scroller, never part of Markdown. */
+.rp-integrated-home {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.rp-integrated-home > .rp-runner-draft-container:first-child {
+  flex: 1 1 auto;
+  max-height: none;
+}
+
+.rp-integrated-home .rp-runner-draft-row .rp-runner-draft-line {
+  max-height: none;
+  color: var(--text-normal);
+}
+
+.rp-integrated-home .rp-runner-draft-preview {
+  display: none;
+}
+
+.rp-integrated-jump {
+  margin: var(--size-4-2);
+}
+
+/* CM rewrites its own class list on focus; anchor styles to our child. */
+.cm-editor:has(> .rp-in-editor) {
+  position: relative;
+}
+
+.cm-editor:has(> .rp-in-editor) .cm-content {
+  padding-bottom: var(--rp-integrated-space) !important;
+}
+
+.cm-editor:has(> .rp-in-editor) .cm-scroller {
+  scroll-padding-bottom: var(--rp-integrated-space);
+}
+
+.rp-integrated-runner.rp-in-editor {
+  position: absolute;
+  z-index: 4;
+  box-sizing: border-box;
+  padding: var(--size-2-2) var(--size-4-2);
+  border-inline-start: 3px solid var(--background-modifier-border-hover);
+  border-radius: var(--radius-s) var(--radius-m) var(--radius-m) var(--radius-s);
+  background: var(--background-secondary);
+  color: var(--text-normal);
+  font-family: var(--font-interface);
+  font-size: var(--font-ui-small);
+  line-height: var(--line-height-tight);
+  white-space: normal;
+}
+
+.rp-integrated-runner.rp-in-editor:focus-within {
+  border-inline-start-color: var(--interactive-accent);
+  background: color-mix(in srgb, var(--interactive-accent) 7%, var(--background-secondary));
+}
+
+.rp-integrated-runner.rp-pinned {
+  box-shadow: 0 -12px 12px var(--background-primary), 0 12px var(--background-primary);
+}
+
+.rp-integrated-runner.rp-in-editor.rp-runner-session-root {
+  overflow: auto;
+}
+
+.rp-integrated-runner.rp-in-editor .rp-runner-session-content,
+.rp-integrated-runner.rp-in-editor.rp-state-actions .rp-runner-session-actions {
+  flex: none;
+  overflow: visible;
+}
+
+.rp-integrated-runner .rp-question-text {
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  font-weight: var(--font-semibold);
+  text-align: start;
+}
+
+.rp-integrated-runner .rp-runner-session-actions {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.rp-integrated-runner .rp-runner-session-actions :is(.rp-option-list, .rp-answer-list, .rp-question-transition-list, .rp-snippet-branch-list, .rp-loop-picker-list) {
+  flex-flow: row wrap;
+}
+
+.rp-integrated-runner .rp-runner-session-actions :is(.rp-answer-btn, .rp-question-transition-btn, .rp-snippet-branch-btn, .rp-loop-body-btn, .rp-loop-exit-btn) {
+  width: auto;
+  min-height: var(--input-height);
+}
+
+.rp-integrated-runner .rp-runner-session-footer {
+  padding-block: var(--size-2-1);
+  border: none;
+  background: transparent;
+}
+
+.rp-integrated-runner .rp-runner-session-footer-btn-row {
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+
+.rp-integrated-runner .rp-runner-session-close-btn {
+  order: 1;
+}
+
+.rp-integrated-runner button.rp-manual-answer {
+  margin-inline-end: auto;
+  height: auto;
+  padding: var(--size-2-2);
+  color: var(--text-accent);
+  font-size: var(--font-ui-smaller);
+  white-space: normal;
+}
+
+.rp-integrated-runner:not(.rp-manual-active) .rp-manual-finish,
+.rp-integrated-runner.rp-manual-active .rp-manual-start,
+.rp-integrated-runner.rp-manual-active .rp-runner-footer-row,
+.rp-integrated-runner.rp-manual-active .rp-runner-session-actions,
+.rp-integrated-complete .rp-runner-session-content:empty {
+  display: none;
+}
+
+.rp-integrated-runner.rp-integrated-complete.rp-runner-session-root {
+  border-inline-start-color: var(--color-green);
+  background: color-mix(in srgb, var(--color-green) 15%, var(--background-primary));
 }
 
 /* Settings cheat sheet, opened next to the hint-row visibility toggle. */

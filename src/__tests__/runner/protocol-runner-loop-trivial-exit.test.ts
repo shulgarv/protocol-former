@@ -1,157 +1,121 @@
-// Regression for the loop-frame leak: a loop whose isLoopExit edge targets the
-// same node its body branch auto-advances into ("trivial" loop) must have its
-// frame closed when the body is walked — otherwise a later dead end returns
-// the user to a picker they already finished (real bug on «ОГК ОБП ОМТ short»).
-
-import { describe, it, expect } from 'vitest';
+import { describe, expect, it } from 'vitest';
+import { GraphValidator } from '../../graph/graph-validator';
+import { createEmptyProtocolDocument, type ProtocolEdgeRecord, type ProtocolNodeRecord } from '../../protocol/protocol-document';
+import { ProtocolDocumentParser } from '../../protocol/protocol-document-parser';
 import { ProtocolRunner } from '../../runner/protocol-runner';
-import type {
-  ProtocolGraph,
-  RPNode,
-  RPEdge,
-  QuestionNode,
-  AnswerNode,
-  SnippetNode,
-  StartNode,
-} from '../../graph/graph-model';
 
-function makeStart(id = 'n-start'): StartNode {
-  return { kind: 'start', id, x: 0, y: 0, width: 50, height: 50 };
+const box = { x: 0, y: 0, width: 100, height: 40 };
+
+function loop(id: string): ProtocolNodeRecord {
+  return { ...box, id, kind: 'question', fields: { questionText: id, loop: true } };
 }
 
-function makeLoopedQuestion(id: string, questionText = 'Есть изменения?'): QuestionNode {
-  return { kind: 'question', id, questionText, loop: true, x: 0, y: 0, width: 100, height: 40 };
+function snippet(id: string): ProtocolNodeRecord {
+  return { ...box, id, kind: 'snippet', fields: { snippetPath: `${id}.md` } };
 }
 
-function makeQuestion(id: string, questionText: string): QuestionNode {
-  return { kind: 'question', id, questionText, x: 0, y: 0, width: 100, height: 40 };
+function answer(id: string): ProtocolNodeRecord {
+  return { ...box, id, kind: 'answer', fields: { answerText: id } };
 }
 
-function makeSnippet(id: string, path: string): SnippetNode {
-  return { kind: 'snippet', id, x: 0, y: 0, width: 100, height: 40, radiprotocol_snippetPath: path } as SnippetNode;
-}
-
-function makeAnswer(id: string, answerText: string): AnswerNode {
-  return { kind: 'answer', id, answerText, x: 0, y: 0, width: 100, height: 40 };
-}
-
-function buildGraph(
-  nodes: RPNode[],
-  edgeList: Array<[string, string, string?, boolean?]>,
-  startNodeId: string,
-): ProtocolGraph {
-  const nodeMap = new Map<string, RPNode>();
-  for (const n of nodes) nodeMap.set(n.id, n);
-  const edges: RPEdge[] = edgeList.map(([from, to, label, isLoopExit], i) => ({
-    id: `e-${i}`,
-    fromNodeId: from,
-    toNodeId: to,
-    ...(label !== undefined ? { label } : {}),
-    ...(isLoopExit === true ? { isLoopExit: true } : {}),
-  }));
-  const adjacency = new Map<string, string[]>();
-  const reverseAdjacency = new Map<string, string[]>();
-  for (const e of edges) {
-    if (!adjacency.has(e.fromNodeId)) adjacency.set(e.fromNodeId, []);
-    adjacency.get(e.fromNodeId)!.push(e.toNodeId);
-    if (!reverseAdjacency.has(e.toNodeId)) reverseAdjacency.set(e.toNodeId, []);
-    reverseAdjacency.get(e.toNodeId)!.push(e.fromNodeId);
-  }
-  return {
-    canvasFilePath: 'test.rp.json',
-    nodes: nodeMap,
-    edges,
-    adjacency,
-    reverseAdjacency,
-    startNodeId,
-  };
+function start(nodes: ProtocolNodeRecord[], edges: ProtocolEdgeRecord[]): ProtocolRunner {
+  const doc = createEmptyProtocolDocument('loops', 'Loop exits', new Date(0), 'start');
+  doc.nodes.push(...nodes);
+  doc.edges = edges;
+  const parsed = new ProtocolDocumentParser().parse(JSON.stringify(doc), 'loops.rp.json');
+  if (!parsed.success) throw new Error(parsed.error);
+  expect(new GraphValidator().validate(parsed.graph)).toEqual([]);
+  const runner = new ProtocolRunner();
+  runner.start(parsed.graph);
+  return runner;
 }
 
 function loopFrameIds(runner: ProtocolRunner): string[] {
-  const s = runner.getSerializableState();
-  if (s === null) return [];
-  return s.loopContextStack.map((f) => f.loopNodeId);
+  const snapshot = runner.getSerializableState();
+  if (!snapshot) throw new Error(`Expected an active session, got ${runner.getState().status}`);
+  return snapshot.loopContextStack.map(frame => frame.loopNodeId);
 }
 
-describe('trivial loop exit — body walk closes the frame, later dead ends complete', () => {
-  it('snippet body branch does not leak the frame into a later dead-end answer', () => {
-    // start → loopQ ─(exit «Дальше»)→ tailQ ─→ deadEndAnswer (no outgoing edge)
-    //            └─(body «Сниппет»)→ snippet ─┘   (same continuation as the exit!)
-    const graph = buildGraph(
-      [
-        makeStart(),
-        makeLoopedQuestion('loopQ'),
-        makeSnippet('sn', 'snips/organ.md'),
-        makeQuestion('tailQ', 'Костные изменения есть?'),
-        makeAnswer('deadEnd', '\n\nЗаключение:'),
-      ],
-      [
-        ['n-start', 'loopQ'],
-        ['loopQ', 'tailQ', 'Дальше', true],   // exit — targets tailQ
-        ['loopQ', 'sn', 'Вставить сниппет'],  // body — auto-advances into tailQ too
-        ['sn', 'tailQ'],
-        ['tailQ', 'deadEnd', 'Есть'],
-      ],
-      'n-start',
-    );
-    const runner = new ProtocolRunner();
-    runner.start(graph);
+// A body branch that reaches the exit's destination closes the loop even if
+// the user never selected the exit edge. A terminal branch instead repeats it.
+describe('loop bodies with a shared exit destination', () => {
+  it('returns from a terminal snippet to the same picker, then closes it via a preset answer', () => {
+    const runner = start([
+      loop('repeat'), snippet('detail'), answer('preset'),
+      { ...box, id: 'next', kind: 'question', fields: { questionText: 'Next?' } }, answer('done'),
+    ], [
+      { id: 'begin', fromNodeId: 'start', toNodeId: 'repeat' },
+      { id: 'add', fromNodeId: 'repeat', toNodeId: 'detail' },
+      { id: 'accept', fromNodeId: 'repeat', toNodeId: 'preset' },
+      { id: 'continue', fromNodeId: 'preset', toNodeId: 'next' },
+      { id: 'exit', fromNodeId: 'repeat', toNodeId: 'next', isLoopExit: true },
+      { id: 'finish', fromNodeId: 'next', toNodeId: 'done' },
+    ]);
 
-    expect(runner.getState().status).toBe('awaiting-loop-pick');
-    const bodyEdge = graph.edges.find((e) => e.fromNodeId === 'loopQ' && e.label === 'Вставить сниппет');
-    expect(runner.chooseLoopBranch(bodyEdge!.id)).toBe(true);
+    expect(runner.chooseLoopBranch('add')).toBe(true);
     expect(runner.getState().status).toBe('awaiting-snippet-fill');
-    runner.completeSnippet('Печень без изменений.');
+    runner.completeSnippet('Detail');
+    expect(runner.getState()).toMatchObject({ status: 'awaiting-loop-pick', nodeId: 'repeat' });
+    expect(loopFrameIds(runner)).toEqual(['repeat']);
 
-    // Auto-advance lands on tailQ via the snippet — the frame must be closed.
-    expect(runner.getState().status).toBe('at-node');
+    expect(runner.chooseLoopBranch('accept')).toBe(true);
+    expect(runner.getState()).toMatchObject({ status: 'at-node', currentNodeId: 'next' });
     expect(loopFrameIds(runner)).toEqual([]);
-
-    // Dead-end answer now completes instead of returning to the stale picker.
-    const answerEdge = graph.edges.find((e) => e.fromNodeId === 'tailQ');
-    expect(runner.chooseAnswer(answerEdge!.toNodeId)).toBe(true);
-    expect(runner.getState().status).toBe('complete');
   });
 
-  it('non-trivial deeper frames survive a trivial inner-frame pop', () => {
-    // Outer loop's exit re-enters the walk BEFORE the outer question, so it must stay open.
-    const graph = buildGraph(
-      [
-        makeStart(),
-        makeLoopedQuestion('outerQ', 'Внешний цикл?'),
-        makeLoopedQuestion('innerQ', 'Внутренний цикл?'),
-        makeSnippet('sn2', 'snips/x.md'),
-        makeQuestion('tailQ2', 'Финал?'),
-        makeAnswer('deadEnd2', 'Конец'),
-      ],
-      [
-        ['n-start', 'outerQ'],
-        // outer body → innerQ (a loop itself)
-        ['outerQ', 'innerQ', 'Внутрь'],
-        // inner trivial loop: body snippet and exit both continue into tailQ2
-        ['innerQ', 'sn2', 'Сниппет'],
-        ['sn2', 'tailQ2'],
-        ['innerQ', 'tailQ2', 'Дальше', true],
-        // outer exit → deadEnd2 (NOT tailQ2, so walking the inner body must not pop it)
-        ['outerQ', 'deadEnd2', 'Завершить', true],
-        ['tailQ2', 'deadEnd2', 'Ответ'],
-      ],
-      'n-start',
-    );
-    const runner = new ProtocolRunner();
-    runner.start(graph);
+  it.each([false, true])('completes after a snippet instead of reopening its picker (another loop in between: %s)', consecutive => {
+    const destination = consecutive ? 'second' : 'tail';
+    const runner = start([
+      loop('first'), snippet('detail'),
+      ...(consecutive ? [loop('second'), answer('preset')] : []),
+      { ...box, id: 'tail', kind: 'question', fields: { questionText: 'Last question?' } },
+      { ...box, id: 'final', kind: 'answer', fields: { answerText: 'Enter text', freeText: true } },
+    ], [
+      { id: 'begin', fromNodeId: 'start', toNodeId: 'first' },
+      { id: 'add', fromNodeId: 'first', toNodeId: 'detail' },
+      { id: 'continue', fromNodeId: 'detail', toNodeId: destination },
+      { id: 'exit', fromNodeId: 'first', toNodeId: destination, isLoopExit: true },
+      ...(consecutive ? [
+        { id: 'accept', fromNodeId: 'second', toNodeId: 'preset' },
+        { id: 'after-preset', fromNodeId: 'preset', toNodeId: 'tail' },
+        { id: 'second-exit', fromNodeId: 'second', toNodeId: 'tail', isLoopExit: true },
+      ] : []),
+      { id: 'finish', fromNodeId: 'tail', toNodeId: 'final' },
+    ]);
 
-    expect(runner.getState().status).toBe('awaiting-loop-pick'); // outerQ
-    const intoInner = graph.edges.find((e) => e.fromNodeId === 'outerQ' && e.label === 'Внутрь');
-    expect(runner.chooseLoopBranch(intoInner!.id)).toBe(true);
-    expect(runner.getState().status).toBe('awaiting-loop-pick'); // innerQ
+    expect(runner.chooseLoopBranch('add')).toBe(true);
+    expect(runner.getState().status).toBe('awaiting-snippet-fill');
+    runner.completeSnippet('Detail');
+    if (consecutive) {
+      expect(runner.getState()).toMatchObject({ status: 'awaiting-loop-pick', nodeId: 'second' });
+      expect(loopFrameIds(runner)).toEqual(['second']);
+      expect(runner.chooseLoopBranch('accept')).toBe(true);
+    }
+    expect(runner.getState()).toMatchObject({ status: 'at-node', currentNodeId: 'tail' });
+    expect(loopFrameIds(runner)).toEqual([]);
+    expect(runner.chooseAnswer('final', 'End')).toBe(true);
+    expect(runner.getState()).toMatchObject({ status: 'complete', finalText: expect.stringContaining('End') });
+  });
 
-    const innerBody = graph.edges.find((e) => e.fromNodeId === 'innerQ' && e.label === 'Сниппет');
-    expect(runner.chooseLoopBranch(innerBody!.id)).toBe(true);
-    runner.completeSnippet('Текст.');
+  it('keeps an enclosing loop whose exit leads elsewhere', () => {
+    const runner = start([
+      loop('outer'), loop('inner'), snippet('detail'),
+      { ...box, id: 'tail', kind: 'question', fields: { questionText: 'Last question?' } }, answer('done'),
+    ], [
+      { id: 'begin', fromNodeId: 'start', toNodeId: 'outer' },
+      { id: 'enter', fromNodeId: 'outer', toNodeId: 'inner' },
+      { id: 'outer-exit', fromNodeId: 'outer', toNodeId: 'done', isLoopExit: true },
+      { id: 'add', fromNodeId: 'inner', toNodeId: 'detail' },
+      { id: 'continue', fromNodeId: 'detail', toNodeId: 'tail' },
+      { id: 'inner-exit', fromNodeId: 'inner', toNodeId: 'tail', isLoopExit: true },
+      { id: 'finish', fromNodeId: 'tail', toNodeId: 'done' },
+    ]);
 
-    // Inner (trivial) frame closed; outer frame survives — its exit targets elsewhere.
-    expect(runner.getState().status).toBe('at-node');
-    expect(loopFrameIds(runner)).toEqual(['outerQ']);
+    expect(runner.chooseLoopBranch('enter')).toBe(true);
+    expect(loopFrameIds(runner)).toEqual(['outer', 'inner']);
+    expect(runner.chooseLoopBranch('add')).toBe(true);
+    runner.completeSnippet('Detail');
+    expect(runner.getState()).toMatchObject({ status: 'at-node', currentNodeId: 'tail' });
+    expect(loopFrameIds(runner)).toEqual(['outer']);
   });
 });

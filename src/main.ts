@@ -1,6 +1,6 @@
 // main.ts
 import { ItemView, Plugin, Notice, TFile, SuggestModal, MarkdownView, WorkspaceLeaf } from 'obsidian';
-import { RadiProtocolSettings, DEFAULT_SETTINGS, RadiProtocolSettingsTab, type ButtonScaleSetting, type InlineRunnerLayout } from './settings';
+import { RadiProtocolSettings, DEFAULT_SETTINGS, RadiProtocolSettingsTab, runnerPresentation, type ButtonScaleSetting, type InlineRunnerLayout } from './settings';
 import { ProtocolDocumentParser } from './protocol/protocol-document-parser';
 import { ProtocolDocumentStore } from './protocol/protocol-document-store';
 import { SnippetManagerView, SNIPPET_MANAGER_VIEW_TYPE } from './views/snippet-manager-view';
@@ -35,6 +35,7 @@ import { PluginMenuView, PLUGIN_MENU_VIEW_TYPE } from './views/plugin-menu-view'
 import { WorkspaceFocusSwitch } from './views/workspace-focus-switch';
 import { InsertSnippetModal } from './views/insert-snippet-modal';
 import { SnippetEditorModal } from './views/snippet-editor-modal';
+import { manualAnswerExtension } from './views/integrated-runner-surface';
 import { ProtocolEditorView, PROTOCOL_EDITOR_VIEW_TYPE } from './views/protocol-editor-view';
 import {
   ProtocolEditorPickerModal,
@@ -102,7 +103,7 @@ export default class RadiProtocolPlugin extends Plugin {
     // Typed text expansion: push the parsed snapshot once, then keep it in sync
     // from saveSettings(). The editor extension reads it at event time.
     this.applyTextExpansionSettings();
-    this.registerEditorExtension(textExpansionExtension());
+    this.registerEditorExtension([manualAnswerExtension(), textExpansionExtension()]);
     if (migratedExpansion) await this.saveSettings();
 
     // Instantiate pure modules (no Obsidian dependency)
@@ -501,6 +502,12 @@ export default class RadiProtocolPlugin extends Plugin {
     await this.saveSettings();
   }
 
+  refreshProtocolEditors(path: string): void {
+    for (const { view } of this.app.workspace.getLeavesOfType(PROTOCOL_EDITOR_VIEW_TYPE)) {
+      if (view instanceof ProtocolEditorView) view.refreshIfOpen(path);
+    }
+  }
+
   async activateProtocolEditorView(protocolPath?: string): Promise<void> {
     const { workspace } = this.app;
     const existing = workspace.getLeavesOfType(PROTOCOL_EDITOR_VIEW_TYPE)[0];
@@ -892,7 +899,8 @@ export default class RadiProtocolPlugin extends Plugin {
 
   /** Open one transient runner session using the configured presentation. */
   async openRunnerSession(options: OpenRunnerSessionOptions): Promise<void> {
-    if (this.settings.useSidebarRunner === true) {
+    const presentation = runnerPresentation(this.settings);
+    if (presentation !== 'floating') {
       // Dedup: a note owns at most one sidebar runner. Relaunching for the
       // same note surfaces the existing runner instead of stacking a second
       // look-alike tab over it (mirrors the inline-mode registry semantics).
@@ -946,7 +954,7 @@ export default class RadiProtocolPlugin extends Plugin {
           return;
         }
         const canFocus = this.captureSidebarLaunchFocus();
-        const mounted = await view.initialize(options);
+        const mounted = await view.initialize(presentation === 'integrated' ? { ...options, integrated: true } : options);
         // Boot failures (missing protocol, mount rejection) already detached
         // the leaf inside the view; drop the registry entry or a dead leaf
         // would own the note's slot.

@@ -1,6 +1,10 @@
-import { TFile, setIcon, type App, type Editor, type EventRef } from 'obsidian';
+import { TFile, TFolder, setIcon, type App, type Editor, type EventRef } from 'obsidian';
 import { GraphValidator } from '../graph/graph-validator';
-import type { AnswerNode, ProtocolGraph, RPEdge } from '../graph/graph-model';
+import type { AnswerNode, ParseResult, ProtocolGraph, QuestionNode, RPEdge } from '../graph/graph-model';
+import { isLibraryManagedPath } from '../library/library-paths';
+import { isProtocolDocumentV1 } from '../protocol/protocol-document';
+import { readConclusionBlocks, type ConclusionBlock } from '../protocol/conclusion-blocks';
+import type { IntegratedRunnerSurface } from './integrated-runner-surface';
 import type { Translator } from '../i18n';
 import type { ProtocolDocumentParser } from '../protocol/protocol-document-parser';
 import type { ProtocolDocumentStore } from '../protocol/protocol-document-store';
@@ -34,6 +38,11 @@ import { SnippetTreePicker } from './snippet-tree-picker';
 import { ConfirmModal } from './confirm-modal';
 import { RunnerConclusionDraft } from './runner-conclusion-draft';
 import { RunnerDraftTarget } from './runner-draft-target';
+import { applyQuestionEdit, questionEditRevision } from './protocol-editor/question-edit';
+import { RunnerQuestionModal } from './runner-question-modal';
+
+/** Only explicitly localized failures may be shown in the question editor. */
+class QuestionEditFailure extends Error {}
 
 /** `document` is absent in the node test environment; the host must not assume it. */
 function currentActiveElement(): Element | null {
@@ -59,7 +68,9 @@ export interface RunnerSessionHostOptions {
   protocolPath: string;
   targetNote: TFile;
   startNodeId?: string;
-  protocolDocumentStore: Pick<ProtocolDocumentStore, 'read'>;
+  protocolDocumentStore: Pick<ProtocolDocumentStore, 'read'> & Partial<Pick<ProtocolDocumentStore, 'update'>>;
+  getProtocolFolderPath?(): string;
+  onProtocolEdited?(path: string): void;
   protocolDocumentParser: Pick<ProtocolDocumentParser, 'parse'>;
   snippetService: SnippetService;
   getTextSeparator(): 'newline' | 'space';
@@ -68,6 +79,12 @@ export interface RunnerSessionHostOptions {
   getRunnerDraftScale?(): number | undefined;
   /** Floating shells take focus on open; the sidebar leaf already owns it. */
   autoFocusOnMount?: boolean;
+  /** Optional editor projection; all session state and writes stay in this host. */
+  integrated?: {
+    surface: Pick<IntegratedRunnerSurface, 'beginManual' | 'finishManual' | 'answering' | 'available' | 'afterRender'>;
+    draftParent: HTMLElement;
+    revealDraft(focus: () => void): Promise<void>;
+  };
   /** Initial hint-row visibility for this session. Absent = visible. */
   keyHintsVisibleByDefault?: boolean;
   withTargetNoteLock(path: string, operation: () => Promise<void>): Promise<void>;
@@ -92,9 +109,12 @@ export class RunnerSessionHost {
   /** Render/dispose ownership: picker/resolution/fill UI, errors, and timers. */
   private operationGeneration = 0;
   private graph: ProtocolGraph | null = null;
+  private protocolFile: TFile | null = null;
+  private editRevision: string | null = null;
+  private questionModal: RunnerQuestionModal | null = null;
   private selfCheckItems: string[] = [];
   private selfCheckEnabled = false;
-  private conclusionDraftItems: string[] = [];
+  private conclusionBlocks: ConclusionBlock[] = [];
 
   private rootEl: HTMLElement | null = null;
   private headerEl: HTMLElement | null = null;
@@ -132,7 +152,7 @@ export class RunnerSessionHost {
 
   constructor(options: RunnerSessionHostOptions) {
     this.options = options;
-    this.hintsVisible = options.keyHintsVisibleByDefault !== false;
+    this.hintsVisible = !options.integrated && options.keyHintsVisibleByDefault !== false;
     this.runner = new ProtocolRunner({
       defaultSeparator: options.getTextSeparator(),
       t: options.t,
@@ -144,7 +164,7 @@ export class RunnerSessionHost {
   }
 
   hasOpenChildModal(): boolean {
-    return this.fillModal !== null || this.closeConfirmation !== null;
+    return this.fillModal !== null || this.closeConfirmation !== null || this.questionModal !== null;
   }
 
   hasUninsertedDraft(): boolean {
@@ -157,14 +177,14 @@ export class RunnerSessionHost {
 
   /** Shared guard for cancellable shell gestures; dispose is a forced boundary. */
   hasCloseProtection(): boolean {
-    return this.output?.isBlocked() === true || this.draftWriting
+    return this.questionModal !== null || this.output?.isBlocked() === true || this.draftWriting
       || this.draftInsertionAttempt !== null || this.answerDrafts.hasUnsubmitted()
       || this.hasUninsertedDraft();
   }
 
   /** User-requested closes are cancellable. Disposal/unload remains unconditional. */
   requestClose(): void {
-    if (!this.mounted || this.closeConfirmation !== null) return;
+    if (!this.mounted || this.closeConfirmation !== null || this.questionModal !== null) return;
     if (this.draftWriting || this.output?.isWriting()) {
       this.options.notify(this.options.t('protocolRunner.processing'));
       return;
@@ -303,31 +323,21 @@ export class RunnerSessionHost {
       return false;
     }
 
+    this.protocolFile = protocolFile;
     this.readRunnerConfiguration(content);
-    const parseResult = this.options.protocolDocumentParser.parse(content, this.options.protocolPath);
+    const parseResult = this.parseGraph(content);
     if (!parseResult.success) {
       this.failBootstrap(parseResult.error, lifecycleGeneration);
       return false;
     }
 
-    const validator = new GraphValidator({
-      snippetFileProbe: (absolutePath) =>
-        this.options.app.vault.getAbstractFileByPath(absolutePath) !== null,
-      snippetFolderPath: this.options.getSnippetFolderPath(),
-      t: this.options.t,
-    });
-    const validationErrors = validator.validate(parseResult.graph);
-    if (validationErrors.length > 0) {
-      this.failBootstrap(validationErrors.join('\n'), lifecycleGeneration);
-      return false;
-    }
     if (!this.isLifecycleCurrent(lifecycleGeneration)) return false;
 
     this.graph = parseResult.graph;
     this.progress = new RunnerProgress(this.graph, this.options.startNodeId);
     // The draft panel is built in mount() before the protocol file is read, so
     // seed the protocol's preconfigured items once the document is validated.
-    this.conclusionDraft?.setPresetLines(this.conclusionDraftItems);
+    this.conclusionDraft?.setPresetBlocks(this.conclusionBlocks);
     this.runner.start(this.graph, this.options.startNodeId);
     // Startup can emit text before a user action. Keep it separate from
     // accepted output until the first advance, except for explicit starts and
@@ -353,6 +363,10 @@ export class RunnerSessionHost {
     this.clearPendingAnswerFields();
     this.disposeSnippetPicker();
     this.closeFillModal();
+    this.questionModal?.dispose();
+    this.questionModal = null;
+    this.protocolFile = null;
+    this.editRevision = null;
     this.closeConfirmation?.close();
     this.closeConfirmation = null;
     this.conclusionDraft?.destroy();
@@ -389,13 +403,13 @@ export class RunnerSessionHost {
     this.graph = null;
     this.selfCheckItems = [];
     this.selfCheckEnabled = false;
-    this.conclusionDraftItems = [];
+    this.conclusionBlocks = [];
     this.answerDrafts.clear();
     this.initiallyFocusedAnswers.clear();
   }
 
   handleKeydown(event: KeyboardEvent): boolean {
-    if (!this.mounted) return false;
+    if (!this.mounted || this.questionModal !== null) return false;
     const action = resolveRunnerKey({
       code: event.code,
       key: event.key,
@@ -424,12 +438,14 @@ export class RunnerSessionHost {
     return {
       mode: 'ready',
       optionCount: this.renderedOptions.length,
-      canStepBack: 'canStepBack' in state ? state.canStepBack : false,
+      canStepBack: 'canStepBack' in state ? state.canStepBack : Boolean(this.options.integrated && state.status === 'complete'),
       canRedo: 'canRedo' in state ? state.canRedo : false,
       canSkip: this.canSkipCurrentQuestion(state),
-      hasFreeTextOption: this.renderedOptions.some((option) => option.keyboardElement !== undefined),
+      hasFreeTextOption: Boolean(this.options.integrated && this.canSkipCurrentQuestion(state))
+        || this.renderedOptions.some((option) => option.keyboardElement !== undefined),
       hasConclusionDraft,
-      canInsertConclusion: hasConclusionDraft && state.status !== 'awaiting-snippet-fill' && draft.hasUninsertedText(),
+      canInsertConclusion: hasConclusionDraft && !this.options.integrated?.surface.answering
+        && state.status !== 'awaiting-snippet-fill' && draft.hasUninsertedText(),
     };
   }
 
@@ -460,6 +476,10 @@ export class RunnerSessionHost {
         void this.handleSkipClick();
         return true;
       case 'focus-free-text':
+        if (this.options.integrated && this.canSkipCurrentQuestion(this.runner.getState())) {
+          void this.manualAnswer();
+          return true;
+        }
         return this.focusFreeTextOption();
       case 'submit-free-text': {
         // Ctrl+Space confirms the free-text field the caret is in. The target
@@ -474,7 +494,12 @@ export class RunnerSessionHost {
       }
       case 'focus-conclusion': {
         if (this.conclusionDraft === null) return false;
-        this.conclusionDraft.focusInput();
+        if (this.options.integrated) {
+          const draft = this.conclusionDraft;
+          void this.options.integrated.revealDraft(() => {
+            if (this.mounted && draft === this.conclusionDraft) draft.focusInput();
+          });
+        } else this.conclusionDraft.focusInput();
         return true;
       }
       case 'insert-conclusion':
@@ -527,6 +552,7 @@ export class RunnerSessionHost {
 
   private isOperationCurrent(lifecycleGeneration: number, operationGeneration: number): boolean {
     return this.isRenderCurrent(lifecycleGeneration, operationGeneration)
+      && this.questionModal === null
       && !this.output?.isBlocked()
       && !this.draftWriting
       && this.draftInsertionAttempt === null;
@@ -553,15 +579,17 @@ export class RunnerSessionHost {
     // Tab order while still letting the host return focus after a rerender.
     rootEl.setAttribute('tabindex', '-1');
 
-    const header = rootEl.createDiv({ cls: 'rp-runner-session-header' });
-    this.headerEl = header;
-    const title = header.createDiv({ cls: 'rp-runner-session-title' });
-    title.createSpan({
-      cls: 'rp-runner-session-title-text',
-      text: protocolDisplayName(this.options.protocolPath),
-      attr: { title: this.options.protocolPath },
-    });
-    this.renderProgress = createProgressBar(header, this.options.t);
+    if (!this.options.integrated) {
+      const header = rootEl.createDiv({ cls: 'rp-runner-session-header' });
+      this.headerEl = header;
+      const title = header.createDiv({ cls: 'rp-runner-session-title' });
+      title.createSpan({
+        cls: 'rp-runner-session-title-text',
+        text: protocolDisplayName(this.options.protocolPath),
+        attr: { title: this.options.protocolPath },
+      });
+      this.renderProgress = createProgressBar(header, this.options.t);
+    }
 
     this.contentEl = rootEl.createDiv({ cls: 'rp-runner-session-content' });
     this.contentEl.createEl('p', {
@@ -570,7 +598,7 @@ export class RunnerSessionHost {
     });
     this.actionsEl = rootEl.createDiv({ cls: 'rp-runner-session-actions' });
     if (this.options.isRunnerDraftEnabled?.() !== false) {
-      const draftEl = rootEl.createDiv({ cls: 'rp-runner-draft-container' });
+      const draftEl = (this.options.integrated?.draftParent ?? rootEl).createDiv({ cls: 'rp-runner-draft-container' });
       let wasDirty = false;
       this.conclusionDraft = new RunnerConclusionDraft(
         draftEl, this.options.t, () => { void this.insertConclusionDraft(); },
@@ -666,6 +694,10 @@ export class RunnerSessionHost {
       : state.status === 'at-node' || state.status === 'awaiting-loop-pick';
     this.rootEl?.toggleClass('rp-state-actions', hasActions);
     this.rootEl?.toggleClass('rp-state-content-only', !hasActions);
+    if (this.options.integrated) {
+      this.updateCompletionColor(!write && state.status === 'complete'
+        && (!this.selfCheckEnabled || this.checkedSelfCheckItems.size === this.selfCheckItems.length));
+    }
 
     if (this.footerBtnRowEl !== null) {
       this.footerBtnRowEl.empty();
@@ -783,8 +815,10 @@ export class RunnerSessionHost {
 
       case 'complete':
         if (!this.selfCheckEnabled || this.selfCheckItems.length === 0) {
-          renderCompleteHeading(this.contentEl);
-          if (!this.conclusionDraft?.getText().trim()) this.scheduleCompletionClose(lifecycleGeneration, operationGeneration);
+          if (!this.options.integrated) {
+            renderCompleteHeading(this.contentEl);
+            if (!this.conclusionDraft?.getText().trim()) this.scheduleCompletionClose(lifecycleGeneration, operationGeneration);
+          }
         } else {
           this.renderSelfCheckCompletion(
             this.contentEl,
@@ -814,6 +848,7 @@ export class RunnerSessionHost {
     }
     this.scheduleAnswerFields();
     this.renderShortcuts();
+    if (this.getWriteStatus()?.kind !== 'writing') this.options.integrated?.surface.afterRender();
     const shouldRestoreFocus = this.focusAfterRender || this.focusWasInsideBeforeRender;
     this.focusAfterRender = false;
     this.focusWasInsideBeforeRender = false;
@@ -861,12 +896,25 @@ export class RunnerSessionHost {
     if (this.footerBtnRowEl === null) return;
     const lifecycleGeneration = this.lifecycleGeneration;
     const operationGeneration = this.operationGeneration;
+    const state = this.runner.getState();
+    const id = state.status === 'at-node' ? state.currentNodeId : state.status === 'awaiting-loop-pick' ? state.nodeId : null;
+    const question = id === null ? undefined : this.graph?.nodes.get(id);
+    const onEdit = question?.kind === 'question' && this.editRevision !== null && this.canEditProtocol()
+      ? () => this.openQuestionEditor(question) : undefined;
+    if (this.options.integrated && showSkip) {
+      const button = this.footerBtnRowEl.createEl('button', { cls: 'rp-manual-answer', attr: { type: 'button' } });
+      button.createSpan({ cls: 'rp-manual-start', text: this.options.t('integratedRunner.answer') });
+      button.createSpan({ cls: 'rp-manual-finish', text: this.options.t('integratedRunner.finish') });
+      button.addEventListener('click', () => {
+        if (this.isOperationCurrent(lifecycleGeneration, operationGeneration)) void this.manualAnswer();
+      });
+    }
     renderRunnerFooter(this.footerBtnRowEl, {
       bindClick: (element, handler) => element.addEventListener('click', (event) => {
         if (this.isOperationCurrent(lifecycleGeneration, operationGeneration)) handler(event);
       }),
     }, {
-      showBack, showSkip, showRedo,
+      showBack: showBack && !this.options.integrated, showSkip, showRedo: showRedo && !this.options.integrated, onEdit,
       onBack: () => this.navigateHistory('back'),
       onRedo: () => this.navigateHistory('redo'),
       onSkip: () => { void this.handleSkipClick(); },
@@ -874,16 +922,96 @@ export class RunnerSessionHost {
     });
   }
 
+  private parseGraph(content: string): ParseResult {
+    const parsed = this.options.protocolDocumentParser.parse(content, this.options.protocolPath);
+    if (!parsed.success) return parsed;
+    const errors = new GraphValidator({
+      snippetFileProbe: path => this.options.app.vault.getAbstractFileByPath(path) !== null,
+      snippetFolderPath: this.options.getSnippetFolderPath(),
+      t: this.options.t,
+    }).validate(parsed.graph);
+    return errors.length ? { success: false, error: errors.join('\n') } : parsed;
+  }
+
+  private canEditProtocol(): boolean {
+    const { protocolPath, protocolDocumentStore, getProtocolFolderPath, app } = this.options;
+    const root = getProtocolFolderPath?.();
+    return protocolDocumentStore.update !== undefined
+      && protocolPath.endsWith('.rp.json') && root !== undefined && !isLibraryManagedPath(protocolPath, root)
+      && this.protocolFile?.path === protocolPath && app.vault.getAbstractFileByPath(protocolPath) === this.protocolFile;
+  }
+
+  private openQuestionEditor(question: QuestionNode): void {
+    const graph = this.graph;
+    if (!graph || this.hasOpenChildModal() || !this.canEditProtocol()) return;
+    const { app, t, protocolPath, protocolDocumentStore: store, snippetService } = this.options;
+    const lifecycle = this.lifecycleGeneration;
+    const operation = this.operationGeneration;
+    const snippetFolderPath = this.options.getSnippetFolderPath();
+    const current = () => this.isRenderCurrent(lifecycle, operation) && this.questionModal === modal;
+    const modal: RunnerQuestionModal = new RunnerQuestionModal(app, {
+      graph, question, t, snippetService, snippetFolderPath,
+      save: async edit => {
+        if (!current() || !this.canEditProtocol() || !store.update) return t('runnerEdit.conflict');
+        let validated: ProtocolGraph | undefined;
+        try {
+          const saved = await store.update(protocolPath, doc => {
+            // Recheck identity, ownership and graph revision inside the per-file lock.
+            if (!current() || !this.canEditProtocol() || doc === null || questionEditRevision(doc) !== this.editRevision
+              || (edit.option?.kind === 'snippet' && snippetFolderPath !== this.options.getSnippetFolderPath())) {
+              throw new QuestionEditFailure(t('runnerEdit.conflict'));
+            }
+            const candidate = applyQuestionEdit(doc, graph, question, edit);
+            if (edit.option?.kind === 'snippet' && edit.option.target === 'folder'
+              && !(app.vault.getAbstractFileByPath(`${snippetFolderPath}/${edit.option.relativePath}`) instanceof TFolder)) {
+              throw new QuestionEditFailure(t('runnerEdit.pickSnippet'));
+            }
+            const parsed = this.parseGraph(JSON.stringify(candidate));
+            if (!parsed.success) throw new QuestionEditFailure(parsed.error);
+            validated = parsed.graph;
+            return candidate;
+          });
+          if (!current()) return null;
+          if (!validated) return t('runnerEdit.failed');
+          this.editRevision = questionEditRevision(saved);
+        } catch (error) {
+          return error instanceof QuestionEditFailure ? error.message : t('runnerEdit.failed');
+        }
+        // No restart, replay or output delta: all existing node/history identities survived.
+        this.graph = validated;
+        this.runner.setGraph(validated);
+        this.progress = new RunnerProgress(validated, this.options.startNodeId, this.progress?.percent(this.runner.getState()));
+        return null;
+      },
+      onDismiss: saved => {
+        if (!current()) return;
+        this.questionModal = null;
+        if (saved) {
+          this.focusAfterRender = true;
+          this.render();
+          this.options.onProtocolEdited?.(protocolPath);
+        } else {
+          this.focusRootIfFree();
+        }
+      },
+    });
+    this.questionModal = modal;
+    modal.open();
+  }
+
   private readRunnerConfiguration(content: string): void {
     this.selfCheckItems = [];
     this.selfCheckEnabled = false;
-    this.conclusionDraftItems = [];
+    this.conclusionBlocks = [];
     try {
       const raw = JSON.parse(content) as {
         selfCheckItems?: unknown;
         selfCheckEnabled?: unknown;
         conclusionDraftItems?: unknown;
+        conclusionDraftBlocks?: unknown;
       };
+      // A read-only session must not become editable if the library root changes later.
+      if (isProtocolDocumentV1(raw) && this.canEditProtocol()) this.editRevision = questionEditRevision(raw);
       if (Array.isArray(raw.selfCheckItems)) {
         this.selfCheckItems = raw.selfCheckItems
           .filter((item): item is string => typeof item === 'string')
@@ -891,16 +1019,11 @@ export class RunnerSessionHost {
           .filter((item) => item.length > 0);
       }
       this.selfCheckEnabled = raw.selfCheckEnabled === true;
-      if (Array.isArray(raw.conclusionDraftItems)) {
-        this.conclusionDraftItems = raw.conclusionDraftItems
-          .filter((item): item is string => typeof item === 'string')
-          .map((item) => item.trim())
-          .filter((item) => item.length > 0);
-      }
+      this.conclusionBlocks = readConclusionBlocks(raw);
     } catch {
       this.selfCheckItems = [];
       this.selfCheckEnabled = false;
-      this.conclusionDraftItems = [];
+      this.conclusionBlocks = [];
     }
   }
 
@@ -923,12 +1046,19 @@ export class RunnerSessionHost {
     this.completionTimer = null;
   }
 
+  private updateCompletionColor(done: boolean): void {
+    this.rootEl?.toggleClass('rp-integrated-complete', done);
+    // Obsidian turns aria-label into a visible hover tooltip.
+    if (done) this.rootEl?.setAttribute('aria-description', this.options.t('integratedRunner.complete'));
+    else this.rootEl?.removeAttribute('aria-description');
+  }
+
   private renderSelfCheckCompletion(
     container: HTMLElement,
     lifecycleGeneration: number,
     operationGeneration: number,
   ): void {
-    renderCompleteHeading(container);
+    if (!this.options.integrated) renderCompleteHeading(container);
     const checklist = container.createDiv({ cls: 'rp-runner-session-self-check' });
     checklist.createEl('h4', { text: this.options.t('selfCheck.title') });
     const checked = this.checkedSelfCheckItems;
@@ -943,7 +1073,9 @@ export class RunnerSessionHost {
         if (!this.isOperationCurrent(lifecycleGeneration, operationGeneration)) return;
         if (checkbox.checked) checked.add(index);
         else checked.delete(index);
-        if (checked.size === this.selfCheckItems.length && !this.hasCloseProtection()) this.options.onRequestClose();
+        const done = checked.size === this.selfCheckItems.length;
+        if (this.options.integrated) this.updateCompletionColor(done);
+        else if (done && !this.hasCloseProtection()) this.options.onRequestClose();
       });
     });
   }
@@ -962,7 +1094,8 @@ export class RunnerSessionHost {
 
   private async insertConclusionDraft(): Promise<void> {
     const draft = this.conclusionDraft;
-    if (!this.mounted || draft === null || this.draftWriting || this.output?.isBlocked()
+    if (!this.mounted || this.questionModal !== null || draft === null || this.options.integrated?.surface.answering
+      || this.draftWriting || this.output?.isBlocked()
       || this.runner.getState().status === 'awaiting-snippet-fill') return;
     const text = this.draftInsertionAttempt?.text ?? draft.getText();
     if (text.trim() === '') return;
@@ -995,14 +1128,16 @@ export class RunnerSessionHost {
           return;
         }
         if (previous === null) {
-          const cursor = editor.getCursor('head');
+          const content = this.options.integrated ? editor.getValue() : null;
+          const cursor = content === null ? editor.getCursor('head') : editor.offsetToPos(content.length);
           const offset = editor.posToOffset(cursor);
+          const gap = !content || content.endsWith('\n\n') ? '' : content.endsWith('\n') ? '\n' : '\n\n';
           const attempt = { editor, text, content: null as string | null, applied: false };
           this.draftInsertionAttempt = attempt;
-          editor.replaceRange(text, cursor);
+          editor.replaceRange(gap + text, cursor);
           attempt.applied = true;
           attempt.content = editor.getValue();
-          editor.setCursor(editor.offsetToPos(offset + text.length));
+          editor.setCursor(editor.offsetToPos(offset + gap.length + text.length));
         }
         // Obsidian debounces autosave by two seconds. Flush inside the same
         // note lock before a following Runner append can read stale disk data.
@@ -1079,6 +1214,31 @@ export class RunnerSessionHost {
     this.answerFieldsTimer = null;
     this.textareaResizes.clear();
     this.pendingAnswerFocus = null;
+  }
+
+  /** Manual text is a native edit, not a second output delta. Flush the opening
+   * first, then advance by the existing Skip path only for this exact step. */
+  private async manualAnswer(): Promise<void> {
+    const surface = this.options.integrated?.surface;
+    const life = this.lifecycleGeneration;
+    if (!surface || !this.isOperationCurrent(life, this.operationGeneration)) return;
+    if (surface.answering) { surface.finishManual(); return; }
+    if (!surface.available) { this.options.notify(this.options.t('runnerDraft.noEditor')); return; }
+    if (this.deferredOpening) {
+      await this.appendToTargetNote(null, life);
+      if (!this.isLifecycleCurrent(life) || this.getWriteStatus() || !this.canSkipCurrentQuestion(this.runner.getState())) return;
+      const active = currentActiveElement();
+      if (active && active !== document.body && !this.rootEl?.contains(active)) return;
+    }
+    const operation = this.operationGeneration;
+    surface.beginManual(() => {
+      if (!this.isOperationCurrent(life, operation)) return;
+      this.focusAfterRender = true;
+      void this.handleSkipClick();
+    }, () => {
+      if (this.isRenderCurrent(life, operation)) this.conclusionDraft?.setBusy(false);
+    });
+    if (surface.answering) this.conclusionDraft?.setBusy(true);
   }
 
   private async handleSkipClick(): Promise<void> {

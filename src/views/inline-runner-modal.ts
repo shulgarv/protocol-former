@@ -86,6 +86,8 @@ export class InlineRunnerModal {
       targetNote: this.targetNote,
       startNodeId: this.startNodeId,
       protocolDocumentStore: this.plugin.protocolDocumentStore,
+      getProtocolFolderPath: () => this.plugin.settings.protocolFolderPath,
+      onProtocolEdited: path => this.plugin.refreshProtocolEditors(path),
       protocolDocumentParser: this.plugin.protocolDocumentParser,
       snippetService: this.plugin.snippetService,
       getTextSeparator: () => this.plugin.settings.textSeparator,

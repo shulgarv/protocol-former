@@ -12,7 +12,7 @@ Protocols are authored as **`.rp.json`** files in the built-in visual protocol e
 - **Guided branching.** Question and answer nodes let the radiologist choose the clinically appropriate path without searching through long static templates.
 - **Reusable report fragments.** Snippet nodes insert prepared text from a configurable snippet folder. Markdown templates can ask for placeholders such as free text or choice, filled during protocol execution.
 - **Repeated findings.** Loop nodes support workflows such as multiple lesions, multiple nodules, repeated measurements, or several anatomical levels.
-- **Note-anchored execution.** The runner opens as a floating panel or an optional right-sidebar session bound to the active Markdown note, and appends the selected protocol output to that note.
+- **Note-anchored execution.** The runner opens below the note text, in a floating panel or in the right sidebar, and appends the selected protocol output to the bound Markdown note.
 - **Visual protocol authoring.** The protocol editor supports start, question, answer, snippet, and loop nodes connected as a graph. (Existing text-block nodes from older versions remain supported — see the compatibility note below.)
 
 ## Typical clinical workflow
@@ -64,7 +64,7 @@ Local authoring and execution work offline. To browse shared protocols, choose *
 3. Set **Snippet folder** to the vault-relative folder that contains snippet Markdown files. The default is `Snippets`.
 4. Choose the preferred text separator for accumulated report text: newline or space.
 5. Select the interface language if needed.
-6. Optionally enable **Run protocols in the right sidebar** and/or **Conclusion draft in runner**.
+6. Choose **Runner position** and optionally enable **Conclusion draft in runner**.
 
 ## Commands
 
@@ -72,7 +72,7 @@ Protocol Former adds the following commands. No command has a default global hot
 
 | Command | What it does |
 |---|---|
-| **Run protocol** | Choose a `.rp.json` file and start a session bound to the active Markdown note. The session opens in the floating panel or the right sidebar, depending on the setting. |
+| **Run protocol** | Choose a `.rp.json` file and start a session bound to the active Markdown note. The session uses the configured runner position. |
 | **Start from specific node** | Choose a protocol and a start node, then start a session from that node. Useful for testing one branch. Requires an active Markdown note. |
 | **Open protocol editor** | Choose or create a `.rp.json` file and open the visual editor. |
 | **Insert snippet** | Pick a snippet and insert it at the cursor of the active Markdown note, or append it when no editor is available. |
@@ -121,27 +121,39 @@ Only the first nine options of a step are numbered; longer lists stay reachable 
 
 Inside the snippet fill-in modal the caret starts in the first question, so no `Tab` is needed to begin typing. Each question is a single `Tab` stop: `Tab`/`Shift+Tab` move between whole questions, and the active question — including a free-text field — is outlined as the focus indicator. Inside a choice question the arrow keys move between its options and the `✎` Custom toggle, `1`–`9` toggle the numbered option without leaving the question (each pill shows its number, and digits still type themselves inside a text field), and `0` opens the Custom override and places the caret in its field. Selecting an option adds no extra stop: the next `Tab` goes straight to the next question. `Ctrl+Space` confirms from anywhere in the modal; `Shift+Enter` keeps working as a legacy alias.
 
-### Floating panel or right sidebar
+### Runner position
 
-Both presentations use the same runner and the same conclusion draft.
+Choose **Settings → Protocol Former → Runner position** for new sessions. Existing floating and sidebar preferences are preserved.
+
+- **In the note.** The current question sits below the last line in editing mode, with the draft on the right. It is not part of Markdown. Scrolling up docks the question at the bottom of the editor. You can turn off **Keep the question in place in the note**. When the editor is unavailable the question moves to the sidebar. Closing that session tab closes the integrated runner too.
 
 - **Floating panel (default).** The runner is a draggable, resizable panel over the note. Its position and size are remembered across sessions. Several sessions for different protocols or notes can be open at once.
-- **Right sidebar.** Enable **Run protocols in the right sidebar**. After you select a protocol, focus moves to the runner so you can use the number keys without clicking. Each note gets at most one sidebar runner: launching again focuses the existing session. Close it to start a new one. Switching back to a note reveals its runner without moving focus out of the editor. If the active note differs from the bound note, the runner shows a **Focus note** button.
+- **Right sidebar.** After you select a protocol, focus moves to the runner so you can use the number keys without clicking. Each note gets at most one sidebar runner: launching again focuses the existing session. Close it to start a new one. Switching back to a note reveals its runner without moving focus out of the editor. If the active note differs from the bound note, the runner shows a **Focus note** button.
 - **Button size.** In Settings → Protocol Former, set **Menu button size** and **Sidebar runner button size** separately (10–200%, default 100%). Drag the slider or enter a whole percentage and press Enter or leave the field. This does not change the floating runner or Obsidian's zoom.
+
+**Manual answers in the integrated runner.** On steps that allow skipping, `F` moves the caret to the end of the bound note. Write the answer there, then press `Ctrl+Space` to follow the normal skip path without inserting it again. `Esc` in manual mode keeps both the text and the current question. Ordinary note edits do not advance the runner. Authored free-text fields are still reachable by number or click.
+
+The focus switch command also toggles between editor and integrated runner. Use `Z` to go back without removing note text, `C` to focus the draft and `Esc` in the draft to return. Hints start hidden (`H`). At completion the background changes color and the session stays open until you close it with the X or `Esc` in the runner.
 
 Runner sessions are transient: they are not restored after Obsidian restarts, and their state is not saved in plugin settings.
 
+### Editing a question during a run
+
+Click the **pencil** at the bottom of the runner. Change the question text or add an answer or snippet button (file or folder). If the options lead to different steps, choose where to continue. In a loop, the new option returns to the current question.
+
+**Save** updates the `.rp.json` file and shows the changes immediately at the same step. Your answers, history and draft stay in the session. Back undoes a step, not a protocol edit. Do not enter patient data in the template. Installed library protocols are read-only.
+
 ## Conclusion draft
 
-The runner includes a session-only conclusion draft below the answer choices. Type a line and press **Enter** to turn it into an item. Each item occupies one line with an ellipsis if needed; hover over or focus its text field to see and edit the full text. To reorder items, use the drag handle: the horizontal line shows exactly where the item will land.
+All three modes support a session-only draft. Give the first block a heading such as `Conclusion:`, click **+ Add block** and name the second `Recommendations:`. Headings are optional; type the colon if needed. Press **Enter** to add an item. Drag the handle to move items within or across blocks. Use the arrows to reorder blocks; only empty blocks can be removed.
 
-Under **Settings → Protocol Former → Conclusion draft size**, use the slider or enter a percentage (**10–200%**, default **100%**). This scales the draft text and controls in both runner presentations without resizing the menu or the answer buttons.
+Under **Settings → Protocol Former → Conclusion draft size**, use the slider or enter a percentage (**10–200%**, default **100%**). This scales the draft text and controls in all runner modes without resizing the menu or the answer buttons.
 
-**Insert conclusion** inserts the entire draft, including uncommitted input, at the last cursor position **in the note bound to this Runner**. That note must be open in editing mode. Items are joined with newlines, without a heading or list markers. The draft remains visible after insertion; pressing the button again inserts the entire text again rather than updating an earlier insertion.
+**Insert conclusion** inserts the entire draft, including uncommitted input, **in the note bound to this runner**. That note must be open in editing mode. The integrated runner appends after a blank line; other modes insert at the last cursor position. Headings go above items. Items are joined with newlines and blocks with a blank line. Empty blocks are omitted. The draft remains visible after insertion; pressing the button again inserts the entire text again rather than updating an earlier insertion.
 
 Protocol navigation, Back and Redo leave the draft unchanged. Uninserted text prevents automatic close on protocol or self-check completion. Closing through the Runner button, Escape outside a text field, the tab X or middle-click asks before discarding uninserted text. The native tab gesture guard depends on Obsidian's UI; command/menu closes, plugin unload and application exit are not intercepted.
 
-A protocol can provide a **conclusion draft preset**. Open the protocol in the Protocol Editor, click the pencil button in the floating toolbar, and enter one item per line. Those items appear in the draft as soon as a Runner session for that protocol starts and are stored in the `.rp.json` file. An untouched preset is treated as the starting template: it does not block completion and does not trigger the discard confirmation. Any edit after startup makes the draft uninserted again.
+A protocol can provide a **conclusion draft preset**. Open the protocol in the Protocol Editor, click the pencil button in the floating toolbar, and set up headings and items (one per line). Blocks may start empty. Older presets open as one block without a heading. The blocks appear in the draft as soon as a Runner session for that protocol starts and are stored in the `.rp.json` file. An untouched preset is treated as the starting template: it does not block completion and does not trigger the discard confirmation. Any edit after startup makes the draft uninserted again.
 
 The session draft itself exists **only for the current run**. It is not saved in protocol files or settings and does not survive a restart. The feature is enabled by default; the **Conclusion draft in runner** setting applies to new runs.
 
@@ -166,7 +178,7 @@ Notes and limits:
 
 ## Self-check
 
-A protocol can define a completion checklist. In the protocol editor, open the checklist button in the floating toolbar to enable the self-check and add items. After the final question, the runner shows the checklist instead of closing immediately. The runner closes when every item is checked — unless the conclusion draft still has uninserted text.
+A protocol can define a completion checklist. In the protocol editor, open the checklist button in the floating toolbar to enable the self-check and add items. After the final question, the runner shows the checklist instead of closing immediately. The floating and sidebar runners close when every item is checked unless the draft still has uninserted text. The integrated runner stays open.
 
 ## Community library
 

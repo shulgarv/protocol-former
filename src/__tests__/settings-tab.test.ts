@@ -45,13 +45,6 @@ describe('Settings defaults (RUN-07)', () => {
     expect(phrases.length).toBeGreaterThan(0);
     expect(countInvalidPhrases(phrases)).toBe(0);
   });
-
-  it('SettingsTab has display method (stub check)', async () => {
-    // Full settings tab test requires Obsidian environment — manual only.
-    // This stub verifies the class is importable and has the display method.
-    const { RadiProtocolSettingsTab } = await import('../settings');
-    expect(typeof RadiProtocolSettingsTab.prototype.display).toBe('function');
-  });
 });
 
 function makePlugin(settings: Partial<RadiProtocolSettings> = {}) {
@@ -145,7 +138,7 @@ function openPhrasesPage(settings: Partial<RadiProtocolSettings> = {}) {
 describe('Settings accessible control names', () => {
   const messages = { en, ru };
   const toggleKeys = [
-    'useSidebarRunner', 'enableRunnerDraft', 'runnerKeyHints',
+    'integratedFollow', 'enableRunnerDraft', 'runnerKeyHints',
     'textExpansionEnabled', 'textExpansionInEditor',
   ] as const;
 
@@ -154,7 +147,7 @@ describe('Settings accessible control names', () => {
     expect(__getMockToggleComponents().map(toggle => toggle.toggleEl.getAttribute('aria-label')))
       .toEqual(toggleKeys.map(key => settings[key]));
     expect(__getMockDropdownComponents().map(drop => drop.selectEl.getAttribute('aria-label')))
-      .toEqual([settings.languageLabel, settings.textSeparator]);
+      .toEqual([settings.languageLabel, settings.textSeparator, settings.runnerPresentation]);
   }
 
   function renderLocalized(locale: 'en' | 'ru') {
@@ -282,28 +275,19 @@ describe('Settings menu visibility', () => {
   });
 });
 
-describe('Settings sidebar runner toggle', () => {
-  it.each([false, true])(
-    'renders the persisted initial value %s',
-    (useSidebarRunner) => {
-      const { toggleComponents } = renderSettings({ useSidebarRunner });
-
-      // sidebar, conclusion draft, hint row, expansion enabled, expansion-in-editor
-      expect(toggleComponents).toHaveLength(5);
-      expect(toggleComponents[0]!.value).toBe(useSidebarRunner);
-    },
-  );
-
-  it('persists toggle changes through saveSettings', async () => {
+describe('Runner presentation', () => {
+  it('selects integrated, sidebar and floating independently of the follow preference', async () => {
     const { plugin, toggleComponents } = renderSettings({ useSidebarRunner: false });
-
-    await toggleComponents[0]!.trigger(true);
-    expect(plugin.settings.useSidebarRunner).toBe(true);
-    expect(plugin.saveSettingsCalls).toBe(1);
-
+    const selector = __getMockDropdownComponents()[2]!;
+    for (const mode of ['integrated', 'sidebar', 'floating']) {
+      await selector.trigger(mode);
+      expect(plugin.settings.runnerPresentation).toBe(mode);
+      expect(plugin.settings.useSidebarRunner).toBe(mode !== 'floating');
+    }
+    expect(toggleComponents[0]!.value).toBe(true);
     await toggleComponents[0]!.trigger(false);
-    expect(plugin.settings.useSidebarRunner).toBe(false);
-    expect(plugin.saveSettingsCalls).toBe(2);
+    expect(plugin.settings.integratedRunnerFollow).toBe(false);
+    expect(plugin.saveSettingsCalls).toBe(4);
   });
 });
 

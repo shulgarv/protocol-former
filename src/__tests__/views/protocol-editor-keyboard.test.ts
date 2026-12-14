@@ -677,7 +677,7 @@ describe('ProtocolEditorView: floating action button aria-labels', () => {
     expect(draftBtn._attrs['aria-label']).toBe('Conclusion draft preset');
   });
 
-  it('conclusion draft modal persists one trimmed item per line and closes on Save', async () => {
+  it.each([false, true])('conclusion draft modal saves trimmed lines and named empty blocks (structured: %s)', async structured => {
     const { view } = createShellView();
     const doc = (view as any).doc as ProtocolDocumentV1;
     const updates: ProtocolDocumentV1[] = [];
@@ -700,6 +700,17 @@ describe('ProtocolEditorView: floating action button aria-labels', () => {
       expect(textarea).toBeDefined();
       textarea.value = '  Alpha  \n\n Beta ';
       for (const handler of textarea._listeners.get('input') ?? []) handler({});
+      if (structured) {
+        const add = findAllByClass(backdrop, 'rp-draft-add-block')[0]!;
+        for (const handler of add._listeners.get('click') ?? []) handler({});
+        const titles = findAllByClass(backdrop, 'rp-draft-sections')[0]!.children
+          .map(section => findAllByClass(section, 'rp-draft-title')[0]!);
+        expect(titles).toHaveLength(2);
+        titles.forEach((title, index) => {
+          title.value = index ? 'Next:' : 'Result:';
+          for (const handler of title._listeners.get('input') ?? []) handler({});
+        });
+      }
 
       const saveBtn = findAllByTag(backdrop, 'button').find((b) => b._text === 'Save')!;
       for (const handler of saveBtn._listeners.get('click') ?? []) handler({});
@@ -708,8 +719,16 @@ describe('ProtocolEditorView: floating action button aria-labels', () => {
       await Promise.resolve();
 
       expect(updates).toHaveLength(1);
-      expect(updates[0]!.conclusionDraftItems).toEqual(['Alpha', 'Beta']);
-      expect((view as any).doc.conclusionDraftItems).toEqual(['Alpha', 'Beta']);
+      if (structured) {
+        expect(updates[0]!.conclusionDraftBlocks).toEqual([
+          { title: 'Result:', items: ['Alpha', 'Beta'] }, { title: 'Next:', items: [] },
+        ]);
+        expect(updates[0]!.conclusionDraftItems).toBeUndefined();
+        expect((view as any).doc.conclusionDraftBlocks).toEqual(updates[0]!.conclusionDraftBlocks);
+      } else {
+        expect(updates[0]!.conclusionDraftItems).toEqual(['Alpha', 'Beta']);
+        expect((view as any).doc.conclusionDraftItems).toEqual(['Alpha', 'Beta']);
+      }
       expect(backdrop.isConnected).toBe(false);
     } finally {
       (globalThis as any).document = savedDocument;

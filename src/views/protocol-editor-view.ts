@@ -3,6 +3,8 @@ import { ItemView, Menu, Notice, TFile, WorkspaceLeaf, setIcon } from 'obsidian'
 import { isLibraryManagedPath } from '../library/library-paths';
 import type RadiProtocolPlugin from '../main';
 import type { ProtocolDocumentV1, ProtocolEdgeRecord, ProtocolNodeRecord } from '../protocol/protocol-document';
+import { conclusionPresetFields, readConclusionBlocks } from '../protocol/conclusion-blocks';
+import { createBlockHeading } from './conclusion-block-heading';
 import type { RPNodeKind } from '../graph/graph-model';
 import { SnippetTreePicker, type SnippetTreePickerResult } from './snippet-tree-picker';
 import { mountOptionOrderChips, type OptionOrderChipItem } from './option-order-chip-editor';
@@ -36,6 +38,9 @@ import {
   type Size,
 } from './protocol-editor/geometry';
 import { ProtocolEditorMinimap } from './protocol-editor/minimap';
+import { appendEdgeIdToOptionOrder, createEditorNode, edgeUid, NODE_KIND_DEFAULTS } from './protocol-editor/node-creation';
+
+export { appendEdgeIdToOptionOrder };
 
 export const PROTOCOL_EDITOR_VIEW_TYPE = 'radiprotocol-protocol-editor';
 
@@ -74,13 +79,6 @@ export function createModalBackdropCloseGuard(backdrop: HTMLElement): {
 let nextConclusionDraftFieldId = 0;
 let nextNodeEditorDialogId = 0;
 
-interface NodeKindDefault {
-  kind: RPNodeKind | null;
-  fields: Record<string, unknown>;
-  text?: string;
-  color?: string;
-}
-
 interface ConnectionDragState {
   fromNodeId: string;
   startX: number;
@@ -113,14 +111,6 @@ function measuredPortAnchor(nodeEl: HTMLElement, side: PortSide): Point {
 function protocolEditorLayoutDirectionFromDocument(doc: ProtocolDocumentV1): LayoutDirection {
   return doc.layoutDirection === 'TB' ? 'TB' : 'LR';
 }
-
-const NODE_KIND_DEFAULTS: Record<string, NodeKindDefault> = {
-  start: { kind: 'start', fields: {}, color: 'rgba(76, 175, 80, 0.28)' },
-  question: { kind: 'question', fields: { questionText: '' }, color: 'rgba(33, 150, 243, 0.24)' },
-  answer: { kind: 'answer', fields: { answerText: '', freeText: false }, color: 'rgba(255, 193, 7, 0.28)' },
-  'text-block': { kind: 'text-block', fields: { content: '' }, color: 'rgba(255, 235, 59, 0.24)' },
-  snippet: { kind: 'snippet', fields: {}, color: 'rgba(156, 39, 176, 0.24)' },
-};
 
 const EDITABLE_NODE_KINDS: RPNodeKind[] = ['start', 'question', 'answer', 'snippet'];
 
@@ -269,38 +259,6 @@ function orderItemsByOptionOrder<T extends { id: string }>(items: T[], optionOrd
   return ordered;
 }
 
-// FR-6: when a new outgoing edge is appended to a question that already has an
-// authored `fields.optionOrder`, append the new edge id to the end of that list
-// inside the same `protocolDocumentStore.update` mutator that appends the edge
-// (atomic — one WriteMutex-protected write). No-op when the source is not a
-// question or has no array optionOrder. Returns a new nodes array; the source
-// node is shallow-copied with an updated `fields` object so unrelated metadata
-// is preserved by the `{ ...n.fields }` spread. Exported for unit testing.
-export function appendEdgeIdToOptionOrder(
-  nodes: ProtocolNodeRecord[],
-  sourceNodeId: string,
-  edgeId: string,
-): ProtocolNodeRecord[] {
-  return nodes.map((n) => {
-    if (n.id !== sourceNodeId || n.kind !== 'question') return n;
-    const existingOrder = n.fields['optionOrder'];
-    if (!Array.isArray(existingOrder)) return n;
-    return {
-      ...n,
-      fields: { ...n.fields, optionOrder: [...existingOrder, edgeId] },
-    };
-  });
-}
-
-/* Phase 4D/4E — generate unique IDs */
-function nodeUid(): string {
-  return `node-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-}
-
-function edgeUid(): string {
-  return `edge-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-}
-
 export function canCreateProtocolEditorEdge(
   edges: Pick<ProtocolEdgeRecord, 'fromNodeId' | 'toNodeId'>[],
   fromNodeId: string,
@@ -380,6 +338,11 @@ export class ProtocolEditorView extends ItemView {
     this.liveNodeGeometryById.clear();
     document.body.removeClass('rp-protocol-editor-drag-active');
     document.body.removeClass('rp-protocol-editor-resize-active');
+  }
+
+  refreshIfOpen(path: string): void {
+    const lease = this.documentOwner.capture();
+    if (lease?.path === path) void this.loadProtocol(path, lease);
   }
 
   async loadProtocol(protocolPath: string, refreshLease?: EditorDocumentLease): Promise<void> {
@@ -517,22 +480,8 @@ export class ProtocolEditorView extends ItemView {
   }
 
   private createProtocolEditorNode(kind: RPNodeKind | null, x: number, y: number): ProtocolNodeRecord {
-    const defaults = (kind !== null && NODE_KIND_DEFAULTS[kind])
-      ? NODE_KIND_DEFAULTS[kind]
-      : { kind: null as RPNodeKind | null, fields: {} };
-
-    const text = defaults.text ?? (kind !== null && kind !== 'start' ? this.plugin.i18n.t(`protocolEditor.defaultNodeText.${kind}`) : undefined);
-    return {
-      id: nodeUid(),
-      kind: defaults.kind,
-      x: Math.round(x),
-      y: Math.round(y),
-      width: DEFAULT_NODE_WIDTH,
-      height: DEFAULT_NODE_HEIGHT,
-      color: defaults.color ?? defaultColorForProtocolEditorNodeKind(defaults.kind),
-      text,
-      fields: { ...defaults.fields },
-    };
+    const text = kind !== null && kind !== 'start' ? this.plugin.i18n.t(`protocolEditor.defaultNodeText.${kind}`) : undefined;
+    return createEditorNode(kind, x, y, text);
   }
 
   private setNodeKindPickerBusy(modalEl: HTMLElement, busy: boolean): void {
@@ -1291,14 +1240,9 @@ export class ProtocolEditorView extends ItemView {
     });
   }
 
-  /**
-   * Author the per-protocol conclusion-draft preset. One non-empty line becomes
-   * one editable Runner draft item; the Runner seeds its draft panel from this
-   * array when a session starts. Persistence is debounced while typing and
-   * flushed on Save/close so a long draft does not write on every keystroke.
-   */
+  /** Edit the protocol template only, never a running session's report. */
   private openConclusionDraftModal(): void {
-    if (this.doc === null || this.protocolPath === null) return;
+    if (this.doc === null || this.protocolPath === null || this.libraryReadOnly) return;
     const owner = this.documentOwner.capture();
     if (owner === null) return;
     const t = this.plugin.i18n.t.bind(this.plugin.i18n);
@@ -1310,40 +1254,25 @@ export class ProtocolEditorView extends ItemView {
       cls: 'rp-protocol-editor-modal-help',
       text: t('protocolEditor.conclusionDraftHelp'),
     });
-    const field = body.createDiv({ cls: 'rp-protocol-editor-modal-field' });
-    const textareaId = `rp-conclusion-draft-items-${++nextConclusionDraftFieldId}`;
-    field.createEl('label', {
-      text: t('protocolEditor.conclusionDraftLabel'),
-      attr: { for: textareaId },
-    });
-    const textarea = field.createEl('textarea', {
-      attr: {
-        id: textareaId,
-        rows: '6',
-        placeholder: t('protocolEditor.conclusionDraftPlaceholder'),
-      },
-    });
-    textarea.value = (this.doc.conclusionDraftItems ?? []).join('\n');
-
+    const fields = body.createDiv({ cls: 'rp-draft-sections' });
+    const blocks = readConclusionBlocks(this.doc).map(b => ({ title: b.title, text: b.items.join('\n') }));
     let saveTimer: ReturnType<typeof globalThis.setTimeout> | null = null;
-    const readItems = (): string[] => textarea.value
-      .split(/\r?\n/)
-      .map((line) => line.trim())
-      .filter((line) => line.length > 0);
     const persist = async (): Promise<void> => {
       if (!this.documentOwner.isCurrent(owner) || this.libraryReadOnly) return;
-      const items = readItems();
+      const preset = conclusionPresetFields(blocks.map(b => ({
+        title: b.title.trim(), items: b.text.split(/\r?\n/).map(line => line.trim()).filter(Boolean),
+      })));
       const updated = await this.documentOwner.update(owner, (existing) => {
         if (existing === null) protocolMissingFileError();
         return {
           ...existing,
-          conclusionDraftItems: items.length > 0 ? items : undefined,
+          ...preset,
           updatedAt: new Date().toISOString(),
         };
       });
       if (updated === null || !this.documentOwner.isCurrent(owner)) return;
       if (this.doc !== null) {
-        this.doc = { ...this.doc, conclusionDraftItems: items.length > 0 ? items : undefined };
+        this.doc = { ...this.doc, ...preset };
       }
     };
     const reportSaveFailure = (error: unknown): void => {
@@ -1357,12 +1286,44 @@ export class ProtocolEditorView extends ItemView {
       }
       await persist();
     };
-    textarea.addEventListener('input', () => {
+    const changed = () => {
       if (saveTimer !== null) globalThis.clearTimeout(saveTimer);
       saveTimer = globalThis.setTimeout(() => {
         saveTimer = null;
         void persist().catch(reportSaveFailure);
       }, 400);
+    };
+    const renderBlocks = (focus?: number) => {
+      fields.empty();
+      blocks.forEach((block, index) => {
+        const field = fields.createDiv({ cls: 'rp-protocol-editor-modal-field' });
+        const heading = createBlockHeading(field, t, block.title, index, blocks.length,
+          () => { block.title = heading.input.value; changed(); }, target => {
+            blocks.splice(index, 1);
+            if (target !== null) blocks.splice(target, 0, block);
+            renderBlocks(target ?? 0);
+            changed();
+          });
+        const id = `rp-conclusion-draft-items-${++nextConclusionDraftFieldId}`;
+        field.createEl('label', { text: t('protocolEditor.conclusionDraftLabel'), attr: { for: id } });
+        const textarea = field.createEl('textarea', {
+          attr: { id, rows: '3', placeholder: t('protocolEditor.conclusionDraftPlaceholder') },
+        });
+        textarea.value = block.text;
+        if (heading.remove) heading.remove.disabled = Boolean(block.text.trim());
+        textarea.addEventListener('input', () => {
+          block.text = textarea.value;
+          if (heading.remove) heading.remove.disabled = Boolean(block.text.trim());
+          changed();
+        });
+        if (focus === index) heading.input.focus();
+      });
+    };
+    renderBlocks();
+    body.createEl('button', { text: t('runnerDraft.addBlock'), cls: 'rp-draft-add-block' }).addEventListener('click', () => {
+      blocks.push({ title: '', text: '' });
+      renderBlocks(blocks.length - 1);
+      changed();
     });
 
     const closeModal = this.documentOwner.own(owner, () => {

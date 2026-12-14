@@ -9,6 +9,7 @@ interface RunnerFooterOptions {
   onSkip?: () => void;
   showRedo?: boolean;
   onRedo?: () => void;
+  onEdit?: () => void;
   /** Translation function for aria-labels. Defaults to English. */
   t?: Translator;
 }
@@ -24,7 +25,7 @@ export function renderRunnerFooter(
   host: RunnerFooterHost,
   options: RunnerFooterOptions,
 ): void {
-  if (!options.showBack && options.showSkip !== true && options.showRedo !== true) return;
+  if (!options.showBack && options.showSkip !== true && options.showRedo !== true && !options.onEdit) return;
 
   const t = options.t ?? fallbackT;
   const footerRow = zone.createDiv({ cls: 'rp-runner-footer-row' });
@@ -41,6 +42,14 @@ export function renderRunnerFooter(
     });
   }
 
+  if (options.onEdit) {
+    const edit = createButton(footerRow, {
+      cls: 'rp-edit-question-btn rp-runner-icon-btn',
+      attr: { 'aria-label': t('runnerEdit.title') },
+    });
+    setIcon(edit, 'pencil');
+    host.bindClick(edit, options.onEdit);
+  }
   if (options.showBack) {
     addButton('rp-step-back-btn', 'arrow-left', t('protocolRunner.stepBack'), options.onBack);
   }

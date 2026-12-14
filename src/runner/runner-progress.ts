@@ -2,14 +2,19 @@ import type { ProtocolGraph } from '../graph/graph-model';
 import { shortestDistances } from '../graph/shortest-distances';
 import type { RunnerState } from './runner-state';
 
-/** A session walks a fixed graph. Only completion, not the furthest node, earns 100%. */
+/** Only completion, not the furthest node, earns 100%. */
 export class RunnerProgress {
   private readonly baseline: number;
   private readonly distances: ReadonlyMap<string, number>;
   private readonly maxDistance: number;
-  private watermark = 0;
+  private watermark: number;
 
-  constructor(graph: Pick<ProtocolGraph, 'adjacency' | 'startNodeId'>, startNodeId = graph.startNodeId) {
+  constructor(
+    graph: Pick<ProtocolGraph, 'adjacency' | 'startNodeId'>,
+    startNodeId = graph.startNodeId,
+    watermark = 0,
+  ) {
+    this.watermark = watermark;
     const session = shortestDistances(graph.adjacency, startNodeId);
     this.distances = session.distances;
     this.maxDistance = Math.max(1, session.maxDistance);

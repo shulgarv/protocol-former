@@ -106,7 +106,7 @@ export default tseslint.config(
       'eslint.config.mjs',
       'esbuild.config.mjs',
       'version-bump.mjs',
-      'vitest.config.ts',
+      'vitest.config.mts',
       'stylelint.config.mjs',
       'scripts/**/*.mjs',
     ],

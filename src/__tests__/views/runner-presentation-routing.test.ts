@@ -324,6 +324,17 @@ describe('floating runner presentation routing', () => {
 });
 
 describe('sidebar runner presentation routing', () => {
+  it('uses the transient bound-note registry for the integrated shell without durable session data', async () => {
+    const leaf = makeSidebarLeaf();
+    const { plugin } = makePlugin({ runnerPresentation: 'integrated', useSidebarRunner: false }, [leaf]);
+    const context = launch();
+    await plugin.openRunnerSession(context);
+    await plugin.openRunnerSession(context);
+    expect(leaf.leaf.view.initialize).toHaveBeenCalledExactlyOnceWith({ ...context, integrated: true });
+    expect(plugin.getSidebarRunnerNotePaths()).toEqual([context.targetNote.path]);
+    expect(floatingInstances).toHaveLength(0);
+  });
+
   it('dedupes a relaunch for the same note by revealing the existing runner leaf', async () => {
     const leaf = makeSidebarLeaf();
     const { plugin, workspace } = makePlugin(

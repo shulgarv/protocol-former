@@ -110,18 +110,6 @@ function mdTemplateFile(name: string, body: string, placeholders: MdTemplateSnip
 // ---------------------------------------------------------------------------
 
 describe('SnippetService API surface (Phase 32 D-03)', () => {
-  it('exposes listFolder / load / save / delete / exists / searchSnippets / resolveSnippet', () => {
-    const { vault } = makeVault();
-    const svc = new SnippetService(makeSnippetServiceApp(vault) as never, settings);
-    expect(typeof svc.listFolder).toBe('function');
-    expect(typeof svc.load).toBe('function');
-    expect(typeof svc.save).toBe('function');
-    expect(typeof svc.delete).toBe('function');
-    expect(typeof svc.exists).toBe('function');
-    expect(typeof svc.searchSnippets).toBe('function');
-    expect(typeof svc.resolveSnippet).toBe('function');
-  });
-
   it('does NOT expose removed legacy list() method', () => {
     const { vault } = makeVault();
     const svc = new SnippetService(makeSnippetServiceApp(vault) as never, settings);

@@ -1,171 +1,60 @@
-// src/__tests__/runner/protocol-runner-redo.test.ts
-// Tests for the undo/redo stack: canRedo, redo(), forward-action clears redo.
-
-import { describe, it, expect } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { ProtocolRunner } from '../../runner/protocol-runner';
-import { branchingGraph, linearGraph } from '../fixtures/protocol-document-fixtures';
+import { branchingGraph, linearGraph, snippetNodeWithExitGraph } from '../fixtures/protocol-document-fixtures';
 
 describe('ProtocolRunner — redo', () => {
-  it('canRedo is false after start() (no undo yet)', () => {
+  it('starts without redo history and ignores redo on an empty stack', () => {
     const runner = new ProtocolRunner();
     runner.start(linearGraph());
-    const state = runner.getState();
-    if (state.status !== 'at-node') return;
-    expect(state.canRedo).toBe(false);
-  });
-
-  it('canRedo becomes true after stepBack(); redo() restores state and clears canRedo', () => {
-    const runner = new ProtocolRunner();
-    const graph = branchingGraph();
-    runner.start(graph);
-
-    let state = runner.getState();
-    if (state.status !== 'at-node') return;
-    expect(state.canRedo).toBe(false);
-
-    // Choose an answer to push an undo entry
-    const neighbors = graph.adjacency.get(state.currentNodeId) ?? [];
-    const firstNeighbor = graph.nodes.get(neighbors[0]!);
-    if (firstNeighbor?.kind !== 'answer') return;
-    runner.chooseAnswer(firstNeighbor.id);
-
-    state = runner.getState();
-    if (state.status !== 'at-node') return;
-    expect(state.canStepBack).toBe(true);
-    expect(state.canRedo).toBe(false);
-
-    // Step back
-    runner.stepBack();
-    state = runner.getState();
-    if (state.status !== 'at-node') return;
-    expect(state.canStepBack).toBe(false);
-    expect(state.canRedo).toBe(true);
-
-    // Redo
+    const initial = runner.getState();
+    expect(initial).toMatchObject({ status: 'at-node', canRedo: false });
     runner.redo();
-    state = runner.getState();
-    if (state.status !== 'at-node') return;
-    expect(state.canRedo).toBe(false);
-    expect(state.currentNodeId).toBe(firstNeighbor.id);
-    expect(state.canStepBack).toBe(true);
+    expect(runner.getState()).toEqual(initial);
   });
 
-  it('redo() is a no-op when canRedo is false (redoStack empty)', () => {
+  it('restores the picker, accumulated text and undo entry across repeated undo/redo cycles', async () => {
+    const runner = new ProtocolRunner();
+    runner.start(snippetNodeWithExitGraph());
+    expect(runner.chooseAnswer('n-a1')).toBe(true);
+    const picker = runner.getState();
+    expect(picker).toMatchObject({
+      status: 'awaiting-snippet-pick', nodeId: 'n-snippet1', accumulatedText: 'A1', canStepBack: true, canRedo: false,
+    });
+
+    for (let cycle = 0; cycle < 2; cycle++) {
+      runner.stepBack();
+      expect(runner.getState()).toMatchObject({
+        status: 'at-node', currentNodeId: 'n-q1', accumulatedText: '', canStepBack: false, canRedo: true,
+      });
+      runner.redo();
+      expect(runner.getState()).toEqual(picker);
+      await Promise.resolve(); // Release the same-tick stepBack guard before the next action.
+    }
+  });
+
+  it('discards the previous terminal answer when a different branch is chosen after undo', () => {
     const runner = new ProtocolRunner();
     runner.start(branchingGraph());
-    const stateBefore = runner.getState();
-    if (stateBefore.status !== 'at-node') return;
-    expect(stateBefore.canRedo).toBe(false);
-
-    runner.redo(); // should be a no-op
-    const stateAfter = runner.getState();
-    if (stateAfter.status !== 'at-node') return;
-    expect(stateAfter.currentNodeId).toBe(stateBefore.currentNodeId);
-  });
-
-  it('forward action after stepBack() clears redoStack (canRedo → false)', () => {
-    const runner = new ProtocolRunner();
-    const graph = branchingGraph();
-    runner.start(graph);
-
-    let state = runner.getState();
-    if (state.status !== 'at-node') return;
-    const q1Id = state.currentNodeId;
-
-    // Choose first answer
-    const neighbors = graph.adjacency.get(q1Id) ?? [];
-    const firstAnswer = graph.nodes.get(neighbors[0]!);
-    if (firstAnswer?.kind !== 'answer') return;
-    runner.chooseAnswer(firstAnswer.id);
-
-    state = runner.getState();
-    if (state.status !== 'at-node') return;
-    expect(state.canStepBack).toBe(true);
-
-    // Step back
+    expect(runner.chooseAnswer('n-a1')).toBe(true);
+    expect(runner.getState()).toEqual({ status: 'complete', finalText: 'A1' });
     runner.stepBack();
-    state = runner.getState();
-    if (state.status !== 'at-node') return;
-    expect(state.canRedo).toBe(true);
+    expect(runner.getState()).toMatchObject({ status: 'at-node', currentNodeId: 'n-q1', canRedo: true });
 
-    // Choose a different forward action — should clear redo
-    const secondAnswer = graph.nodes.get(neighbors[1]!);
-    if (secondAnswer?.kind === 'answer') {
-      runner.chooseAnswer(secondAnswer.id);
-    } else {
-      // If no second answer, use skip
-      runner.skip();
-    }
-
-    state = runner.getState();
-    // After a forward action, redo should be cleared
-    if (state.status === 'at-node') {
-      expect(state.canRedo).toBe(false);
-    }
-  });
-
-  it('multiple stepBack/redo cycles preserve state', () => {
-    const runner = new ProtocolRunner();
-    const graph = branchingGraph();
-    runner.start(graph);
-
-    let state = runner.getState();
-    if (state.status !== 'at-node') return;
-    const q1Id = state.currentNodeId;
-
-    // Choose first answer to advance
-    const neighbors = graph.adjacency.get(q1Id) ?? [];
-    const firstAnswer = graph.nodes.get(neighbors[0]!);
-    if (firstAnswer?.kind !== 'answer') return;
-    runner.chooseAnswer(firstAnswer.id);
-
-    // Step back → redo → step back → redo
-    runner.stepBack();
-    state = runner.getState();
-    if (state.status !== 'at-node') return;
-    expect(state.canRedo).toBe(true);
-
+    expect(runner.chooseAnswer('n-a2')).toBe(true);
+    expect(runner.getState()).toEqual({ status: 'complete', finalText: 'A2' });
     runner.redo();
-    state = runner.getState();
-    if (state.status !== 'at-node') return;
-    expect(state.canRedo).toBe(false);
-
-    runner.stepBack();
-    state = runner.getState();
-    if (state.status !== 'at-node') return;
-    expect(state.canRedo).toBe(true);
-
-    runner.redo();
-    state = runner.getState();
-    if (state.status !== 'at-node') return;
-    expect(state.canRedo).toBe(false);
-    // Should be back at the same node after redo
-    expect(state.currentNodeId).toBe(firstAnswer.id);
+    expect(runner.getState()).toEqual({ status: 'complete', finalText: 'A2' });
   });
 
-  it('start() clears redoStack', () => {
+  it('clears redo history when restarting a session', () => {
     const runner = new ProtocolRunner();
     const graph = branchingGraph();
     runner.start(graph);
-
-    let state = runner.getState();
-    if (state.status !== 'at-node') return;
-    const q1Id = state.currentNodeId;
-
-    const neighbors = graph.adjacency.get(q1Id) ?? [];
-    const firstAnswer = graph.nodes.get(neighbors[0]!);
-    if (firstAnswer?.kind !== 'answer') return;
-    runner.chooseAnswer(firstAnswer.id);
-
+    expect(runner.chooseAnswer('n-a1')).toBe(true);
     runner.stepBack();
-    state = runner.getState();
-    if (state.status !== 'at-node') return;
-    expect(state.canRedo).toBe(true);
+    expect(runner.getState()).toMatchObject({ status: 'at-node', canRedo: true });
 
-    // restart
     runner.start(graph);
-    state = runner.getState();
-    if (state.status !== 'at-node') return;
-    expect(state.canRedo).toBe(false);
+    expect(runner.getState()).toMatchObject({ status: 'at-node', currentNodeId: 'n-q1', canRedo: false });
   });
 });

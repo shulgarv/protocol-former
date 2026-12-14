@@ -9,6 +9,7 @@
 // - Map cleanly to runtime ProtocolGraph without loss.
 
 import type { RPNodeKind } from '../graph/graph-model';
+import type { ConclusionBlock } from './conclusion-blocks';
 
 /** Canonical schema identifier for Protocol Former JSON files. */
 export const PROTOCOL_SCHEMA = 'radiprotocol.protocol' as const;
@@ -53,6 +54,8 @@ export interface ProtocolDocumentV1 {
    * Empty or absent = the draft starts blank.
    */
   conclusionDraftItems?: string[];
+  /** Optional ordered sections, including empty named sections. Supersedes the flat preset. */
+  conclusionDraftBlocks?: ConclusionBlock[];
   /** Optional viewport state for visual editor persistence. */
   viewport?: {
     x: number;
@@ -128,7 +131,7 @@ export interface ProtocolEdgeRecord {
  * green Start node and never trip the `noStartNode` validation error. The
  * seeded node uses the editor's default Start dimensions (200×80) and color
  * (rgba(76, 175, 80, 0.28)) — see NODE_KIND_DEFAULTS['start'] in
- * src/views/protocol-editor-view.ts. The values are inlined here with a cross
+ * src/views/protocol-editor/node-creation.ts. The values are inlined here with a cross
  * reference comment rather than imported from the views layer, to preserve the
  * protocol → views dependency direction (lower layers never import views).
  *
@@ -157,7 +160,7 @@ export function createEmptyProtocolDocument(
         y: 0,
         width: 200,
         height: 80,
-        // Matches NODE_KIND_DEFAULTS['start'].color in protocol-editor-view.ts.
+        // Matches NODE_KIND_DEFAULTS['start'].color in node-creation.ts.
         color: 'rgba(76, 175, 80, 0.28)',
         fields: {},
       },

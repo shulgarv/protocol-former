@@ -1,12 +1,3 @@
-// Phase 34 Plan 00 — Wave 0 contract stub.
-// Plan 02 MUST replace every remaining `it.todo` below with a real `it`
-// test covering the enumerated scenario. Plan 05's verification asserts
-// zero `it.todo` remain in this file before the phase can be marked
-// complete.
-//
-// Plan 01 populated the «context menu Move to…» describe block with real
-// tests for `openMovePicker` (file + folder branches), folder-exclusion on
-// the picker input, and expand-state prefix rewrite after folder move.
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 
 // --- Browser globals stub (identical shape to snippet-tree-view.test.ts) --

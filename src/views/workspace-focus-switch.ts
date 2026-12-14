@@ -48,6 +48,8 @@ export class WorkspaceFocusSwitch {
       transfer = async () => {
         this.remember(source);
         const runner = this.findRunner(file);
+        if (runner?.view instanceof SidebarRunnerView && runner.view.boundNote === file && !runner.view.isClosed
+          && runner.view.toggleIntegratedFocus(source)) return;
         const leaf = runner?.view instanceof SidebarRunnerView && runner.view.boundNote === file && !runner.view.isClosed
           ? runner : await this.findMenu();
         if (leaf === null || !canContinue(leaf.view)) return;

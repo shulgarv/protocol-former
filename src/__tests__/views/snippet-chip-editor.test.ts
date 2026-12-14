@@ -1,17 +1,3 @@
-// src/__tests__/views/snippet-chip-editor.test.ts
-// Phase 52 Plan 01 RED — narrowing probes for the two-type union + SC 2
-// options-list regression guard.
-//
-// Mix of RED and GREEN tests:
-//   - A1 (Phase 52 RED): mini-form type-select has only 2 options ('free-text', 'choice')
-//   - A2 (SC 2 GREEN):   options-list add/edit/remove roundtrip works on current code
-//                        (RESEARCH.md: D-08 bug "not reproducible"; this is the
-//                        functional regression guard).
-//   - A3 (Phase 52 RED): expanded-chip type-select has only 2 options
-//   - A4 (Phase 52 RED): expanded-chip uses `ph.separator` not `ph.joinSeparator`,
-//                        label reads "Разделитель" (or Phase-52-locked copy).
-//   - A5 (Phase 52 RED): PH_COLOR probe via rendered border-left-color on a chip
-
 import { describe, it, expect, vi } from 'vitest';
 
 // ───── MockEl infra (trimmed variant of snippet-fill-in-modal.test.ts) ────
@@ -275,6 +261,52 @@ function makeDraft(placeholders: MdTemplateSnippet['placeholders'] = []): MdTemp
   };
 }
 
+describe('snippet-chip-editor drag and drop', () => {
+  function renderChips() {
+    const draft = makeDraft(['A', 'B', 'C'].map(id => ({ id, label: id, type: 'free-text' })));
+    const container = makeEl();
+    const onChange = vi.fn();
+    mountChipEditor(container as unknown as HTMLElement, draft, onChange);
+    const chips = container.querySelectorAll('.rp-placeholder-chip');
+    return { draft, container, chips, onChange };
+  }
+
+  it.each([
+    { from: 0, to: 2, order: ['B', 'C', 'A'] },
+    { from: 2, to: 0, order: ['C', 'A', 'B'] },
+    { from: 1, to: 2, order: ['A', 'C', 'B'] },
+  ])('moves chip $from to $to in both the draft and the rendered list', ({ from, to, order }) => {
+    const { draft, container, chips, onChange } = renderChips();
+    const data = new Map<string, string>();
+    const dataTransfer = {
+      setData: (key: string, value: string) => data.set(key, value),
+      getData: (key: string) => data.get(key) ?? '',
+    };
+    const drag = { type: 'dragstart', dataTransfer };
+    const drop = { type: 'drop', dataTransfer, preventDefault: vi.fn() };
+    expect(chips[from]!.getAttribute('draggable')).toBe('true');
+    chips[from]!.dispatchEvent(drag);
+    chips[to]!.dispatchEvent(drop);
+
+    expect(draft.placeholders.map(ph => ph.id)).toEqual(order);
+    expect(container.querySelectorAll('.rp-placeholder-chip-label').map(el => el._text)).toEqual(order);
+    expect(onChange).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['1', '1'], ['', '1'], ['-1', '1'], ['3', '1'], ['0', ''], ['0', '-1'], ['0', '3'],
+  ])('ignores invalid drop from "%s" to "%s"', (from, to) => {
+    const { draft, chips, onChange } = renderChips();
+    const target = chips[1]!;
+    target.dataset.dragIndex = to;
+    const drop = { type: 'drop', dataTransfer: { getData: () => from }, preventDefault: vi.fn() };
+    target.dispatchEvent(drop);
+
+    expect(draft.placeholders.map(ph => ph.id)).toEqual(['A', 'B', 'C']);
+    expect(onChange).not.toHaveBeenCalled();
+  });
+});
+
 describe('snippet-chip-editor orphan warnings', () => {
   it('recognizes padded Cyrillic IDs and warns once per missing ID after deletion', () => {
     const draft = makeDraft([{ id: 'размер', label: 'Размер', type: 'free-text' }]);
@@ -292,7 +324,7 @@ describe('snippet-chip-editor orphan warnings', () => {
   });
 });
 
-describe('snippet-chip-editor Phase 52 — narrowing probes (RED pre-Plan-03)', () => {
+describe('snippet-chip-editor placeholder types', () => {
   it('A1: mini-form type-select contains exactly two options (free-text, choice)', () => {
     const draft = makeDraft();
     const container = makeEl('div');
@@ -359,12 +391,7 @@ describe('snippet-chip-editor Phase 52 — narrowing probes (RED pre-Plan-03)', 
     expect(sepInput).toBeTruthy();
   });
 
-  it('A5: PH_COLOR exposes exactly two keys after narrowing (free-text, choice)', () => {
-    // Probe by asserting the chip border-left-color style is populated for both
-    // remaining types. If PH_COLOR still has 'multi-choice' / 'number' keys
-    // (pre-Plan-03), the TS union narrowing will force a compile error —
-    // Plan 03 simultaneously narrows the union and PH_COLOR. This test asserts
-    // at runtime that a 'choice' chip gets a non-empty border-left-color.
+  it('renders an orange border on choice chips', () => {
     const draft = makeDraft([
       { id: 'f', label: 'F', type: 'choice', options: ['a'] },
     ]);
@@ -373,12 +400,7 @@ describe('snippet-chip-editor Phase 52 — narrowing probes (RED pre-Plan-03)', 
     mountChipEditor(container as unknown as HTMLElement, draft, onChange);
     const chip = container.querySelectorAll('.rp-placeholder-chip')[0];
     if (!chip) throw new Error('chip missing');
-    const borderColor = (chip as unknown as { style: Record<string, string> }).style[
-      'borderLeftColor'
-    ] ?? (chip as unknown as { style: Record<string, string> }).style['border-left-color'];
-    expect(borderColor).toBeTruthy();
-    // Phase 52 locked: choice = orange (per chip-editor PH_COLOR after narrowing)
-    expect(String(borderColor)).toMatch(/orange/);
+    expect(chip.style.borderLeftColor).toMatch(/orange/);
   });
 });
 

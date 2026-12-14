@@ -1,0 +1,288 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { TFile, TFolder, type App } from 'obsidian';
+import { createEmptyProtocolDocument, type ProtocolDocumentV1 } from '../../protocol/protocol-document';
+import { ProtocolDocumentParser } from '../../protocol/protocol-document-parser';
+import { ProtocolDocumentStore } from '../../protocol/protocol-document-store';
+import { withProtocolFileLock } from '../../protocol/protocol-file-lock';
+import type { SnippetService } from '../../snippets/snippet-service';
+import { RunnerSessionHost } from '../../views/runner-session-host';
+import type { SnippetTreePickerOptions } from '../../views/snippet-tree-picker';
+import {
+  deferred, getPickerMockInstances, makeBaseApp, makeBasePlugin, makeEl, resetPickerMockInstances, type MockEl,
+} from '../runner/runner-renderer-host-fixtures';
+
+vi.mock('obsidian', async () => (await import('../runner/runner-renderer-host-fixtures')).createObsidianModuleMock());
+vi.mock('../../views/snippet-tree-picker', async () =>
+  (await import('../runner/runner-renderer-host-fixtures')).createSnippetTreePickerMock());
+
+function protocol(loop = false): ProtocolDocumentV1 {
+  const doc = createEmptyProtocolDocument('test', 'Test', new Date(0), 'start');
+  const rect = { x: 300, y: 0, width: 200, height: 80 };
+  doc.nodes.push(
+    { ...rect, id: 'opening', kind: 'text-block', fields: { content: 'Opening' } },
+    { ...rect, id: 'q', kind: 'question', fields: { questionText: 'First', loop, optionOrder: ['old', 'free', 'stale'] } },
+    { ...rect, x: 580, id: 'a', kind: 'answer', fields: { answerText: 'Old' } },
+    { ...rect, id: 'f', kind: 'answer', fields: { freeText: true, displayLabel: 'Custom' } },
+    { ...rect, id: 'next', kind: 'question', fields: { questionText: 'Second' } },
+    { ...rect, id: 'last', kind: 'answer', fields: { answerText: 'Last' } },
+  );
+  doc.edges.push(
+    { id: 's', fromNodeId: 'start', toNodeId: 'opening' },
+    { id: 'o', fromNodeId: 'opening', toNodeId: 'q' },
+    { id: 'free', fromNodeId: 'q', toNodeId: 'f' },
+    { id: 'old', fromNodeId: 'q', toNodeId: 'a' },
+    { id: 'next-a', fromNodeId: 'a', toNodeId: 'next' },
+    { id: 'next-f', fromNodeId: 'f', toNodeId: 'next' },
+    { id: 'end', fromNodeId: 'next', toNodeId: 'last' },
+  );
+  if (loop) doc.edges.push({ id: 'exit', fromNodeId: 'q', toNodeId: 'next', label: 'Exit', isLoopExit: true });
+  return doc;
+}
+
+const click = (element: MockEl) => element.dispatchEvent({ type: 'click' });
+const type = (element: MockEl, value: string) => {
+  element.value = value;
+  element.dispatchEvent({ type: 'input' });
+};
+
+async function mount(doc = protocol(), path = 'Protocols/test.rp.json') {
+  const plugin = makeBasePlugin();
+  const app = makeBaseApp(plugin);
+  const file = Object.assign(new TFile(), { path });
+  const note = Object.assign(new TFile(), { path: 'bound.md' });
+  const snippet = Object.assign(new TFile(), { path: 'Snippets/report.md' });
+  const folder = Object.assign(new TFolder(), { path: 'Snippets/Group' });
+  let raw = JSON.stringify(doc);
+  let output = '';
+  const write = vi.fn(async (_path: string, value: string) => { raw = value; });
+  Object.assign(app.vault, { adapter: { exists: async () => true, read: async () => raw, write } });
+  app.vault.getAbstractFileByPath.mockImplementation(p => [file, note, snippet, folder].find(f => f.path === p) ?? null);
+  app.vault.read.mockImplementation(async f => f === file ? raw : output);
+  app.vault.modify.mockImplementation(async (_f, value) => { output = value; });
+  const root = makeEl();
+  const obsidian = app as unknown as App;
+  const refresh = vi.fn();
+  const host = new RunnerSessionHost({
+    app: obsidian, protocolPath: path, targetNote: note,
+    protocolDocumentParser: new ProtocolDocumentParser(), protocolDocumentStore: new ProtocolDocumentStore(obsidian),
+    getTextSeparator: () => 'newline', getProtocolFolderPath: () => plugin.settings.protocolFolderPath,
+    getSnippetFolderPath: () => 'Snippets', snippetService: plugin.snippetService as unknown as SnippetService,
+    t: plugin.i18n.t.bind(plugin.i18n), notify: vi.fn(), onRequestClose: vi.fn(), onProtocolEdited: refresh,
+    withTargetNoteLock: async (_path, operation) => operation(),
+  });
+  expect(await host.mount(root as unknown as HTMLElement)).toBe(true);
+  function edit(action = '') {
+    click(root.querySelector('.rp-edit-question-btn')!);
+    const modal = host['questionModal']!;
+    const body = modal.contentEl as unknown as MockEl;
+    const select = body.querySelector('select')!;
+    select.value = action;
+    select.dispatchEvent({ type: 'change' });
+    return {
+      modal, body, prompt: body.querySelector('textarea')!, answer: body.querySelectorAll('textarea')[1]!,
+      save: () => click(body.querySelector('.mod-cta')!),
+    };
+  }
+  return { root, plugin, app, host, edit, note, write, refresh, path, vault: obsidian.vault,
+    saved: () => JSON.parse(raw) as ProtocolDocumentV1, change: (other: ProtocolDocumentV1) => { raw = JSON.stringify(other); } };
+}
+
+beforeEach(() => { resetPickerMockInstances(); vi.useFakeTimers(); });
+afterEach(() => { vi.useRealTimers(); });
+
+describe('editing the current Runner question', () => {
+  it('saves an ordered answer and prompt in one update without flushing the opening or leaking drafts', async () => {
+    const h = await mount();
+    type(h.root.querySelector('.rp-free-text-answer-textarea')!, 'Private answer');
+    type(h.root.querySelector('.rp-runner-draft-input')!, 'Private draft');
+    const edit = h.edit('answer');
+    edit.prompt.value = 'Updated';
+    edit.answer.value = 'New text';
+    edit.body.querySelector('input')!.value = 'New button';
+    const oldButton = h.root.querySelector('.rp-answer-btn')!;
+    click(oldButton);
+    edit.save();
+    edit.save();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(h.write).toHaveBeenCalledTimes(1);
+    expect(h.refresh).toHaveBeenCalledExactlyOnceWith(h.path);
+    expect(h.app.vault.modify).not.toHaveBeenCalled();
+    expect(h.root.querySelector('.rp-question-text')!._text).toBe('Updated');
+    expect(h.root.querySelector('.rp-free-text-answer-textarea')!.value).toBe('Private answer');
+    expect(h.root.querySelector('.rp-runner-draft-input')!.value).toBe('Private draft');
+    const saved = h.saved();
+    expect(JSON.stringify(saved)).not.toContain('Private');
+    const branch = saved.edges.at(-2)!;
+    expect(saved.nodes.find(n => n.id === 'q')).toMatchObject({ text: 'Updated', fields: {
+      optionOrder: ['old', 'free', 'stale', branch.id], questionText: 'Updated',
+    } });
+    expect(saved.nodes.at(-1)).toMatchObject({ id: branch.toNodeId, kind: 'answer', x: 580, y: 104 });
+    expect(saved.edges.at(-1)).toMatchObject({ fromNodeId: branch.toNodeId, toNodeId: 'next' });
+    const added = h.root.querySelectorAll('.rp-answer-btn')[1]!;
+    expect(added._text).toBe('New button');
+    expect(added.getAttribute('data-rp-key')).toBe('3');
+    click(oldButton);
+    click(added);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(h.app.vault.modify).toHaveBeenCalledExactlyOnceWith(h.note, 'Opening\nNew text');
+    expect(h.root.querySelector('.rp-question-text')!._text).toBe('Second');
+    const second = h.edit();
+    second.prompt.value = 'Updated second';
+    second.save();
+    await vi.advanceTimersByTimeAsync(0);
+    click(h.root.querySelector('.rp-step-back-btn')!);
+    expect(h.root.querySelector('.rp-question-text')!._text).toBe('Updated');
+    click(h.root.querySelector('.rp-step-redo-btn')!);
+    expect(h.root.querySelector('.rp-question-text')!._text).toBe('Updated second');
+    expect(h.app.vault.modify).toHaveBeenCalledTimes(1);
+    h.host.dispose();
+  });
+
+  it('requires an explicit route when siblings diverge, then runs the new file-bound snippet', async () => {
+    const doc = protocol();
+    doc.edges = doc.edges.filter(edge => edge.id !== 'next-f');
+    const h = await mount(doc);
+    h.plugin.snippetService.resolveSnippet.mockResolvedValue({
+      status: 'found', snippet: { kind: 'md', name: 'Report', path: 'report.md', content: 'Inserted' },
+    });
+    const edit = h.edit('snippet');
+    const picker = getPickerMockInstances()[0]!;
+    (picker.options.onSelect as SnippetTreePickerOptions['onSelect'])({ kind: 'file', relativePath: 'report.md' });
+    edit.save();
+    expect(h.write).not.toHaveBeenCalled();
+    edit.body.querySelectorAll('select')[1]!.value = '0';
+    edit.save();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(picker.unmounted).toBe(true);
+    expect(h.saved().nodes.at(-1)?.fields).toEqual({ snippetPath: 'report.md' });
+    click(h.root.querySelector('.rp-snippet-branch-btn')!);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(h.app.vault.modify).toHaveBeenCalledExactlyOnceWith(h.note, 'Opening\nInserted');
+    expect(h.root.querySelector('.rp-question-text')!._text).toBe('Second');
+    h.host.dispose();
+  });
+
+  it('preserves unlisted ordering, concurrent layout edits and the selected folder binding', async () => {
+    const doc = protocol();
+    delete doc.nodes[2]!.fields['optionOrder'];
+    const h = await mount(doc);
+    const edit = h.edit('snippet');
+    const select = getPickerMockInstances()[0]!.options.onSelect as SnippetTreePickerOptions['onSelect'];
+    select({ kind: 'folder', relativePath: 'Group' });
+    doc.layoutDirection = 'TB';
+    doc.nodes[2]!.x = 800;
+    h.change(doc);
+    edit.save();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(h.saved().nodes[2]).toEqual(doc.nodes[2]);
+    expect(h.saved().nodes.at(-1)).toMatchObject({ x: 800, y: 160, fields: { subfolderPath: 'Group' } });
+    click(h.root.querySelector('.rp-snippet-branch-btn')!);
+    expect(getPickerMockInstances()[1]!.options.rootPath).toBe('Snippets/Group');
+    expect(h.root.querySelector('.rp-edit-question-btn')).toBeNull();
+    h.host.dispose();
+  });
+
+  it('adds a loop body without popping the loop, and retains the original exit', async () => {
+    const h = await mount(protocol(true));
+    const edit = h.edit('answer');
+    edit.answer.value = 'Repeatable';
+    edit.save();
+    await vi.advanceTimersByTimeAsync(0);
+    click(h.root.querySelectorAll('.rp-loop-body-btn').at(-1)!);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(h.app.vault.modify).toHaveBeenCalledExactlyOnceWith(h.note, 'Opening\nRepeatable');
+    expect(h.root.querySelector('.rp-loop-header-text')!._text).toBe('First');
+    click(h.root.querySelector('.rp-loop-exit-btn')!);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(h.root.querySelector('.rp-question-text')!._text).toBe('Second');
+    h.host.dispose();
+  });
+
+  it('keeps the original question on cancel, validator rejection or write failure and allows retry', async () => {
+    const h = await mount();
+    const cancelled = h.edit('answer');
+    cancelled.prompt.value = 'Discard';
+    cancelled.modal.close();
+    const edit = h.edit('snippet');
+    (getPickerMockInstances()[0]!.options.onSelect as SnippetTreePickerOptions['onSelect'])({ kind: 'file', relativePath: 'missing.md' });
+    edit.save();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(h.write).not.toHaveBeenCalled();
+    expect(edit.body.querySelector('.rp-question-edit-error')!._text).toContain('missing.md');
+    edit.modal.close();
+    const retry = h.edit();
+    retry.prompt.value = 'Retry';
+    h.write.mockRejectedValueOnce(new Error('disk full'));
+    retry.save();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(h.root.querySelector('.rp-question-text')!._text).toBe('First');
+    expect(h.host.hasOpenChildModal()).toBe(true);
+    retry.save();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(h.root.querySelector('.rp-question-text')!._text).toBe('Retry');
+    h.host.dispose();
+  });
+
+  it('does not expose edits for managed protocols or overwrite a changed graph', async () => {
+    const managed = await mount(protocol(), 'Protocols/library/pkg/test.rp.json');
+    expect(managed.root.querySelector('.rp-edit-question-btn')).toBeNull();
+    managed.host.dispose();
+    const h = await mount();
+    const edit = h.edit();
+    edit.prompt.value = 'Mine';
+    const external = h.saved();
+    external.nodes[2]!.fields['questionText'] = 'Theirs';
+    h.change(external);
+    edit.save();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(h.write).not.toHaveBeenCalled();
+    expect(h.host.hasOpenChildModal()).toBe(true);
+    h.host.dispose();
+  });
+
+  it('rechecks the library root when the store lock is acquired', async () => {
+    const h = await mount(protocol(), 'New/library/pkg/test.rp.json');
+    const gate = deferred<void>();
+    const locked = withProtocolFileLock(h.vault, h.path, () => gate.promise);
+    const edit = h.edit();
+    edit.prompt.value = 'Not allowed';
+    edit.save();
+    h.plugin.settings.protocolFolderPath = 'New';
+    gate.resolve();
+    await locked;
+    await vi.advanceTimersByTimeAsync(0);
+    expect(h.write).not.toHaveBeenCalled();
+    h.host.dispose();
+  });
+
+  it('abandons edits queued behind the file lock if the session closes', async () => {
+    const h = await mount();
+    const gate = deferred<void>();
+    const locked = withProtocolFileLock(h.vault, h.path, () => gate.promise);
+    const edit = h.edit();
+    edit.prompt.value = 'Too late';
+    edit.save();
+    h.host.dispose();
+    gate.resolve();
+    await locked;
+    await vi.advanceTimersByTimeAsync(0);
+    expect(h.write).not.toHaveBeenCalled();
+    expect(h.refresh).not.toHaveBeenCalled();
+  });
+
+  it('does not project a late successful write after disposal', async () => {
+    const h = await mount();
+    const gate = deferred<void>();
+    h.write.mockReturnValueOnce(gate.promise);
+    const edit = h.edit();
+    edit.prompt.value = 'Pending';
+    edit.save();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(h.write).toHaveBeenCalledOnce();
+    h.host.dispose();
+    gate.resolve();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(h.root.children).toHaveLength(0);
+    expect(h.refresh).not.toHaveBeenCalled();
+  });
+});

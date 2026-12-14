@@ -173,6 +173,42 @@ describe('RunnerConclusionDraft', () => {
     expect(typed.draft.getText()).toBe('Typed before load');
   });
 
+  it('keeps pending inputs on reorder and moves individual lines across blocks, including empty targets', () => {
+    const s = setup();
+    const preset = [{ title: 'A:', items: ['One', 'Two'] }, { title: 'B:', items: [] }];
+    s.draft.setPresetBlocks(preset);
+    expect(s.draft.getText()).toBe('A:\nOne\nTwo');
+    expect(s.draft.hasUninsertedText()).toBe(false);
+    const root = s.container.querySelector('.rp-runner-draft')!;
+    const inputs = s.container.querySelectorAll('.rp-runner-draft-input');
+    Object.assign(s.container.querySelectorAll('.rp-runner-draft-list')[1]!, { getBoundingClientRect: () => ({ top: 0, bottom: 0 }) });
+    const data = transfer();
+    dragEvent(s.find('drag'), 'dragstart', data);
+    root.dispatchEvent({ type: 'drop', target: inputs[1], dataTransfer: data, clientY: 10, preventDefault() {} } as MockEvent);
+    expect(s.draft.getText()).toBe('A:\nTwo\n\nB:\nOne');
+    expect(s.draft.hasUninsertedText()).toBe(true);
+    s.type('pending', inputs[1]);
+    const down = s.container.querySelectorAll('.rp-draft-arrange')[1]!;
+    down.dispatchEvent({ type: 'click' });
+    expect(s.draft.getText()).toBe('B:\nOne\npending\n\nA:\nTwo');
+    expect(preset[0]!.items).toEqual(['One', 'Two']);
+    expect(preset[1]!.items).toEqual([]);
+    s.draft.destroy();
+  });
+
+  it('allows session-only blocks and does not replace them with a late preset', () => {
+    const s = setup();
+    s.container.querySelector('.rp-draft-add-block')!.dispatchEvent({ type: 'click' });
+    s.draft.setPresetBlocks([{ title: 'Late', items: ['Preset'] }]);
+    const titles = s.container.querySelectorAll('.rp-draft-title');
+    expect(titles).toHaveLength(2);
+    s.type('Header:', titles[1]);
+    expect(s.draft.getText()).toBe('');
+    s.type('Value', s.container.querySelectorAll('.rp-runner-draft-input')[1]);
+    expect(s.draft.getText()).toBe('Header:\nValue');
+    s.draft.destroy();
+  });
+
   it('ignores an empty preset', () => {
     const s = setup();
     s.draft.setPresetLines([]);

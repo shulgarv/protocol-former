@@ -44,8 +44,10 @@ export interface RadiProtocolSettings {
   protocolFolderPath: string;
   /** Separator inserted before each new text chunk in the runner (D-08, SEP-01). Default: 'newline'. */
   textSeparator: 'newline' | 'space';
-  /** Present runner sessions in independent transient right-sidebar leaves. Absent = false for compatibility. */
+  /** Legacy preference for installs predating the presentation selector. */
   useSidebarRunner?: boolean;
+  runnerPresentation?: 'floating' | 'sidebar' | 'integrated';
+  integratedRunnerFollow?: boolean;
   /** Percentage of the default button size, independent for the two sidebar views. */
   menuButtonScale?: number;
   sidebarButtonScale?: number;
@@ -91,12 +93,19 @@ export interface RadiProtocolSettings {
   textExpansionMode?: 'auto' | 'delimiter';
 }
 
+export function runnerPresentation(settings: RadiProtocolSettings) {
+  const mode = settings.runnerPresentation;
+  return mode === 'sidebar' || mode === 'integrated' || mode === 'floating'
+    ? mode : settings.useSidebarRunner === true ? 'sidebar' : 'floating';
+}
+
 export const DEFAULT_SETTINGS: RadiProtocolSettings = {
   snippetFolderPath: 'Snippets',
   snippetTreeExpandedPaths: [],
   protocolFolderPath: 'Protocols',
   textSeparator: 'newline',
   useSidebarRunner: false,
+  integratedRunnerFollow: true,
   menuButtonScale: DEFAULT_UI_SCALE,
   sidebarButtonScale: DEFAULT_UI_SCALE,
   enableRunnerDraft: true,
@@ -216,13 +225,30 @@ export class RadiProtocolSettingsTab extends PluginSettingTab {
       });
 
     new Setting(containerEl)
-      .setName(t('settings.useSidebarRunner'))
-      .setDesc(t('settings.useSidebarRunnerDesc'))
+      .setName(t('settings.runnerPresentation'))
+      .setDesc(t('settings.runnerPresentationDesc'))
+      .addDropdown(drop => {
+        drop.selectEl.setAttribute('aria-label', t('settings.runnerPresentation'));
+        drop.addOption('floating', t('settings.runnerFloating'))
+          .addOption('sidebar', t('settings.runnerSidebar'))
+          .addOption('integrated', t('settings.runnerIntegrated'))
+          .setValue(runnerPresentation(this.plugin.settings))
+          .onChange(async value => {
+            if (value !== 'floating' && value !== 'sidebar' && value !== 'integrated') return;
+            this.plugin.settings.runnerPresentation = value;
+            this.plugin.settings.useSidebarRunner = value !== 'floating';
+            await this.plugin.saveSettings();
+          });
+      });
+
+    new Setting(containerEl)
+      .setName(t('settings.integratedFollow'))
+      .setDesc(t('settings.integratedFollowDesc'))
       .addToggle(toggle => {
-        toggle.toggleEl.setAttribute('aria-label', t('settings.useSidebarRunner'));
-        toggle.setValue(this.plugin.settings.useSidebarRunner === true)
+        toggle.toggleEl.setAttribute('aria-label', t('settings.integratedFollow'));
+        toggle.setValue(this.plugin.settings.integratedRunnerFollow !== false)
           .onChange(async (value) => {
-            this.plugin.settings.useSidebarRunner = value;
+            this.plugin.settings.integratedRunnerFollow = value;
             await this.plugin.saveSettings();
           });
       });

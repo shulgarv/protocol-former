@@ -2,9 +2,12 @@ import { describe, it, expect } from 'vitest';
 import { WriteMutex } from '../utils/write-mutex';
 
 describe('WriteMutex (SNIP-07)', () => {
-  it('has runExclusive(path, fn) method', () => {
-    const m = new WriteMutex();
-    expect(typeof m.runExclusive).toBe('function');
+  it('releases the path after a failed write and propagates the error', async () => {
+    const mutex = new WriteMutex();
+    const failure = new Error('Write failed');
+    const path = '/test/file.json';
+    await expect(mutex.runExclusive(path, async () => { throw failure; })).rejects.toBe(failure);
+    await expect(mutex.runExclusive(path, async () => 'saved')).resolves.toBe('saved');
   });
 
   it('serializes concurrent writes on the same path', async () => {

@@ -3,18 +3,21 @@ import {
   Notice,
   TFile,
   type EventRef,
+  type MarkdownView,
   type WorkspaceLeaf,
 } from 'obsidian';
 import type RadiProtocolPlugin from '../main';
 import { applyButtonScale } from '../settings';
-import { RunnerSessionHost } from './runner-session-host';
+import { RunnerSessionHost, type RunnerSessionHostOptions } from './runner-session-host';
 import { isConfirmChord, isTextEntryTarget } from '../runner/keymap';
 import { guardRunnerTabClose } from './runner-tab-close-guard';
+import { IntegratedRunnerSurface } from './integrated-runner-surface';
 
 export const SIDEBAR_RUNNER_VIEW_TYPE = 'radiprotocol-sidebar-runner';
 export const SIDEBAR_RUNNER_LAUNCH_MARKER = 'radiprotocol-sidebar-runner-launch';
 
 interface SidebarRunnerLaunchContext {
+  integrated?: boolean;
   protocolPath: string;
   targetNote: TFile;
   startNodeId?: string;
@@ -49,6 +52,7 @@ export class SidebarRunnerView extends ItemView {
 
   private launchContext: SidebarRunnerLaunchContext | null = null;
   private sessionHost: RunnerSessionHost | null = null;
+  private integrated: IntegratedRunnerSurface | null = null;
   private chromeEl: HTMLElement | null = null;
   private boundNoteEl: HTMLElement | null = null;
   private mismatchEl: HTMLElement | null = null;
@@ -91,8 +95,12 @@ export class SidebarRunnerView extends ItemView {
   }
 
   focusForKeyboard(): void {
-    // The session root owns the numbered actions, without activating any option.
-    this.sessionEl?.focus({ preventScroll: true });
+    if (this.integrated) this.integrated.focus();
+    else this.sessionEl?.focus({ preventScroll: true });
+  }
+
+  toggleIntegratedFocus(view: MarkdownView): boolean {
+    return this.integrated?.toggleFocus(view) ?? false;
   }
 
   updateButtonScale(value = this.plugin.settings.sidebarButtonScale): void {
@@ -178,12 +186,40 @@ export class SidebarRunnerView extends ItemView {
     }
 
     const t = this.plugin.i18n.t.bind(this.plugin.i18n);
+    let integrated: RunnerSessionHostOptions['integrated'];
+    if (context.integrated) {
+      const home = this.sessionEl.parentElement!;
+      const surface = new IntegratedRunnerSurface(this.app.workspace, context.targetNote, this.sessionEl,
+        home, this.plugin.settings.integratedRunnerFollow !== false, t, this.boundKeyHandler,
+        this.plugin.settings.textSeparator === 'space' ? ' ' : '\n');
+      this.integrated = surface;
+      integrated = {
+        surface, draftParent: home,
+        revealDraft: async focus => {
+          const doc = home.ownerDocument;
+          const initial = doc.activeElement;
+          try { await this.app.workspace.revealLeaf(this.leaf); }
+          catch { return; }
+          if (!this.owns(generation) || this.leaf.view !== this
+            || (doc.activeElement !== initial && doc.activeElement !== doc.body && !home.contains(doc.activeElement))) return;
+          this.app.workspace.setActiveLeaf(this.leaf, { focus: false });
+          focus();
+        },
+      };
+      if (this.plugin.settings.enableRunnerDraft === false) {
+        const jump = home.createEl('button', { cls: 'rp-integrated-jump', text: t('sidebarRunner.focusNote') });
+        jump.addEventListener('click', () => surface.focus());
+      }
+    }
     const host = new RunnerSessionHost({
+      integrated,
       app: this.app,
       protocolPath: context.protocolPath,
       targetNote: context.targetNote,
       startNodeId: context.startNodeId,
       protocolDocumentStore: this.plugin.protocolDocumentStore,
+      getProtocolFolderPath: () => this.plugin.settings.protocolFolderPath,
+      onProtocolEdited: path => this.plugin.refreshProtocolEditors(path),
       protocolDocumentParser: this.plugin.protocolDocumentParser,
       snippetService: this.plugin.snippetService,
       getTextSeparator: () => this.plugin.settings.textSeparator,
@@ -257,6 +293,8 @@ export class SidebarRunnerView extends ItemView {
       this.targetRenameEventRef = null;
     }
 
+    this.integrated?.destroy();
+    this.integrated = null;
     this.sessionHost?.dispose();
     this.sessionHost = null;
     this.clearLaunchMarker();
@@ -300,7 +338,8 @@ export class SidebarRunnerView extends ItemView {
       void this.focusBoundNote();
     });
 
-    this.sessionEl = root.createDiv({ cls: 'rp-sidebar-runner-session' });
+    const home = this.launchContext?.integrated ? root.createDiv({ cls: 'rp-integrated-home' }) : root;
+    this.sessionEl = home.createDiv({ cls: 'rp-sidebar-runner-session' });
   }
 
   private updateBoundNoteChrome(): void {
@@ -368,6 +407,11 @@ export class SidebarRunnerView extends ItemView {
     // field that owns the event and has to reach the shared keymap. The shell
     // still bails out for everything else so Escape in a field cannot close the
     // runner and typing is never intercepted.
+    if (this.integrated && event.key === 'Escape' && !event.isComposing && target?.closest('.rp-runner-draft')) {
+      event.preventDefault();
+      this.integrated.focus();
+      return;
+    }
     if (isTextEntryTarget(target) && !isConfirmChord(event)) return;
     // Escape and every runner shortcut resolve in the shared host; the shell
     // closes the leaf itself only when the host is missing or not mounted yet.

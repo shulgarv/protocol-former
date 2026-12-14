@@ -28,22 +28,10 @@ describe('ProtocolRunner', () => {
   describe('start() — linear protocol traversal (RUN-01, RUN-02)', () => {
     it('transitions to at-node state pointing at the first question after start()', () => {
       const runner = new ProtocolRunner();
-      const graph = linearGraph();
-      runner.start(graph);
-      const state = runner.getState();
-      expect(state.status).toBe('at-node');
-      if (state.status !== 'at-node') return;
-      // linear.canvas: start → n-q1 (question) — runner auto-advances through start node
-      expect(state.currentNodeId).toBe('n-q1');
-      expect(state.canStepBack).toBe(false);
-    });
-
-    it('accumulated text is empty at the first question node', () => {
-      const runner = new ProtocolRunner();
       runner.start(linearGraph());
-      const state = runner.getState();
-      if (state.status !== 'at-node') return;
-      expect(state.accumulatedText).toBe('');
+      expect(runner.getState()).toMatchObject({
+        status: 'at-node', currentNodeId: 'n-q1', canStepBack: false, accumulatedText: '',
+      });
     });
   });
 
@@ -281,51 +269,30 @@ describe('ProtocolRunner', () => {
   // and the graph-validator regression test for a unified loop with zero outgoing edges.
 
   describe('iteration cap (RUN-09, D-08)', () => {
-    it('transitions to error state when maxIterations is exceeded', () => {
-      // Build a graph that causes the auto-advance loop to exceed the cap.
-      // A chain of text-blocks: start → tb1 → tb2 → ... → tb(N+1)
-      // With maxIterations=3 and 4 text-blocks, the cap is hit during advanceThrough.
+    // Each advance counts the start node as well as the text blocks.
+    function chain(steps: number): ProtocolGraph {
       const nodes = new Map<string, import('../../graph/graph-model').RPNode>();
       const adjacency = new Map<string, string[]>();
-      nodes.set('s', { id: 's', kind: 'start', x: 0, y: 0, width: 100, height: 60 });
-      const tbCount = 5;
-      for (let i = 1; i <= tbCount; i++) {
-        const id = `tb${i}`;
-        nodes.set(id, { id, kind: 'text-block', content: `block${i}`, x: 0, y: i * 60, width: 100, height: 60 });
-        if (i === 1) adjacency.set('s', [id]);
-        if (i < tbCount) adjacency.set(id, [`tb${i + 1}`]);
+      const box = { x: 0, y: 0, width: 100, height: 60 };
+      nodes.set('0', { ...box, id: '0', kind: 'start' });
+      for (let i = 1; i < steps; i++) {
+        const id = String(i);
+        nodes.set(id, { ...box, id, kind: 'text-block', content: `block${i}` });
+        adjacency.set(String(i - 1), [id]);
       }
-      adjacency.set('s', ['tb1']);
+      return { canvasFilePath: 'chain.rp.json', nodes, edges: [], adjacency, reverseAdjacency: new Map(), startNodeId: '0' };
+    }
 
-      const graph: ProtocolGraph = {
-        canvasFilePath: 'overflow.canvas',
-        nodes,
-        edges: [],
-        adjacency,
-        reverseAdjacency: new Map(),
-        startNodeId: 's',
-      };
-
-      // Pass maxIterations: 3 so the cap is hit before traversing all 5 text-blocks
-      const runner = new ProtocolRunner({ maxIterations: 3 });
-      runner.start(graph);
-      const state = runner.getState();
-      expect(state.status).toBe('error');
-      if (state.status !== 'error') return;
-      expect(state.message).toMatch(/iteration cap|Iteration cap/i);
-    });
-
-    it('default maxIterations is 50 — constructor option overrides it (D-08)', () => {
-      // Verify the constructor accepts the option without throwing
-      const runner = new ProtocolRunner({ maxIterations: 100 });
-      expect(runner.getState().status).toBe('idle');
-    });
-  });
-
-  describe('ProtocolRunner has zero Obsidian API imports (NFR-01)', () => {
-    it('module can be imported without Obsidian runtime', () => {
-      // If this test file loaded, the import succeeded in pure Node.js env.
-      expect(typeof ProtocolRunner).toBe('function');
+    it.each([
+      { options: {}, limit: 50 },
+      { options: { maxIterations: 3 }, limit: 3 },
+      { options: { maxIterations: 100 }, limit: 100 },
+    ])('allows exactly $limit steps and rejects the next step', ({ options, limit }) => {
+      const runner = new ProtocolRunner(options);
+      runner.start(chain(limit));
+      expect(runner.getState().status).toBe('complete');
+      runner.start(chain(limit + 1));
+      expect(runner.getState()).toMatchObject({ status: 'error', message: expect.stringMatching(/iteration cap/i) });
     });
   });
 

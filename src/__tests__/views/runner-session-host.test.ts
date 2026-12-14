@@ -343,6 +343,86 @@ describe('RunnerSessionHost conclusion draft', () => {
     await (h.host as any).insertConclusionDraft();
   }
 
+  function integratedSession(raw = '{}') {
+    const home = makeEl();
+    const surface = {
+      afterRender: vi.fn(), answering: false, available: true,
+      beginManual: vi.fn<(_confirm: () => void) => void>(), finishManual: vi.fn(),
+    };
+    const h = harness(answerGraph(), raw, true, { integrated: {
+      surface, draftParent: home as unknown as HTMLElement, revealDraft: async focus => focus(),
+    } });
+    const bound = bindEditor(h);
+    const press = (code: string) => h.host.handleKeydown({ code, target: h.root, preventDefault() {} } as unknown as KeyboardEvent);
+    return { h, home, surface, bound, press };
+  }
+
+  it('integrates a minimal question and separate block draft, inserting at the bound end, not the cursor', async () => {
+    const { h, home, bound, press } = integratedSession(JSON.stringify({ conclusionDraftBlocks: [
+      { title: 'Result:', items: ['One'] }, { title: 'Next:', items: [] },
+    ] }));
+    await h.host.mount(h.root as unknown as HTMLElement);
+    expect(h.root.querySelector('.rp-runner-draft')).toBeNull();
+    expect(h.root.querySelector('.rp-runner-session-header')).toBeNull();
+    expect(hintKeys(h.root)).toEqual([]);
+    expect(h.host.hasUninsertedDraft()).toBe(false);
+    const fields = home.querySelectorAll('.rp-runner-draft-input');
+    expect(press('KeyC')).toBe(true);
+    expect(fields[0]!.focusCount).toBe(1);
+    fields[1]!.value = 'Two';
+    fields[1]!.dispatchEvent({ type: 'input' });
+    expect(h.host.hasUninsertedDraft()).toBe(true);
+    await insert(h);
+    expect(bound.getText()).toBe('ABCDEF\n\nResult:\nOne\n\nNext:\nTwo');
+    expect(h.host.hasUninsertedDraft()).toBe(false);
+    expect(bound.save).toHaveBeenCalledOnce();
+    h.host.dispose();
+    expect(home.querySelector('.rp-runner-draft')).toBeNull();
+  });
+
+  it('flushes the opening before manual input, advances once without duplicating text and keeps completion visible', async () => {
+    const { h, surface, bound, press } = integratedSession();
+    await h.host.mount(h.root as unknown as HTMLElement);
+    expect(press('KeyF')).toBe(true);
+    await flushMicrotasks(20);
+    expect(bound.getText()).toBe('ABCDEF\nOpening');
+    const confirm = surface.beginManual.mock.calls[0]![0];
+    bound.editor.replaceRange('\nHandwritten', bound.editor.offsetToPos(bound.getText().length));
+    confirm();
+    await flushMicrotasks();
+    expect(h.root.hasClass('rp-integrated-complete')).toBe(true);
+    expect(h.root.querySelector('.rp-complete-heading')).toBeNull();
+    expect(h.onRequestClose).not.toHaveBeenCalled();
+    expect(press('KeyZ')).toBe(true);
+    confirm(); // stale confirmation after a history change
+    await flushMicrotasks();
+    expect(h.root.hasClass('rp-integrated-complete')).toBe(false);
+    expect(h.root.querySelector('.rp-answer-btn')).not.toBeNull();
+    expect(bound.getText()).toBe('ABCDEF\nOpening\nHandwritten');
+    h.host.dispose();
+  });
+
+  it('does not enter manual mode after a failed opening write or late save', async () => {
+    const failed = integratedSession();
+    failed.bound.save.mockRejectedValueOnce(new Error('synthetic failure'));
+    await failed.h.host.mount(failed.h.root as unknown as HTMLElement);
+    failed.press('KeyF');
+    await flushMicrotasks(20);
+    expect(failed.surface.beginManual).not.toHaveBeenCalled();
+    expect(failed.h.host.hasCloseProtection()).toBe(true);
+    failed.h.host.dispose();
+    const late = integratedSession();
+    const saving = deferred<void>();
+    late.bound.save.mockImplementation(() => saving.promise);
+    await late.h.host.mount(late.h.root as unknown as HTMLElement);
+    late.press('KeyF');
+    await flushMicrotasks();
+    late.h.host.dispose();
+    saving.resolve();
+    await flushMicrotasks();
+    expect(late.surface.beginManual).not.toHaveBeenCalled();
+  });
+
   it('can be disabled and stays below the answer zone when enabled', async () => {
     const disabled = harness(answerGraph());
     await disabled.host.mount(disabled.root as unknown as HTMLElement);

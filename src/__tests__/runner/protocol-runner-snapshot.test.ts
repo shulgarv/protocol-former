@@ -1,365 +1,156 @@
-import { describe, it, expect } from 'vitest';
+import { describe, expect, it } from 'vitest';
+import type { ProtocolGraph, RPNode } from '../../graph/graph-model';
 import { ProtocolRunner } from '../../runner/protocol-runner';
-import type { ProtocolGraph } from '../../graph/graph-model';
 import { linearGraph, snippetNodeWithExitGraph, unifiedLoopValidGraph } from '../fixtures/protocol-document-fixtures';
 
+function roundTrip(runner: ProtocolRunner, graph: ProtocolGraph): ProtocolRunner {
+  const saved = runner.getSerializableState();
+  if (!saved) throw new Error(`Missing snapshot for ${runner.getState().status}`);
+  const restored = new ProtocolRunner();
+  restored.setGraph(graph);
+  restored.restoreFrom(JSON.parse(JSON.stringify(saved)) as typeof saved);
+  expect(restored.getSerializableState()).toEqual(saved);
+  expect(restored.getState()).toEqual(runner.getState());
+  return restored;
+}
 
-// ── getSerializableState() — runner snapshot ────────────────────────────────
+describe('ProtocolRunner snapshots outside an active session', () => {
+  it('returns null before start', () => {
+    expect(new ProtocolRunner().getSerializableState()).toBeNull();
+  });
 
-describe('ProtocolRunner.getSerializableState() snapshot', () => {
-  it('returns null when runner is idle (before start)', () => {
+  it('returns null after the final answer', () => {
     const runner = new ProtocolRunner();
+    runner.start(linearGraph());
+    expect(runner.chooseAnswer('n-a1')).toBe(true);
+    expect(runner.getState().status).toBe('complete');
     expect(runner.getSerializableState()).toBeNull();
   });
 
-  it('returns null when runner has completed the protocol', () => {
-    // Use a minimal linear fixture that goes start → question → answer → complete
-    const graph = linearGraph();
+  it('returns null after a traversal error', () => {
     const runner = new ProtocolRunner();
-    runner.start(graph);
-    // Advance to complete: choose the first (and only) answer
-    const state = runner.getState();
-    if (state.status === 'at-node') {
-      // The linear fixture has n-q1 → n-a1 → text-block → complete
-      runner.chooseAnswer('n-a1');
-    }
-    const finalState = runner.getState();
-    // If linear fixture ends in complete, getSerializableState must be null
-    if (finalState.status === 'complete') {
-      expect(runner.getSerializableState()).toBeNull();
-    } else {
-      // Protocol not yet complete — skip assertion (fixture may differ)
-      expect(true).toBe(true);
-    }
+    runner.start(linearGraph(), 'missing');
+    expect(runner.getState().status).toBe('error');
+    expect(runner.getSerializableState()).toBeNull();
   });
-
 });
 
-// ── Snippet picker snapshot round-trip — D-22 ────────────────────────────────
-
-describe('snapshot — awaiting-snippet-pick (D-22)', () => {
-  it('serializes awaiting-snippet-pick state with snippet node id', () => {
+describe('snippet snapshots', () => {
+  it('restores the picker with the snippet node, folder and accumulated text', () => {
+    const graph = snippetNodeWithExitGraph();
     const runner = new ProtocolRunner();
-    runner.start(snippetNodeWithExitGraph());
-    runner.chooseAnswer('n-a1');
-    expect(runner.getState().status).toBe('awaiting-snippet-pick');
-    const serialized = runner.getSerializableState();
-    expect(serialized).not.toBeNull();
-    if (serialized === null) return;
-    expect(serialized.runnerStatus).toBe('awaiting-snippet-pick');
-    expect(serialized.currentNodeId).toBe('n-snippet1');
+    runner.start(graph);
+    expect(runner.chooseAnswer('n-a1')).toBe(true);
+    expect(runner.getSerializableState()).toMatchObject({
+      runnerStatus: 'awaiting-snippet-pick', currentNodeId: 'n-snippet1',
+    });
+    expect(roundTrip(runner, graph).getState()).toMatchObject({
+      status: 'awaiting-snippet-pick', nodeId: 'n-snippet1', subfolderPath: 'CT',
+    });
   });
 
-  it('restores awaiting-snippet-pick round-trip', () => {
+  it('restores a selected snippet and can step back to its picker', () => {
     const graph = snippetNodeWithExitGraph();
     const runner = new ProtocolRunner();
     runner.start(graph);
     runner.chooseAnswer('n-a1');
-    const saved = runner.getSerializableState();
-    expect(saved).not.toBeNull();
-    if (saved === null) return;
-    const json = JSON.stringify(saved);
-    const deserialized = JSON.parse(json) as typeof saved;
-
-    const restored = new ProtocolRunner();
-    restored.setGraph(graph);
-    restored.restoreFrom(deserialized);
-
-    const state = restored.getState();
-    expect(state.status).toBe('awaiting-snippet-pick');
-    if (state.status !== 'awaiting-snippet-pick') return;
-    expect(state.nodeId).toBe('n-snippet1');
-    expect(state.accumulatedText).toBe(saved.accumulatedText);
-    expect(state.subfolderPath).toBe('CT');
+    runner.pickSnippet('example.md');
+    const restored = roundTrip(runner, graph);
+    expect(restored.getState()).toMatchObject({
+      status: 'awaiting-snippet-fill', nodeId: 'n-snippet1', snippetId: 'example.md',
+    });
+    restored.stepBack();
+    expect(restored.getState()).toMatchObject({ status: 'awaiting-snippet-pick', nodeId: 'n-snippet1' });
   });
 });
 
-describe('Phase 31 D-09: branch-entered picker snapshot round-trip', () => {
-  type RPNode = import('../../graph/graph-model').RPNode;
+function branchGraph(): ProtocolGraph {
+  const box = { x: 0, y: 0, width: 100, height: 60 };
+  return {
+    canvasFilePath: 'branch.rp.json',
+    nodes: new Map<string, RPNode>([
+      ['start', { ...box, id: 'start', kind: 'start' }],
+      ['question', { ...box, id: 'question', kind: 'question', questionText: 'Q?' }],
+      ['answer', { ...box, id: 'answer', kind: 'answer', answerText: 'A' }],
+      ['snippet', { ...box, id: 'snippet', kind: 'snippet', subfolderPath: 'foo' }],
+    ]),
+    edges: [
+      { id: 'e0', fromNodeId: 'start', toNodeId: 'question' },
+      { id: 'e1', fromNodeId: 'question', toNodeId: 'answer' },
+      { id: 'e2', fromNodeId: 'question', toNodeId: 'snippet' },
+    ],
+    adjacency: new Map([['start', ['question']], ['question', ['answer', 'snippet']]]),
+    reverseAdjacency: new Map([['question', ['start']], ['answer', ['question']], ['snippet', ['question']]]),
+    startNodeId: 'start',
+  };
+}
 
-  function buildBranchFixture(): ProtocolGraph {
-    const nodes = new Map<string, RPNode>([
-      ['n-start', { id: 'n-start', kind: 'start', x: 0, y: 0, width: 100, height: 60 }],
-      ['n-q1', { id: 'n-q1', kind: 'question', questionText: 'Q?', x: 0, y: 100, width: 100, height: 60 }],
-      ['n-a1', { id: 'n-a1', kind: 'answer', answerText: 'A1', x: 100, y: 200, width: 100, height: 60 }],
-      ['n-s1', { id: 'n-s1', kind: 'snippet', subfolderPath: 'foo', x: 300, y: 200, width: 100, height: 60 }],
+describe('snippet branch snapshots', () => {
+  it('restores an unselected branch list without adding an undo entry', () => {
+    const graph = branchGraph();
+    const runner = new ProtocolRunner();
+    runner.start(graph);
+    expect(runner.getSerializableState()).toMatchObject({
+      runnerStatus: 'at-node', currentNodeId: 'question', undoStack: [],
+    });
+    expect(roundTrip(runner, graph).getState()).toMatchObject({ status: 'at-node', currentNodeId: 'question' });
+  });
+
+  it('preserves returnToBranchList so back from the picker restores the question', () => {
+    const graph = branchGraph();
+    const runner = new ProtocolRunner();
+    runner.start(graph);
+    runner.chooseSnippetBranch('snippet');
+    const restored = roundTrip(runner, graph);
+    expect(restored.getState()).toMatchObject({ status: 'awaiting-snippet-pick', nodeId: 'snippet' });
+    expect(restored.getSerializableState()?.undoStack).toMatchObject([
+      { returnToBranchList: true, nodeId: 'question' },
     ]);
-    return {
-      canvasFilePath: 'branch-fixture.canvas',
-      nodes,
-      edges: [
-        { id: 'e0', fromNodeId: 'n-start', toNodeId: 'n-q1' },
-        { id: 'e1', fromNodeId: 'n-q1', toNodeId: 'n-a1' },
-        { id: 'e2', fromNodeId: 'n-q1', toNodeId: 'n-s1' },
-      ],
-      adjacency: new Map([
-        ['n-start', ['n-q1']],
-        ['n-q1', ['n-a1', 'n-s1']],
-      ]),
-      reverseAdjacency: new Map([
-        ['n-q1', ['n-start']],
-        ['n-a1', ['n-q1']],
-        ['n-s1', ['n-q1']],
-      ]),
-      startNodeId: 'n-start',
-    };
-  }
-
-  it('Test 1: chooseSnippetBranch then round-trip preserves returnToBranchList flag', () => {
-    const graph = buildBranchFixture();
-    const runner = new ProtocolRunner();
-    runner.start(graph);
-    runner.chooseSnippetBranch('n-s1');
-
-    const saved = runner.getSerializableState();
-    expect(saved).not.toBeNull();
-    if (saved === null) return;
-    const deserialized = JSON.parse(JSON.stringify(saved)) as typeof saved;
-
-    const restored = new ProtocolRunner();
-    restored.setGraph(graph);
-    restored.restoreFrom(deserialized);
-
-    const state = restored.getState();
-    expect(state.status).toBe('awaiting-snippet-pick');
-    if (state.status !== 'awaiting-snippet-pick') return;
-    expect(state.nodeId).toBe('n-s1');
-
-    const restoredSer = restored.getSerializableState();
-    expect(restoredSer).not.toBeNull();
-    if (restoredSer === null) return;
-    expect(restoredSer.undoStack.length).toBe(1);
-    expect(restoredSer.undoStack[0]?.returnToBranchList).toBe(true);
-    expect(restoredSer.undoStack[0]?.nodeId).toBe('n-q1');
-  });
-
-  it('Test 2: after restore, stepBack returns to question node (flag semantics survived round-trip)', () => {
-    const graph = buildBranchFixture();
-    const runner = new ProtocolRunner();
-    runner.start(graph);
-    runner.chooseSnippetBranch('n-s1');
-
-    const saved = runner.getSerializableState();
-    if (saved === null) return;
-    const deserialized = JSON.parse(JSON.stringify(saved)) as typeof saved;
-
-    const restored = new ProtocolRunner();
-    restored.setGraph(graph);
-    restored.restoreFrom(deserialized);
-
     restored.stepBack();
-    const state = restored.getState();
-    expect(state.status).toBe('at-node');
-    if (state.status !== 'at-node') return;
-    expect(state.currentNodeId).toBe('n-q1');
-  });
-
-  it('Test 3: at-node at question with no chooseSnippetBranch survives round-trip as at-node branch list', () => {
-    const graph = buildBranchFixture();
-    const runner = new ProtocolRunner();
-    runner.start(graph);
-    // Runner is at n-q1 at-node with empty undoStack — the branch list is open
-    const saved = runner.getSerializableState();
-    expect(saved).not.toBeNull();
-    if (saved === null) return;
-    expect(saved.runnerStatus).toBe('at-node');
-    expect(saved.currentNodeId).toBe('n-q1');
-    expect(saved.undoStack.length).toBe(0);
-
-    const deserialized = JSON.parse(JSON.stringify(saved)) as typeof saved;
-    const restored = new ProtocolRunner();
-    restored.setGraph(graph);
-    restored.restoreFrom(deserialized);
-
-    const state = restored.getState();
-    expect(state.status).toBe('at-node');
-    if (state.status !== 'at-node') return;
-    expect(state.currentNodeId).toBe('n-q1');
+    expect(restored.getState()).toMatchObject({ status: 'at-node', currentNodeId: 'question' });
   });
 });
 
-// ── Snapshot round-trip for awaiting-loop-pick — RUN-06 ─────────────────────
-
-describe('snapshot — awaiting-loop-pick (RUN-06)', () => {
-  it('returns non-null at awaiting-loop-pick state with loop node id', () => {
-    const runner = new ProtocolRunner();
-    runner.start(unifiedLoopValidGraph());
-    expect(runner.getState().status).toBe('awaiting-loop-pick');
-    const serialized = runner.getSerializableState();
-    expect(serialized).not.toBeNull();
-    if (serialized === null) return;
-    expect(serialized.runnerStatus).toBe('awaiting-loop-pick');
-    expect(serialized.currentNodeId).toBe('n-loop');
-  });
-
-  it('serialized awaiting-loop-pick snapshot has all required runner fields', () => {
-    const runner = new ProtocolRunner();
-    runner.start(unifiedLoopValidGraph());
-    const serialized = runner.getSerializableState();
-    expect(serialized).not.toBeNull();
-    if (serialized === null) return;
-    expect(typeof serialized.currentNodeId).toBe('string');
-    expect(typeof serialized.accumulatedText).toBe('string');
-    expect(Array.isArray(serialized.undoStack)).toBe(true);
-    expect(Array.isArray(serialized.loopContextStack)).toBe(true);
-    expect(serialized.loopContextStack.length).toBe(1);
-    expect(serialized.loopContextStack[0]?.loopNodeId).toBe('n-loop');
-    expect(serialized.loopContextStack[0]?.iteration).toBe(1);
-    expect('snippetId' in serialized).toBe(true);
-    expect('snippetNodeId' in serialized).toBe(true);
-  });
-
-  it('restores awaiting-loop-pick currentNodeId and status correctly', () => {
+describe('loop snapshots', () => {
+  it('preserves the first frame and its undo entry even when the picker is the first halt', () => {
     const graph = unifiedLoopValidGraph();
     const runner = new ProtocolRunner();
     runner.start(graph);
-    const saved = runner.getSerializableState();
-    expect(saved).not.toBeNull();
-    if (saved === null) return;
-
-    const restored = new ProtocolRunner();
-    restored.setGraph(graph);
-    restored.restoreFrom(saved);
-
-    const state = restored.getState();
-    expect(state.status).toBe('awaiting-loop-pick');
-    if (state.status !== 'awaiting-loop-pick') return;
-    expect(state.nodeId).toBe('n-loop');
+    expect(runner.getSerializableState()).toMatchObject({
+      runnerStatus: 'awaiting-loop-pick', currentNodeId: 'n-loop', accumulatedText: '',
+      loopContextStack: [{ loopNodeId: 'n-loop', iteration: 1 }],
+      undoStack: [expect.objectContaining({ restoreStatus: 'awaiting-loop-pick' })],
+      snippetId: null, snippetNodeId: null,
+    });
+    expect(roundTrip(runner, graph).getState()).toMatchObject({
+      status: 'awaiting-loop-pick', nodeId: 'n-loop', canStepBack: true,
+    });
   });
 
-  it('restores accumulatedText after body-branch walk + dead-end + picker', () => {
+  it('preserves the iteration and accumulated answer when the body returns to the picker', () => {
     const graph = unifiedLoopValidGraph();
     const runner = new ProtocolRunner();
     runner.start(graph);
-    // Body branch → question → answer → dead-end → picker iteration 2
-    runner.chooseLoopBranch('e2');
-    runner.chooseAnswer('n-a1');
-    expect(runner.getState().status).toBe('awaiting-loop-pick');
-
-    const saved = runner.getSerializableState();
-    if (saved === null) return;
-    const originalText = saved.accumulatedText;
-
-    const restored = new ProtocolRunner();
-    restored.setGraph(graph);
-    restored.restoreFrom(saved);
-
-    const state = restored.getState();
-    expect(state.status).toBe('awaiting-loop-pick');
-    if (state.status !== 'awaiting-loop-pick') return;
-    expect(state.accumulatedText).toBe(originalText);
+    expect(runner.chooseLoopBranch('e2')).toBe(true);
+    expect(runner.chooseAnswer('n-a1')).toBe(true);
+    const restored = roundTrip(runner, graph);
+    expect(restored.getState()).toMatchObject({
+      status: 'awaiting-loop-pick', nodeId: 'n-loop', accumulatedText: '1 cm',
+    });
+    expect(restored.getSerializableState()?.loopContextStack).toMatchObject([
+      { loopNodeId: 'n-loop', iteration: 2 },
+    ]);
   });
 
-  it('canStepBack is true in restored awaiting-loop-pick (loop-entry pushed undo — B2 threading ensures this holds even on the first halt after start())', () => {
+  it('preserves restoreStatus so back from a body question re-enters the picker', () => {
     const graph = unifiedLoopValidGraph();
     const runner = new ProtocolRunner();
     runner.start(graph);
-    const saved = runner.getSerializableState();
-    if (saved === null) return;
-    expect(saved.undoStack.length).toBeGreaterThan(0);
-
-    const restored = new ProtocolRunner();
-    restored.setGraph(graph);
-    restored.restoreFrom(saved);
-
-    const state = restored.getState();
-    expect(state.status).toBe('awaiting-loop-pick');
-    if (state.status !== 'awaiting-loop-pick') return;
-    // B2 invariant: undo entry is pushed at loop entry regardless of whether previousCursor
-    // existed; therefore canStepBack=true survives save/restore even if the loop was the
-    // FIRST node advanceThrough visited (no predecessor case). The restored runner's stepBack()
-    // would then be a logical no-op (re-enters the same picker), but the flag must still be true.
-    expect(state.canStepBack).toBe(true);
-  });
-
-  it('getSerializableState → JSON.stringify → JSON.parse → restoreFrom is idempotent at awaiting-loop-pick', () => {
-    const graph = unifiedLoopValidGraph();
-    const runner = new ProtocolRunner();
-    runner.start(graph);
-    runner.chooseLoopBranch('e2');
-    runner.chooseAnswer('n-a1');  // back to picker iteration 2
-
-    const saved = runner.getSerializableState();
-    if (saved === null) return;
-    const json = JSON.stringify(saved);
-    expect(json).not.toContain('[object Set]');  // JSON-safe snapshot guard
-
-    const deserialized = JSON.parse(json) as typeof saved;
-    const restored = new ProtocolRunner();
-    restored.setGraph(graph);
-    restored.restoreFrom(deserialized);
-
-    const originalState = runner.getState();
-    const restoredState = restored.getState();
-    expect(restoredState.status).toBe(originalState.status);
-    if (restoredState.status === 'awaiting-loop-pick' && originalState.status === 'awaiting-loop-pick') {
-      expect(restoredState.nodeId).toBe(originalState.nodeId);
-      expect(restoredState.accumulatedText).toBe(originalState.accumulatedText);
-    }
-  });
-
-  it('loopContextStack with iteration=2 survives JSON round-trip', () => {
-    const graph = unifiedLoopValidGraph();
-    const runner = new ProtocolRunner();
-    runner.start(graph);
-    runner.chooseLoopBranch('e2');
-    runner.chooseAnswer('n-a1');  // back to picker iteration 2
-
-    const saved = runner.getSerializableState();
-    if (saved === null) return;
-    const frame = saved.loopContextStack[saved.loopContextStack.length - 1];
-    expect(frame?.iteration).toBe(2);
-
-    const deserialized = JSON.parse(JSON.stringify(saved)) as typeof saved;
-    const restored = new ProtocolRunner();
-    restored.setGraph(graph);
-    restored.restoreFrom(deserialized);
-
-    const restoredSerialized = restored.getSerializableState();
-    expect(restoredSerialized).not.toBeNull();
-    if (restoredSerialized === null) return;
-    expect(restoredSerialized.loopContextStack[0]?.iteration).toBe(2);
-    expect(restoredSerialized.loopContextStack[0]?.loopNodeId).toBe('n-loop');
-  });
-
-  it('SESSION-RT: restored session stepBack re-enters awaiting-loop-pick (restoreStatus survives JSON round-trip)', () => {
-    const graph = unifiedLoopValidGraph();
-    const runner = new ProtocolRunner();
-    runner.start(graph);
-    // start() → first loop-entry pushes UndoEntry{restoreStatus:'awaiting-loop-pick'} at n-loop
-    expect(runner.getState().status).toBe('awaiting-loop-pick');
-    // chooseLoopBranch body pushes a second UndoEntry{restoreStatus:'awaiting-loop-pick'}, advances to n-q1
-    runner.chooseLoopBranch('e2');
-    const state = runner.getState();
-    expect(state.status).toBe('at-node');
-    if (state.status !== 'at-node') return;
-    expect(state.currentNodeId).toBe('n-q1');
-
-    // Persist via getSerializableState and round-trip through JSON (host persistence boundary).
-    // Cast as `typeof saved` to catch type drift in the serialized shape (snapshot-suite convention).
-    const saved = runner.getSerializableState();
-    expect(saved).not.toBeNull();
-    if (saved === null) return;
-    // restoreStatus MUST survive the round-trip — this is the regression.
-    expect(saved.undoStack[saved.undoStack.length - 1]?.restoreStatus).toBe('awaiting-loop-pick');
-    const json = JSON.stringify(saved);
-    const deserialized = JSON.parse(json) as typeof saved;
-
-    const restored = new ProtocolRunner();
-    restored.setGraph(graph);
-    restored.restoreFrom(deserialized);
-    let rState = restored.getState();
-    expect(rState.status).toBe('at-node');
-    if (rState.status !== 'at-node') return;
-    expect(rState.currentNodeId).toBe('n-q1');
-    expect(rState.canStepBack).toBe(true);
-
-    // stepBack on the restored session re-enters the loop picker (NOT at-node) —
-    // proves restoreStatus was preserved through the serialization seam.
+    expect(runner.chooseLoopBranch('e2')).toBe(true);
+    const restored = roundTrip(runner, graph);
+    expect(restored.getState()).toMatchObject({ status: 'at-node', currentNodeId: 'n-q1', canStepBack: true });
+    expect(restored.getSerializableState()?.undoStack.at(-1)?.restoreStatus).toBe('awaiting-loop-pick');
     restored.stepBack();
-    rState = restored.getState();
-    expect(rState.status).toBe('awaiting-loop-pick');
-    if (rState.status !== 'awaiting-loop-pick') return;
-    expect(rState.nodeId).toBe('n-loop');
+    expect(restored.getState()).toMatchObject({ status: 'awaiting-loop-pick', nodeId: 'n-loop' });
   });
 });
