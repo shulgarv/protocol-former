@@ -4,7 +4,7 @@ import { attachTextExpansion } from '../expansion/textarea';
 import { normalizeUiScale } from '../utils/ui-scale';
 import { formatConclusion, type ConclusionBlock } from '../protocol/conclusion-blocks';
 import { createBlockHeading } from './conclusion-block-heading';
-import { chord, draftActions, shortcut, type ShortcutOverrides } from '../runner/shortcuts';
+import { chord, draftActions, shortcutKeys, type ShortcutOverrides } from '../runner/shortcuts';
 
 interface Block extends ConclusionBlock { pending: string; folded?: boolean }
 interface BlockView {
@@ -56,14 +56,20 @@ export class RunnerConclusionDraft {
     this.sections.addEventListener('keydown', event => {
       if (this.destroyed || event.defaultPrevented || event.isComposing || event.keyCode === 229) return;
       const key = chord(event);
-      const action = draftActions.find(id => shortcut(id, getShortcuts?.()) === key);
+      const overrides = getShortcuts?.();
+      const action = draftActions.find(id => shortcutKeys(id, overrides).includes(key));
       if (!action) return;
       const index = this.views.findIndex(view => view.section.contains(event.target as Node));
       if (index < 0) return;
       event.preventDefault();
       event.stopPropagation();
-      const delta = action.startsWith('previous') ? -1 : 1;
       const view = this.views[index]!;
+      if (action === 'move-up' || action === 'move-down') {
+        const line = view.rows.findIndex(row => row.contains(event.target as Node));
+        if (line >= 0) this.moveByKey(index, line, action === 'move-up' ? -1 : 1);
+        return;
+      }
+      const delta = action.startsWith('previous') ? -1 : 1;
       if (action.endsWith('line') && !view.block.folded) {
         const fields = [view.title, ...view.list.querySelectorAll<HTMLTextAreaElement>('textarea'), view.input];
         const current = fields.findIndex(field => field === event.target);
@@ -291,12 +297,7 @@ export class RunnerConclusionDraft {
     if (drop) this.endDrag();
     if (same && target === source.index) { this.clearIndicator(); return; }
     if (drop) {
-      const [line] = source.view.block.items.splice(source.index, 1);
-      if (line === undefined) return;
-      view.block.items.splice(target, 0, line);
-      if (!same) this.renderLines(source.view);
-      this.renderLines(view);
-      this.changed();
+      this.moveLine(source.view, source.index, view, target);
       return;
     }
     event.dataTransfer.dropEffect = 'move';
@@ -306,6 +307,30 @@ export class RunnerConclusionDraft {
     this.clearIndicator();
     row.addClass(cls);
     this.indicator = { row, cls };
+  }
+
+  private moveByKey(index: number, line: number, delta: -1 | 1): void {
+    const source = this.views[index]!;
+    const next = line + delta;
+    const target = next < 0 || next >= source.rows.length ? this.views[index + delta] : source;
+    if (!target) return;
+    const slot = target === source ? next : delta < 0 ? target.rows.length : 0;
+    const field = source.rows[line]!.querySelector('textarea')!;
+    const { selectionStart, selectionEnd, selectionDirection } = field;
+    if (target.block.folded) target.section.querySelector<HTMLButtonElement>('.rp-draft-fold')?.click();
+    this.moveLine(source, line, target, slot);
+    const moved = target.rows[slot]!.querySelector('textarea')!;
+    moved.focus();
+    moved.setSelectionRange(selectionStart, selectionEnd, selectionDirection);
+  }
+
+  private moveLine(source: BlockView, index: number, target: BlockView, slot: number): void {
+    const [line] = source.block.items.splice(index, 1);
+    if (line === undefined) return;
+    target.block.items.splice(slot, 0, line);
+    if (source !== target) this.renderLines(source);
+    this.renderLines(target);
+    this.changed();
   }
 
   private labelControl(parent: HTMLElement, control: HTMLElement, key: string): void {

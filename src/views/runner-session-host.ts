@@ -710,6 +710,7 @@ export class RunnerSessionHost {
       || state.status === 'awaiting-snippet-fill');
     this.renderProgress?.(this.progress?.percent(state) ?? 0);
     this.contentEl.empty();
+    this.actionsEl.removeAttribute('aria-busy');
     this.actionsEl.empty();
     this.renderedOptions = [];
 
@@ -889,7 +890,7 @@ export class RunnerSessionHost {
   }
 
   renderShortcuts(): void {
-    if (!this.mounted) return;
+    if (!this.mounted || (this.output?.isWriting() && this.renderedOptions.length)) return;
     const context = this.buildKeyContext();
     applyOptionBadges(this.renderedOptions, context.mode === 'ready');
     this.renderHints?.(this.hintsVisible ? context : null, this.options.getShortcuts?.());
@@ -980,17 +981,20 @@ export class RunnerSessionHost {
           const saved = await store.update(protocolPath, doc => {
             // Recheck identity, ownership and graph revision inside the per-file lock.
             if (!current() || !this.canEditProtocol() || doc === null || questionEditRevision(doc) !== this.editRevision
-              || (edit.option?.kind === 'snippet' && snippetFolderPath !== this.options.getSnippetFolderPath())) {
+              || (edit.additions.some(option => option.kind === 'snippet') && snippetFolderPath !== this.options.getSnippetFolderPath())) {
               throw new QuestionEditFailure(t('runnerEdit.conflict'));
             }
-            if (edit.removeId && (edit.removeId === this.options.startNodeId || this.runner.needsNode(edit.removeId)
-              || !isBlankAnswer(this.answerDrafts.get(edit.removeId)))) {
-              throw new QuestionEditFailure(t('runnerEdit.inUse'));
+            for (const id of edit.removeIds) {
+              if (id === this.options.startNodeId || this.runner.needsNode(id) || !isBlankAnswer(this.answerDrafts.get(id))) {
+                throw new QuestionEditFailure(t('runnerEdit.inUse'));
+              }
             }
             const candidate = applyQuestionEdit(doc, graph, question, edit);
-            if (edit.option?.kind === 'snippet' && edit.option.target === 'folder'
-              && !(app.vault.getAbstractFileByPath(`${snippetFolderPath}/${edit.option.relativePath}`) instanceof TFolder)) {
-              throw new QuestionEditFailure(t('runnerEdit.pickSnippet'));
+            for (const option of edit.additions) {
+              if (option.kind === 'snippet' && option.target === 'folder'
+                && !(app.vault.getAbstractFileByPath(`${snippetFolderPath}/${option.relativePath}`) instanceof TFolder)) {
+                throw new QuestionEditFailure(t('runnerEdit.pickSnippet'));
+              }
             }
             const parsed = this.parseGraph(JSON.stringify(candidate));
             if (!parsed.success) throw new QuestionEditFailure(parsed.error);
@@ -1275,7 +1279,7 @@ export class RunnerSessionHost {
     await this.finishAdvance(beforeText, lifecycleGeneration, operationGeneration);
   }
 
-  /** A nonempty write renders its own pending and final states; a textless advance still needs a render. */
+  /** A write owns the next render; a textless advance still needs one. */
   private async finishAdvance(beforeText: string, lifecycleGeneration: number, operationGeneration: number): Promise<void> {
     const delta = this.captureAccumulatorDelta(beforeText);
     await this.appendToTargetNote(delta, lifecycleGeneration);
@@ -1341,7 +1345,21 @@ export class RunnerSessionHost {
     if (!this.isLifecycleCurrent(lifecycleGeneration) || this.output === null || this.output.isWriting()) return;
     const output = this.output;
     const flushing = output.flush();
-    this.render();
+    if (this.renderedOptions.length) {
+      // Freeze this projection until acknowledgement. Replacing it with a busy
+      // screen even for a single frame collapses the options and moves the draft.
+      ++this.operationGeneration;
+      this.clearPendingAnswerFields();
+      this.actionsEl?.setAttribute('aria-busy', 'true');
+      for (const option of this.renderedOptions) {
+        if (option.keyboardElement) (option.keyboardElement as HTMLTextAreaElement).readOnly = true;
+      }
+      // insertConclusionDraft checks the output lock too. Avoid flashing its
+      // button between disabled and enabled on every answer.
+    } else {
+      // Startup, snippet pickers and recovery must still retire their controls.
+      this.render();
+    }
     try {
       await flushing;
     } catch (error) {

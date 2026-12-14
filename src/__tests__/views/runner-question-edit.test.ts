@@ -71,15 +71,18 @@ async function mount(doc = protocol(), path = 'Protocols/test.rp.json') {
     withTargetNoteLock: async (_path, operation) => operation(),
   });
   expect(await host.mount(root as unknown as HTMLElement)).toBe(true);
-  function edit(action = '') {
+  function edit(action?: 'answer' | 'snippet') {
     click(root.querySelector('.rp-edit-question-btn')!);
     const modal = host['questionModal']!;
     const body = modal.contentEl as unknown as MockEl;
-    const select = body.querySelector('select')!;
-    select.value = action;
-    select.dispatchEvent({ type: 'change' });
+    const add = (kind: 'answer' | 'snippet') => {
+      click(body.querySelector(`.rp-add-${kind}`)!);
+      return modal['child']!.contentEl as unknown as MockEl;
+    };
+    const child = action ? add(action) : undefined;
     return {
-      modal, body, prompt: body.querySelector('textarea')!, answer: body.querySelectorAll('textarea')[1]!,
+      modal, body, add, child, prompt: body.querySelector('textarea')!,
+      confirm: () => click(child!.querySelector('.mod-cta')!),
       save: () => click(body.querySelector('.mod-cta')!),
     };
   }
@@ -101,13 +104,15 @@ describe('editing the current Runner question', () => {
     expect(h.host.handleKeydown({ code: 'KeyE', preventDefault() {} } as KeyboardEvent)).toBe(true);
     expect(h.host.checkCommand('skip', true)).toBe(false);
     const body = h.host['questionModal']!.contentEl as unknown as MockEl;
-    const action = body.querySelector('select')!;
-    action.value = 'remove';
-    action.dispatchEvent({ type: 'change' });
-    body.querySelector('.rp-remove-node')!.value = 'a';
-    click(body.querySelector('.mod-cta')!);
+    expect(body.querySelector('select')).toBeNull();
+    const remove = body.querySelector('.rp-remove-node')!;
+    const name = body.querySelector('.rp-option-name')!;
+    click(remove);
+    expect(name.disabled).toBe(true);
     expect(h.write).not.toHaveBeenCalled();
-    body.querySelector('.rp-confirm-remove')!.checked = true;
+    click(remove);
+    expect(name.disabled).toBe(false);
+    click(remove);
     click(body.querySelector('.mod-cta')!);
     await vi.advanceTimersByTimeAsync(0);
     const saved = h.saved();
@@ -126,14 +131,14 @@ describe('editing the current Runner question', () => {
     doc.edges = doc.edges.filter(edge => edge.id !== 'next-f');
     const h = await mount(doc);
     type(h.root.querySelector('.rp-free-text-answer-textarea')!, 'Pending');
-    const edit = h.edit('remove');
-    for (const id of ['f', 'a', 'q']) {
-      edit.body.querySelector('.rp-remove-node')!.value = id;
-      edit.body.querySelector('.rp-confirm-remove')!.checked = true;
+    const edit = h.edit();
+    for (const remove of edit.body.querySelectorAll('.rp-remove-node')) {
+      click(remove);
       edit.save();
       await vi.advanceTimersByTimeAsync(0);
       expect(edit.body.querySelector('.rp-question-edit-error')!._text).not.toBe('');
       expect(h.write).not.toHaveBeenCalled();
+      click(remove);
     }
     expect(h.root.querySelector('.rp-free-text-answer-textarea')!.value).toBe('Pending');
     h.host.dispose();
@@ -145,8 +150,9 @@ describe('editing the current Runner question', () => {
     type(h.root.querySelector('.rp-runner-draft-input')!, 'Private draft');
     const edit = h.edit('answer');
     edit.prompt.value = 'Updated';
-    edit.answer.value = 'New text';
-    edit.body.querySelector('input')!.value = 'New button';
+    edit.child!.querySelector('textarea')!.value = 'New text';
+    edit.child!.querySelector('input')!.value = 'New button';
+    edit.confirm();
     const oldButton = h.root.querySelector('.rp-answer-btn')!;
     click(oldButton);
     edit.save();
@@ -186,6 +192,61 @@ describe('editing the current Runner question', () => {
     h.host.dispose();
   });
 
+  it('edits captions in place without changing report text or a linked question and cancels just the child', async () => {
+    const doc = protocol();
+    doc.edges.push({ id: 'direct', fromNodeId: 'q', toNodeId: 'next', label: 'Jump' });
+    const h = await mount(doc);
+    const edit = h.edit();
+    const names = edit.body.querySelectorAll('.rp-option-name');
+    expect(names.map(input => input.value)).toEqual(['Old', 'Custom', 'Jump']);
+    expect(edit.body.querySelectorAll('.rp-remove-node')).toHaveLength(2);
+    names[0]!.value = 'Short';
+    names[1]!.value = 'Enter text';
+    names[2]!.value = 'Continue';
+    edit.add('snippet');
+    edit.modal['child']!.close();
+    expect(getPickerMockInstances()[0]!.unmounted).toBe(true);
+    expect(h.host.hasOpenChildModal()).toBe(true);
+    edit.save();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(h.write).toHaveBeenCalledOnce();
+    expect(h.root.querySelector('.rp-answer-btn')!._text).toBe('Short');
+    expect(h.root.querySelector('.rp-free-text-answer-prompt')!._text).toBe('Enter text');
+    expect(h.root.querySelector('.rp-question-transition-btn')!._text).toBe('Continue');
+    click(h.root.querySelector('.rp-answer-btn')!);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(h.app.vault.modify).toHaveBeenCalledExactlyOnceWith(h.note, 'Opening\nOld');
+    expect(h.root.querySelector('.rp-question-text')!._text).toBe('Second');
+    h.host.dispose();
+  });
+
+  it('saves several new options and a deletion atomically, retaining order and snippet bindings', async () => {
+    const h = await mount();
+    const edit = h.edit('snippet');
+    const pick = getPickerMockInstances()[0]!.options.onSelect as SnippetTreePickerOptions['onSelect'];
+    pick({ kind: 'file', relativePath: 'report.md' });
+    edit.confirm();
+    const answer = edit.add('answer');
+    answer.querySelector('input')!.value = 'Type';
+    answer.querySelector('input[type="checkbox"]')!.checked = true;
+    click(answer.querySelector('.mod-cta')!);
+    click(edit.body.querySelector('.rp-remove-node')!);
+    edit.save();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(h.write).toHaveBeenCalledOnce();
+    expect(h.saved().nodes.slice(-2).map(n => n.fields)).toEqual([
+      { snippetPath: 'report.md' }, { answerText: '', freeText: true, displayLabel: 'Type' },
+    ]);
+    const next = h.edit();
+    const names = next.body.querySelectorAll('.rp-option-name');
+    expect(names.map(input => input.value)).toEqual(['Custom', 'report', 'Type']);
+    names[1]!.value = 'Report button';
+    next.save();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(h.saved().nodes.at(-2)!.fields).toEqual({ snippetPath: 'report.md', snippetLabel: 'Report button' });
+    h.host.dispose();
+  });
+
   it('requires an explicit route when siblings diverge, then runs the new file-bound snippet', async () => {
     const doc = protocol();
     doc.edges = doc.edges.filter(edge => edge.id !== 'next-f');
@@ -196,9 +257,11 @@ describe('editing the current Runner question', () => {
     const edit = h.edit('snippet');
     const picker = getPickerMockInstances()[0]!;
     (picker.options.onSelect as SnippetTreePickerOptions['onSelect'])({ kind: 'file', relativePath: 'report.md' });
-    edit.save();
+    edit.confirm();
     expect(h.write).not.toHaveBeenCalled();
-    edit.body.querySelectorAll('select')[1]!.value = '0';
+    expect(edit.child!.querySelector('.rp-question-edit-error')!._text).not.toBe('');
+    edit.child!.querySelector('select')!.value = '0';
+    edit.confirm();
     edit.save();
     await vi.advanceTimersByTimeAsync(0);
     expect(picker.unmounted).toBe(true);
@@ -217,6 +280,7 @@ describe('editing the current Runner question', () => {
     const edit = h.edit('snippet');
     const select = getPickerMockInstances()[0]!.options.onSelect as SnippetTreePickerOptions['onSelect'];
     select({ kind: 'folder', relativePath: 'Group' });
+    edit.confirm();
     doc.layoutDirection = 'TB';
     doc.nodes[2]!.x = 800;
     h.change(doc);
@@ -233,7 +297,9 @@ describe('editing the current Runner question', () => {
   it('adds a loop body without popping the loop, and retains the original exit', async () => {
     const h = await mount(protocol(true));
     const edit = h.edit('answer');
-    edit.answer.value = 'Repeatable';
+    expect(edit.child!.querySelector('select')).toBeNull();
+    edit.child!.querySelector('textarea')!.value = 'Repeatable';
+    edit.confirm();
     edit.save();
     await vi.advanceTimersByTimeAsync(0);
     click(h.root.querySelectorAll('.rp-loop-body-btn').at(-1)!);
@@ -253,6 +319,7 @@ describe('editing the current Runner question', () => {
     cancelled.modal.close();
     const edit = h.edit('snippet');
     (getPickerMockInstances()[0]!.options.onSelect as SnippetTreePickerOptions['onSelect'])({ kind: 'file', relativePath: 'missing.md' });
+    edit.confirm();
     edit.save();
     await vi.advanceTimersByTimeAsync(0);
     expect(h.write).not.toHaveBeenCalled();
@@ -316,6 +383,20 @@ describe('editing the current Runner question', () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(h.write).not.toHaveBeenCalled();
     expect(h.refresh).not.toHaveBeenCalled();
+  });
+
+  it('closes the nested picker on disposal and ignores a late selection', async () => {
+    const h = await mount();
+    const edit = h.edit('snippet');
+    const picker = getPickerMockInstances()[0]!;
+    const add = edit.child!.querySelector('.mod-cta')!;
+    h.host.dispose();
+    expect(picker.unmounted).toBe(true);
+    (picker.options.onSelect as SnippetTreePickerOptions['onSelect'])({ kind: 'file', relativePath: 'report.md' });
+    click(add);
+    expect(edit.body.children).toHaveLength(0);
+    expect(edit.child!.children).toHaveLength(0);
+    expect(h.write).not.toHaveBeenCalled();
   });
 
   it('does not project a late successful write after disposal', async () => {

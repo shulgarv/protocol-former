@@ -53,10 +53,45 @@ describe('RunnerConclusionDraft', () => {
     expect(move(s.find('input'), 'ArrowUp', false, false)).not.toHaveBeenCalled();
     expect(move(s.find('input'), 'ArrowUp')).toHaveBeenCalledOnce();
     expect(two!.focusCount).toBe(1);
-    move(two!, 'ArrowDown', true);
-    expect(three!.focusCount).toBe(1);
-    move(three!, 'ArrowUp', true);
+    move(two!, 'KeyK');
     expect(one!.focusCount).toBe(1);
+    move(one!, 'KeyJ');
+    expect(two!.focusCount).toBe(2);
+    move(two!, 'PageDown');
+    expect(three!.focusCount).toBe(1);
+    move(three!, 'PageUp');
+    expect(one!.focusCount).toBe(2);
+    expect(s.draft.hasUninsertedText()).toBe(false);
+    s.draft.destroy();
+  });
+
+  it('moves a focused item with arrows and J/K across folded blocks and retains selection and pending inputs', () => {
+    const s = setup();
+    s.draft.setPresetBlocks([{ title: 'Result', items: ['One', 'Two'] }, { title: 'Next', items: [] }]);
+    const sections = s.container.querySelector('.rp-draft-sections')!;
+    const fold = s.container.querySelectorAll('.rp-draft-fold')[1]!;
+    fold.click();
+    s.type('pending');
+    const lines = () => s.container.querySelectorAll('.rp-runner-draft-line');
+    const move = (target: MockEl, code: string) => {
+      sections.dispatchEvent({ type: 'keydown', target, code, shiftKey: true, altKey: true,
+        preventDefault: vi.fn(), stopPropagation: vi.fn() } as MockEvent);
+    };
+    const first = lines()[0]!;
+    first.setSelectionRange(1, 3, 'backward');
+    move(first, 'ArrowUp');
+    expect(lines()[0]).toBe(first);
+    move(first, 'ArrowDown');
+    expect(s.draft.getText()).toBe('Result\nTwo\nOne\npending');
+    expect(lines()[1]).toMatchObject({ focusCount: 1, selectionStart: 1, selectionEnd: 3, selectionDirection: 'backward' });
+    move(lines()[1]!, 'KeyJ');
+    expect(fold.getAttribute('aria-expanded')).toBe('true');
+    expect(s.draft.getText()).toBe('Result\nTwo\npending\n\nNext\nOne');
+    expect(lines()[1]!.focusCount).toBe(1);
+    move(lines()[1]!, 'KeyK');
+    move(lines()[1]!, 'ArrowUp');
+    expect(s.draft.getText()).toBe('Result\nOne\nTwo\npending');
+    s.type('');
     expect(s.draft.hasUninsertedText()).toBe(false);
     s.draft.destroy();
   });

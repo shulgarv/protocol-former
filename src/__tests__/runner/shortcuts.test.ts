@@ -30,6 +30,11 @@ describe('local shortcut assignments', () => {
       expect(canBind('edit', key)).toBe(false);
     }
     expect(canBind('next-block', 'D')).toBe(false);
+    expect(canBind('next-block', 'Alt+Shift+J')).toBe(false);
+    expect(canBind('next-block', 'Alt+PageDown')).toBe(true);
+    const rows = localShortcuts(defaultT, { 'next-block': 'Alt+J', 'move-up': 'Ctrl+U' });
+    expect(rows.filter(row => row.keys.includes('Alt+J')).map(row => row.action)).toEqual(['next-block']);
+    expect(rows.some(row => row.keys.includes('Alt+Shift+K'))).toBe(false);
     expect(canBind('next-block', 'Alt+ArrowDown')).toBe(false);
     expect(canBind('next-block', 'Alt+D')).toBe(true);
     expect(canBind('skip', 'D', { edit: 'D' })).toBe(false);

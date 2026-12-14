@@ -7,7 +7,8 @@ export const runnerDefaults = {
 };
 export const draftDefaults = {
   'previous-line': 'Alt+ArrowUp', 'next-line': 'Alt+ArrowDown',
-  'previous-block': 'Alt+Shift+ArrowUp', 'next-block': 'Alt+Shift+ArrowDown',
+  'move-up': 'Alt+Shift+ArrowUp', 'move-down': 'Alt+Shift+ArrowDown',
+  'previous-block': 'Alt+PageUp', 'next-block': 'Alt+PageDown',
 };
 export type RunnerShortcut = keyof typeof runnerDefaults;
 export type DraftShortcut = keyof typeof draftDefaults;
@@ -20,6 +21,19 @@ export const defaults = { ...runnerDefaults, ...draftDefaults };
 export function shortcut(action: Shortcut, overrides?: ShortcutOverrides): string {
   const value = overrides?.[action];
   return typeof value === 'string' && value ? value : defaults[action];
+}
+
+const vimKeys: Partial<Record<Shortcut, string>> = {
+  'previous-line': 'Alt+K', 'next-line': 'Alt+J',
+  'move-up': 'Alt+Shift+K', 'move-down': 'Alt+Shift+J',
+};
+
+/** Existing explicit bindings take precedence over new default aliases. */
+export function shortcutKeys(action: Shortcut, overrides?: ShortcutOverrides): string[] {
+  const primary = shortcut(action, overrides);
+  const alias = vimKeys[action];
+  if (!alias || primary !== defaults[action] || draftActions.some(id => shortcut(id, overrides) === alias)) return [primary];
+  return [primary, alias];
 }
 
 export function chord(input: Omit<RunnerKeyInput, 'target'>): string {
@@ -36,12 +50,12 @@ export function chord(input: Omit<RunnerKeyInput, 'target'>): string {
 /** Do not shadow plain typing, numeric choices, native activation or legacy aliases. */
 export function canBind(action: Shortcut, key: string, overrides?: ShortcutOverrides): boolean {
   const draft = action in draftDefaults;
-  if (!/^(?:Ctrl\+)?(?:Meta\+)?(?:Alt\+)?(?:Shift\+)?(?:[A-Z0-9]|F(?:[1-9]|1\d|2[0-4])|Arrow(?:Up|Down|Left|Right)|Esc)$/.test(key)) return false;
+  if (!/^(?:Ctrl\+)?(?:Meta\+)?(?:Alt\+)?(?:Shift\+)?(?:[A-Z0-9]|F(?:[1-9]|1\d|2[0-4])|Arrow(?:Up|Down|Left|Right)|Page(?:Up|Down)|Esc)$/.test(key)) return false;
   if (draft) {
     if (!/^(Ctrl|Meta|Alt)\+/.test(key)) return false;
   } else {
     if (/^(Shift\+)?[1-9]$/.test(key) || (/\+Arrow(Left|Right)$/.test(key) && /^(Ctrl|Meta|Alt)\+/.test(key))) return false;
     if (key === 'Esc' && action !== 'close') return false;
   }
-  return !(draft ? draftActions : runnerActions).some(other => other !== action && shortcut(other, overrides) === key);
+  return !(draft ? draftActions : runnerActions).some(other => other !== action && shortcutKeys(other, overrides).includes(key));
 }

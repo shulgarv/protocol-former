@@ -673,13 +673,18 @@ describe('RunnerSessionHost conclusion draft', () => {
     } finally { vi.useRealTimers(); }
   });
 
-  it('refuses close during automatic output with visible feedback', async () => {
-    const h = harness(answerGraph());
+  it('blocks draft insertion without dimming the button and refuses close during automatic output', async () => {
+    const h = harness(answerGraph(), '{}', true);
     await h.host.mount(h.root as unknown as HTMLElement);
+    typeDraft(h, 'Keep this draft');
+    const insert = h.root.querySelector('.rp-runner-draft-insert')!;
     const pending = deferred<string>();
     h.app.vault.process.mockImplementationOnce(() => pending.promise);
     const writing = (h.host as any).handleAnswerClick((h.host as any).graph.nodes.get('answer'));
     await flushMicrotasks();
+    expect(insert.disabled).toBe(false);
+    insert.click();
+    expect(h.withTargetNoteLock).toHaveBeenCalledOnce();
     h.host.requestClose();
     expect(h.onRequestClose).not.toHaveBeenCalled();
     expect(h.notify).toHaveBeenCalled();
@@ -863,20 +868,24 @@ describe('RunnerSessionHost conclusion draft', () => {
     h.host.dispose();
   });
 
-  it('switches from writing-only content to visible output recovery actions', async () => {
+  it('keeps the question stable until acknowledgement and shows recovery on failure', async () => {
     const h = harness(answerGraph(), '{}', false);
     const bound = bindEditor(h);
     await h.host.mount(h.root as unknown as HTMLElement);
     const saving = deferred<void>();
     bound.save.mockImplementationOnce(() => saving.promise);
     const warning = vi.spyOn(console, 'error').mockImplementation(() => {});
-    h.root.querySelector('.rp-answer-btn')!.dispatchEvent({ type: 'click' });
+    const question = h.root.querySelector('.rp-question-text');
+    const answer = h.root.querySelector('.rp-answer-btn')!;
+    answer.dispatchEvent({ type: 'click' });
     await flushMicrotasks();
-    expect(h.root.hasClass('rp-state-content-only')).toBe(true);
-    expect(h.root.hasClass('rp-state-actions')).toBe(false);
-    expect(h.root.querySelector('p')?.textContent).toBe(h.plugin.i18n.t('protocolRunner.processing'));
-    expect(h.root.querySelector('pre')).toBeNull();
-    expect(h.root.querySelectorAll('.rp-answer-btn')).toHaveLength(0);
+    expect(h.root.hasClass('rp-state-content-only')).toBe(false);
+    expect(h.root.hasClass('rp-state-actions')).toBe(true);
+    expect(h.root.querySelector('.rp-question-text')).toBe(question);
+    expect(h.root.querySelector('.rp-answer-btn')).toBe(answer);
+    expect(h.root.querySelector('.rp-runner-session-actions')?.getAttribute('aria-busy')).toBe('true');
+    answer.dispatchEvent({ type: 'click' });
+    expect(bound.editor.replaceRange).toHaveBeenCalledOnce();
     saving.reject(new Error('save failed after editor mutation'));
     await flushMicrotasks();
     warning.mockRestore();
@@ -1390,7 +1399,7 @@ describe('RunnerSessionHost note deltas and snippets', () => {
       preventDefault: vi.fn(),
     } as unknown as KeyboardEvent;
     expect(h.host.handleKeydown(event)).toBe(false);
-    expect(h.root.querySelector('.rp-question-text')).toBeNull();
+    expect(h.root.querySelector('.rp-answer-btn')).toBe(answer);
 
     pendingRead.resolve('Seed\n');
     await flushMicrotasks();
@@ -2768,17 +2777,19 @@ describe('RunnerSessionHost keyboard model', () => {
     h.host.dispose();
   });
 
-  it('hides shortcuts during a write but still routes Esc to the busy notice', async () => {
+  it('keeps the same buttons and hints while blocking input and routing Esc to the busy notice', async () => {
     const h = harness(twoOptionGraph());
     const pendingRead = deferred<string>();
     h.app.vault.read.mockImplementation((file: { path: string }) =>
       file.path === h.protocolFile.path ? Promise.resolve('{}') : pendingRead.promise);
     await h.host.mount(h.root as unknown as HTMLElement);
-    h.root.querySelector('.rp-answer-btn')!.dispatchEvent({ type: 'click' });
+    const before = hintKeys(h.root);
+    const button = h.root.querySelector('.rp-answer-btn')!;
+    button.dispatchEvent({ type: 'click' });
     await flushMicrotasks(2);
 
-    expect(hintKeys(h.root)).toEqual([]);
-    expect(h.root.querySelector('.rp-runner-key-hints')?.hasClass('is-hidden')).toBe(true);
+    expect(hintKeys(h.root)).toEqual(before);
+    expect(h.root.querySelector('.rp-answer-btn')).toBe(button);
     const { event, preventDefault } = keyboard({ code: 'Digit1', key: '1' });
     expect(h.host.handleKeydown(event)).toBe(false);
     expect(preventDefault).not.toHaveBeenCalled();
@@ -2787,6 +2798,8 @@ describe('RunnerSessionHost keyboard model', () => {
     expect(h.onRequestClose).not.toHaveBeenCalled();
     pendingRead.resolve('Seed\n');
     await flushMicrotasks();
+    expect(h.root.querySelector('.rp-answer-btn')).not.toBe(button);
+    expect(h.root.querySelector('.rp-runner-session-actions')?.getAttribute('aria-busy')).toBeNull();
     h.host.dispose();
   });
 });

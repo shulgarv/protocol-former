@@ -339,7 +339,7 @@ describe('Settings runner hint row', () => {
     const table = containerEl.querySelector('.rp-runner-keys-table');
     expect(table).not.toBeNull();
     const rows = table!.querySelectorAll('tr');
-    expect(Array.from(rows, row => row.querySelector('kbd')!.textContent)).toEqual(expect.arrayContaining(['E', 'C', 'Alt+↑', 'Alt+Shift+↓']));
+    expect(Array.from(rows, row => row.querySelector('kbd')!.textContent)).toEqual(expect.arrayContaining(['E', 'C', 'Alt+↑ / Alt+K', 'Alt+Shift+↓ / Alt+Shift+J', 'Alt+PageDown']));
     expect(rows[0]!.querySelector('kbd')!.textContent).toBe('1–9');
   });
 });

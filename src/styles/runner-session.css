@@ -250,13 +250,53 @@
   min-width: 0;
 }
 
-.rp-question-edit .rp-remove-node {
-  text-overflow: ellipsis;
+.rp-question-options {
+  display: grid;
+  gap: var(--size-4-2);
 }
 
-.rp-question-edit .rp-confirm-remove + span {
-  margin-inline-start: var(--size-4-1);
+.rp-question-option,
+.rp-question-add,
+.rp-question-add button {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-2);
+}
+
+.rp-question-chip {
+  padding: var(--size-2-1) var(--size-4-2);
+  border-radius: var(--radius-l);
+  background: var(--background-secondary);
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+
+.rp-question-option .rp-option-name {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--input-height);
+  max-height: 8em;
+  field-sizing: content;
+  resize: vertical;
+}
+
+.rp-question-option.is-removed .rp-option-name {
+  text-decoration: line-through;
   color: var(--text-error);
+}
+
+.rp-question-option .rp-remove-node:hover {
+  color: var(--text-error);
+}
+
+.rp-question-add {
+  flex-wrap: wrap;
+  margin-block: var(--size-4-3);
+}
+
+.rp-question-add .svg-icon {
+  width: var(--icon-s);
+  height: var(--icon-s);
 }
 
 .rp-question-edit-field textarea {
@@ -273,6 +313,7 @@
   color: var(--text-muted);
 }
 
+.rp-question-edit-warning,
 .rp-question-edit-error {
   color: var(--text-error);
   white-space: pre-wrap;

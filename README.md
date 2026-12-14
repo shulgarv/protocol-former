@@ -114,7 +114,9 @@ The runner takes focus when it opens and returns focus to itself after each acti
 | `F` | Focus the free-text answer field; when a question has several, the first blank one. |
 | `E` | Edit the current question. |
 | `C` | Focus the conclusion draft. |
-| `Alt+↑` / `Alt+↓` | Move between draft fields and lines. Add `Shift` to move between blocks, opening folded blocks. |
+| `Alt+↑` / `Alt+↓` or `Alt+K` / `Alt+J` | Move focus between draft fields and items. |
+| `Alt+Shift+↑` / `Alt+Shift+↓` or `Alt+Shift+K` / `Alt+Shift+J` | Move the focused item up or down, including into an adjacent block. Focus follows the item. |
+| `Alt+PageUp` / `Alt+PageDown` | Jump to the previous or next draft block, opening it if folded. |
 | `V` | Insert the conclusion draft into the bound note. |
 | `H` | Show or hide the hint row. |
 | `Esc` | Close the runner when focus is not in a text field. If the conclusion draft contains uninserted text, Protocol Former asks before discarding it. |
@@ -147,9 +149,11 @@ Runner sessions are transient: they are not restored after Obsidian restarts, an
 
 ### Editing a question during a run
 
-Press `E` (or click the **pencil** in floating/sidebar mode). Change the question text or add an answer or snippet button (file or folder). If the options lead to different steps, choose where to continue. In a loop, the new option returns to the current question.
+Press `E` (or click the **pencil** in floating/sidebar mode). Edit the question and option names directly. Renaming an answer does not change its inserted text. Renaming a shared node affects its other questions too.
 
-**Delete node** removes a selected, unshared child and its edges after confirmation, without deleting subtrees or snippet files. Deletion is blocked if the graph would become invalid, a draft answer would be lost or the session needs the node for Back. Deletion clears Redo, not previously inserted text.
+**+ Answer** and **+ Snippet** open a separate dialog for the new option. If the options lead to different steps, choose where to continue. In a loop, the new option returns to the current question. Click **Add** to return to the list and make further changes.
+
+The **trash icon** marks an unshared child and its edges for deletion. Undo this with the arrow in the same row before saving. Subtrees and snippet files are not deleted. Deletion is blocked if the graph would become invalid, a draft answer would be lost or the session needs the node for Back. Deletion clears Redo, not previously inserted text.
 
 **Save** updates the `.rp.json` file and shows the changes immediately at the same step. Your answers, history and draft stay in the session. Back undoes a step, not a protocol edit. Do not enter patient data in the template. Installed library protocols are read-only.
 

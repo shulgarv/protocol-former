@@ -1,5 +1,5 @@
 import type { Translator } from '../i18n';
-import { draftActions, runnerActions, shortcut, type Shortcut, type ShortcutOverrides } from '../runner/shortcuts';
+import { draftActions, runnerActions, shortcutKeys, type Shortcut, type ShortcutOverrides } from '../runner/shortcuts';
 
 export interface ShortcutRow {
   name: string;
@@ -13,6 +13,7 @@ const labels: Record<Shortcut, string> = {
   edit: 'runnerEdit.title', 'focus-free-text': 'hotkeys.input', 'focus-conclusion': 'hotkeys.draft',
   'insert-conclusion': 'runnerDraft.insert', 'toggle-hints': 'hotkeys.hints', close: 'hotkeys.close',
   'previous-line': 'hotkeys.previousLine', 'next-line': 'hotkeys.nextLine',
+  'move-up': 'hotkeys.moveUp', 'move-down': 'hotkeys.moveDown',
   'previous-block': 'hotkeys.previousBlock', 'next-block': 'hotkeys.nextBlock',
 };
 
@@ -20,7 +21,7 @@ export function localShortcuts(t: Translator, overrides?: ShortcutOverrides): Sh
   const digits = Array.from({ length: 9 }, (_, i) => String(i + 1));
   return [
     { name: t('protocolRunner.hintChoose'), keys: digits },
-    ...[...runnerActions, ...draftActions].map(action => ({ name: t(labels[action]), keys: [shortcut(action, overrides)], action })),
+    ...[...runnerActions, ...draftActions].map(action => ({ name: t(labels[action]), keys: shortcutKeys(action, overrides), action })),
     { name: t('settings.runnerKeyLegacyBack'), keys: ['Backspace', 'Ctrl+ArrowLeft', 'Alt+ArrowLeft', 'Meta+ArrowLeft'] },
     { name: t('settings.runnerKeyLegacyRedo'), keys: ['Ctrl+ArrowRight', 'Alt+ArrowRight', 'Meta+ArrowRight'] },
     { name: t('settings.runnerKeyConfirm'), keys: ['Ctrl+Space'] },

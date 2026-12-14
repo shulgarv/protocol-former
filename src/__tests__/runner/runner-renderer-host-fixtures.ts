@@ -40,6 +40,11 @@ export interface MockEl {
   offsetHeight: number;
   clientHeight: number;
   focusCount: number;
+  selectionStart: number;
+  selectionEnd: number;
+  selectionDirection: string;
+  setSelectionRange(start: number, end: number, direction?: string): void;
+  click(): void;
   createEl: (tag: string, opts?: { text?: string; cls?: string; type?: string; attr?: Record<string, string> }) => MockEl;
   createDiv: (opts?: { cls?: string; text?: string; attr?: Record<string, string> }) => MockEl;
   createSpan: (opts?: { cls?: string; text?: string }) => MockEl;
@@ -93,6 +98,15 @@ export function makeEl(tag = 'div'): MockEl {
     offsetHeight: 24,
     clientHeight: 24,
     focusCount: 0,
+    selectionStart: 0,
+    selectionEnd: 0,
+    selectionDirection: 'none',
+    setSelectionRange(start: number, end: number, direction = 'none'): void {
+      el.selectionStart = start;
+      el.selectionEnd = end;
+      el.selectionDirection = direction;
+    },
+    click(): void { el.dispatchEvent({ type: 'click' }); },
     createEl(subtag: string, opts?: { text?: string; cls?: string; type?: string; attr?: Record<string, string> }): MockEl {
       const child = makeEl(subtag);
       child.parent = el as unknown as MockEl;
