@@ -8,7 +8,7 @@ import { makeEl, type MockEl, type MockEvent } from '../runner/runner-renderer-h
 
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
-function setup() {
+function setup(follow = true) {
   const file = new TFile();
   const other = new TFile();
   const root = makeEl(), home = makeEl(), pane = makeEl();
@@ -16,21 +16,15 @@ function setup() {
   const scroll = dom.createDiv();
   const content = scroll.createDiv();
   function box(el: MockEl) {
-    Object.assign(el.style, { removeProperty: vi.fn() });
+    Object.assign(el.style, { removeProperty: (key: string) => { delete el.style[key]; } });
     Object.assign(el, { isConnected: true, clientHeight: 600, scrollTop: 0,
       getBoundingClientRect: () => ({ top: 0, bottom: 600, height: 600, left: 0, right: 700 }) });
   }
   [root, pane, dom, scroll, content].forEach(box);
-  const panel = { top: 0, height: 80 };
-  const animations: { frames: Keyframe[]; cancel: ReturnType<typeof vi.fn>; onfinish: (() => void) | null }[] = [];
-  Object.assign(root, {
-    getBoundingClientRect: () => panel,
-    animate: (frames: Keyframe[]) => {
-      const animation = { frames, cancel: vi.fn(), onfinish: null };
-      animations.push(animation);
-      return animation;
-    },
-  });
+  const panel = { height: 80 };
+  Object.assign(root, { getBoundingClientRect: () => panel });
+  let now = 0;
+  vi.spyOn(performance, 'now').mockImplementation(() => now);
   Object.assign(pane, { querySelector: () => dom });
   Object.assign(dom, { appendChild: (node: MockEl) => dom.prepend(node) });
   let frame: FrameRequestCallback | null = null;
@@ -61,7 +55,7 @@ function setup() {
     offref: (name: string) => events.delete(name), getLeavesOfType: () => [{ view }], setActiveLeaf: vi.fn(),
   };
   const surface = new IntegratedRunnerSurface(workspace as unknown as Workspace, file, root as unknown as HTMLElement,
-    home as unknown as HTMLElement, true, defaultT, vi.fn(), '\n');
+    home as unknown as HTMLElement, follow, defaultT, vi.fn(), '\n');
   const input = (value: string) => state.facet(EditorView.inputHandler).some(handler =>
     handler(cm, state.doc.length, state.doc.length, value, () => state.update()));
   const key = (key: string) => {
@@ -70,9 +64,9 @@ function setup() {
       preventDefault, stopPropagation: vi.fn() } as MockEvent);
     return preventDefault;
   };
-  const paint = () => { const task = frame; frame = null; task?.(0); };
+  const paint = (ms = 0) => { now += ms; const task = frame; frame = null; task?.(now); };
   return { view, editor, events, home, other, root, scroll, disconnect, surface, input, key, paint,
-    animations, panel, line, motion, dom };
+    scrollTop: () => scrollTop, panel, line, motion, dom };
 }
 
 describe('Integrated runner attachment', () => {
@@ -109,38 +103,94 @@ describe('Integrated runner attachment', () => {
     s.scroll.dispatchEvent({ type: 'scroll' });
     s.paint();
     expect(s.root.style.top).toBe('112px');
-    expect(s.animations).toHaveLength(0);
+    expect(s.root.hasClass('rp-stepping')).toBe(false);
 
     actions.removeAttribute('aria-busy');
     s.panel.height = 160;
     s.surface.afterRender();
-    expect(s.animations[0]?.frames).toEqual([
-      { top: '112px', height: '80px', overflow: 'hidden' },
-      { top: '142px', height: '160px', overflow: 'hidden' },
-    ]);
-    s.animations[0]!.onfinish!();
-    s.paint();
-    expect(s.animations).toHaveLength(1);
+    expect(s.root.style).toMatchObject({ top: '112px', height: '80px', overflow: 'hidden' });
+    s.paint(100);
+    expect(s.root.style).toMatchObject({ top: '127px', height: '120px' });
+    s.paint(100);
+    expect(s.root.style.top).toBe('142px');
+    expect(s.root.style.height).toBeUndefined();
+    expect(s.root.style.overflow).toBeUndefined();
     s.surface.destroy();
   });
 
-  it('reserves final space during motion and retargets rapid answers from the visible bounds', () => {
+  it('scrolls a long note smoothly even when the question stays in place', () => {
+    const s = setup();
+    s.paint();
+    const before = s.scrollTop();
+    const top = s.root.style.top;
+    s.line.bottom += 120;
+    s.surface.afterRender();
+    expect(s.scrollTop()).toBe(before);
+    s.paint(100);
+    expect(s.scrollTop()).toBe(before + 60);
+    expect(s.root.style.top).toBe(top);
+    s.scroll.dispatchEvent({ type: 'scroll' });
+    s.paint(100);
+    expect(s.scrollTop()).toBe(before + 120);
+    expect(s.root.hasClass('rp-stepping')).toBe(false);
+    s.surface.destroy();
+  });
+
+  it('holds the old padding until both the note and a shrinking docked panel arrive', () => {
+    const s = setup(false);
+    s.panel.height = 280;
+    s.paint();
+    const before = s.scrollTop();
+    s.line.bottom += 20;
+    s.panel.height = 80;
+    s.surface.afterRender();
+    expect(s.scrollTop()).toBe(before);
+    s.paint(100);
+    expect(s.dom.style['--rp-integrated-space']).toBe('304px');
+    expect(s.scrollTop()).toBe(before - 90);
+    expect(s.root.style).toMatchObject({ top: '408px', height: '180px' });
+    expect(s.scroll.style['--rp-integrated-edge']).toBe('396px');
+    s.paint(100);
+    s.paint();
+    expect(s.dom.style['--rp-integrated-space']).toBe('104px');
+    expect(s.scrollTop()).toBe(before - 180);
+    expect(s.root.style.top).toBe('508px');
+    s.surface.destroy();
+  });
+
+  it('retargets rapid answers from the visible bounds and cancels pending frames on detach', () => {
     const s = setup();
     s.paint();
     s.panel.height = 280;
     s.surface.afterRender();
-    const first = s.animations[0]!;
-    Object.assign(s.panel, { top: 320, height: 200 });
-    s.scroll.dispatchEvent({ type: 'scroll' });
-    s.paint();
-    expect(s.dom.style['--rp-integrated-space']).toBe('304px');
-    first.cancel.mockImplementation(() => { s.panel.height = 100; });
+    s.paint(100);
+    const before = s.scrollTop();
+    expect(s.root.style).toMatchObject({ top: '322px', height: '180px' });
+    s.panel.height = 100;
     s.surface.afterRender();
-    expect(first.cancel).toHaveBeenCalledOnce();
-    expect(first.onfinish).toBeNull();
-    expect(s.animations[1]?.frames[0]).toMatchObject({ top: '320px', height: '200px' });
+    expect(s.scrollTop()).toBe(before);
+    expect(s.root.style).toMatchObject({ top: '322px', height: '180px' });
     s.surface.destroy();
-    expect(s.animations[1]!.cancel).toHaveBeenCalledOnce();
+    s.paint(200);
+    expect(s.scrollTop()).toBe(before);
+    expect(s.scroll.style['--rp-integrated-edge']).toBeUndefined();
+    expect(s.root.hasClass('rp-stepping')).toBe(false);
+  });
+
+  it('yields to manual scrolling instead of pulling the note back', () => {
+    const s = setup();
+    s.paint();
+    s.line.bottom += 120;
+    s.surface.afterRender();
+    s.paint(50);
+    Object.assign(s.scroll, { scrollTop: 10 });
+    s.scroll.dispatchEvent({ type: 'scroll' });
+    s.paint(50);
+    s.paint(200);
+    expect(s.scrollTop()).toBe(10);
+    expect(s.root.hasClass('rp-stepping')).toBe(false);
+    expect(s.root.hasClass('rp-pinned')).toBe(true);
+    s.surface.destroy();
   });
 
   it('uses the final position immediately for reduced motion', () => {
@@ -150,7 +200,8 @@ describe('Integrated runner attachment', () => {
     s.panel.height = 280;
     s.surface.afterRender();
     expect(s.root.style.top).toBe('308px');
-    expect(s.animations).toHaveLength(0);
+    expect(s.scrollTop()).toBe(604);
+    expect(s.root.hasClass('rp-stepping')).toBe(false);
     s.surface.destroy();
   });
 

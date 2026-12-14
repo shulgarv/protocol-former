@@ -798,11 +798,21 @@ button.rp-draft-add-block {
 }
 
 .cm-editor:has(> .rp-in-editor) .cm-content {
-  padding-bottom: var(--rp-integrated-space) !important;
+  /* Leave a little travel beyond the resting position. At the exact bottom
+     CodeMirror anchors to the last line and jumps on append, before the save. */
+  padding-bottom: calc(var(--rp-integrated-space) + 12px) !important;
 }
 
 .cm-editor:has(> .rp-in-editor) .cm-scroller {
   scroll-padding-bottom: var(--rp-integrated-space);
+}
+
+/* Newly appended lines should emerge above the panel, not flash below it
+   while the write settles. Keep the scrollbar outside the clipped area. */
+.cm-editor:has(> .rp-in-editor.rp-stepping, > .rp-in-editor .rp-runner-session-actions[aria-busy="true"]) > .cm-scroller {
+  scroll-behavior: auto;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, calc(100% - 12px) 100%,
+    calc(100% - 12px) var(--rp-integrated-edge), 0 var(--rp-integrated-edge));
 }
 
 .rp-integrated-runner.rp-in-editor {

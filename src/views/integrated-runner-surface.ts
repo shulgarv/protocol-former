@@ -20,9 +20,12 @@ export function manualAnswerExtension(): Extension {
   });
 }
 
-interface PanelBounds {
+const PANEL_GAP = 12;
+
+interface Placement {
   top: number;
   height: number;
+  scroll: number;
 }
 
 interface Attachment {
@@ -39,8 +42,10 @@ export class IntegratedRunnerSurface {
   private frame: number | null = null;
   private observer: ResizeObserver | null = null;
   private followNext = false;
-  private placement: PanelBounds | null = null;
-  private motion: Animation | null = null;
+  private placement: Placement | null = null;
+  private motion: { from: Placement; to: Placement; start: number } | null = null;
+  private reservedSpace = 0;
+  private viewportOffset = 0;
   private disposed = false;
   private manual: { before: Text; confirm: () => void; onEnd?: () => void } | null = null;
 
@@ -114,88 +119,120 @@ export class IntegratedRunnerSurface {
     if (this.disposed || !this.attached) return;
     this.followNext ||= follow;
     if (this.frame !== null) return;
-    this.frame = window.requestAnimationFrame(() => {
+    this.frame = window.requestAnimationFrame(time => {
       this.frame = null;
       const a = this.current();
       if (!a) { this.sync(); return; }
-      if (a.cm.scrollDOM.clientHeight === 0) return;
-      // The note can grow before the save is acknowledged. Keep the old
-      // question still until we can move and resize the new one together.
+      const { cm } = a;
+      if (cm.scrollDOM.clientHeight === 0) return;
+      if (this.motion && this.placement) {
+        // A wheel/scrollbar gesture must win over the automatic reveal.
+        if (!this.followNext && Math.abs(cm.scrollDOM.scrollTop - this.placement.scroll) < 1) {
+          this.advanceMotion(cm, time);
+          return;
+        }
+        this.stopMotion();
+      }
+      // Appending can resize the document before the write is acknowledged.
       if (this.placement && this.root.querySelector('.rp-runner-session-actions')?.getAttribute('aria-busy') === 'true') return;
-      this.placement = this.place(a.cm, this.followNext);
+      this.place(cm, this.followNext);
       this.followNext = false;
     });
   }
 
-  private place(cm: EditorView, reveal: boolean): PanelBounds {
+  private place(cm: EditorView, reveal: boolean, step = false): void {
     const viewport = cm.scrollDOM.getBoundingClientRect();
     const box = cm.dom.getBoundingClientRect();
+    this.viewportOffset = viewport.top - box.top;
     const content = cm.contentDOM.getBoundingClientRect();
-    const gap = 12;
-    const left = Math.max(viewport.left + gap, content.left);
-    const width = Math.min(content.right, viewport.right - gap) - left;
+    const left = Math.max(viewport.left + PANEL_GAP, content.left);
+    const width = Math.min(content.right, viewport.right - PANEL_GAP) - left;
     this.root.setCssProps({
       left: `${left - box.left}px`, width: `${Math.max(0, width)}px`, 'max-height': `${viewport.height * 0.48}px`,
     });
-    // Reserve the final space in CodeMirror once, never the interpolated height.
-    const height = this.motion && this.placement ? this.placement.height : this.root.getBoundingClientRect().height;
-    const limit = viewport.bottom - height - gap;
+    const height = this.root.getBoundingClientRect().height;
+    const limit = viewport.bottom - height - PANEL_GAP;
     const desired = this.follow ? Math.min(limit, viewport.top + viewport.height * 0.56) : limit;
-    // Reserve room only in the attached editor, leaving all Markdown untouched.
-    cm.dom.setCssProps({ '--rp-integrated-space': `${Math.ceil(viewport.bottom - desired + gap)}px` });
-    const end = cm.documentTop + cm.lineBlockAt(cm.state.doc.length).bottom + gap;
+    const space = Math.ceil(viewport.bottom - desired + PANEL_GAP);
+    // Shrinking the reserve first would clamp scrollTop, especially when a
+    // tall bottom-docked question is replaced by a single row of answers.
+    this.reserve(cm, step ? Math.max(space, this.reservedSpace) : space);
+    const end = cm.documentTop + cm.lineBlockAt(cm.state.doc.length).bottom + PANEL_GAP;
     const before = cm.scrollDOM.scrollTop;
-    if (reveal && (this.follow || end > limit)) cm.scrollDOM.scrollTop += end - desired;
-    const natural = end - (cm.scrollDOM.scrollTop - before);
-    const top = Math.max(viewport.top, Math.min(natural, limit)) - box.top;
-    this.root.setCssProps({ top: `${top}px` });
+    const scroll = reveal ? Math.max(0, before + end - desired) : before;
+    const natural = end - (scroll - before);
+    // A rounded scrollTop must not nudge the text baseline on the settling frame.
+    const anchor = Math.abs(natural - desired) < 1 ? desired : natural;
+    const top = Math.max(viewport.top, Math.min(anchor, limit)) - box.top;
     this.root.toggleClass('rp-pinned', natural > limit + 1);
-    // A user scroll takes precedence over the step animation.
-    if (this.motion && this.placement && Math.abs(this.placement.top - top) >= 1) this.stopMotion();
-    return { top, height };
+
+    const from = this.placement;
+    const to = { top, height, scroll };
+    const moved = from && (Math.abs(from.top - top) >= 1 || Math.abs(from.height - height) >= 1);
+    if (step && from && from.height && height && (moved || Math.abs(before - scroll) >= 1)
+      && window.matchMedia('(prefers-reduced-motion: no-preference)').matches) {
+      this.motion = { from: { ...from, scroll: before }, to, start: performance.now() };
+      this.root.addClass('rp-stepping');
+      if (this.root.scrollHeight <= this.root.clientHeight) this.root.setCssProps({ overflow: 'hidden' });
+      this.draw(cm, this.motion.from);
+      this.schedule();
+    } else {
+      this.reserve(cm, space);
+      this.draw(cm, to);
+    }
+  }
+
+  private reserve(cm: EditorView, space: number): void {
+    if (space === this.reservedSpace) return;
+    this.reservedSpace = space;
+    cm.dom.setCssProps({ '--rp-integrated-space': `${space}px` });
+  }
+
+  private draw(cm: EditorView, position: Placement): void {
+    const { top, height, scroll } = position;
+    if (Math.abs(cm.scrollDOM.scrollTop - scroll) >= 0.5) cm.scrollDOM.scrollTop = scroll;
+    // The browser rounds scrollTop to device pixels. Compare against what it accepted.
+    this.placement = { top, height, scroll: cm.scrollDOM.scrollTop };
+    const edge = Math.max(0, top - this.viewportOffset - PANEL_GAP);
+    cm.scrollDOM.setCssProps({ '--rp-integrated-edge': `${edge}px` });
+    this.root.setCssProps({ top: `${top}px`, ...(this.motion ? { height: `${height}px` } : {}) });
+  }
+
+  private advanceMotion(cm: EditorView, time: number): void {
+    if (!this.motion) return;
+    const { from, to, start } = this.motion;
+    const t = Math.min(1, Math.max(0, (time - start) / 200));
+    const progress = t * t * (3 - 2 * t);
+    const interpolate = (a: number, b: number) => a + (b - a) * progress;
+    this.draw(cm, {
+      top: interpolate(from.top, to.top), height: interpolate(from.height, to.height),
+      scroll: interpolate(from.scroll, to.scroll),
+    });
+    if (t === 1) this.stopMotion();
+    // Reconcile any editor reflow and release surplus padding after the last frame.
+    this.schedule();
   }
 
   afterRender(): void {
     this.cancelManual();
     this.root.scrollTop = 0;
     const cm = this.current()?.cm;
-    let from = this.placement;
-    if (!cm || !from || !cm.scrollDOM.clientHeight) {
+    this.stopMotion();
+    if (!cm || !this.placement || !cm.scrollDOM.clientHeight) {
       this.schedule(!cm?.hasFocus);
       return;
     }
-    if (this.motion) {
-      // A quick second answer starts where the previous transition is now.
-      const current = this.root.getBoundingClientRect();
-      from = { top: current.top - cm.dom.getBoundingClientRect().top, height: current.height };
-      this.stopMotion();
-    }
-    // Install the first keyframe in the same turn as the DOM replacement,
-    // even if the answer arrived inside an animation frame.
-    this.placement = this.place(cm, this.followNext || !cm.hasFocus);
+    // Retarget rapid answers from the last frame, not the previous destination.
+    this.place(cm, this.followNext || !cm.hasFocus, true);
     this.followNext = false;
-    const { top, height } = this.placement;
-    if (!from.height || !height || (Math.abs(from.top - top) < 1 && Math.abs(from.height - height) < 1)
-      || !window.matchMedia('(prefers-reduced-motion: no-preference)').matches) return;
-
-    // Interpolate both edges on the same timeline without scaling the text.
-    // A growing list that fits at rest must not briefly acquire a scrollbar.
-    const overflow = this.root.scrollHeight > this.root.clientHeight ? 'auto' : 'hidden';
-    this.motion = this.root.animate([
-      { top: `${from.top}px`, height: `${from.height}px`, overflow },
-      { top: `${top}px`, height: `${height}px`, overflow },
-    ], { duration: 200, easing: 'cubic-bezier(0.25, 0.1, 0.25, 1)' });
-    this.motion.onfinish = () => {
-      this.motion = null;
-      this.schedule();
-    };
   }
 
   private stopMotion(): void {
     if (!this.motion) return;
-    this.motion.onfinish = null;
-    this.motion.cancel();
     this.motion = null;
+    this.root.removeClass('rp-stepping');
+    this.root.style.removeProperty('height');
+    this.root.style.removeProperty('overflow');
   }
 
   focus(): void {
@@ -280,7 +317,9 @@ export class IntegratedRunnerSurface {
     this.placement = null;
     cm.scrollDOM.removeEventListener('scroll', this.onScroll);
     cm.scrollDOM.removeEventListener('keydown', this.onEditorKey, true);
+    this.reservedSpace = 0;
     cm.dom.style.removeProperty('--rp-integrated-space');
+    cm.scrollDOM.style.removeProperty('--rp-integrated-edge');
     this.root.removeEventListener('keydown', this.keydown);
     this.root.removeClass('rp-in-editor');
     this.root.removeClass('rp-pinned');
