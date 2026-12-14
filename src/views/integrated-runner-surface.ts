@@ -43,7 +43,7 @@ export class IntegratedRunnerSurface {
   private observer: ResizeObserver | null = null;
   private followNext = false;
   private placement: Placement | null = null;
-  private motion: { from: Placement; to: Placement; start: number } | null = null;
+  private motion: { from: Placement; to: Placement; start: number; duration: number; continuing: boolean } | null = null;
   private reservedSpace = 0;
   private viewportOffset = 0;
   private disposed = false;
@@ -141,26 +141,38 @@ export class IntegratedRunnerSurface {
   }
 
   private place(cm: EditorView, reveal: boolean, step = false): void {
+    const previousTarget = this.motion?.to.scroll;
+    this.stopMotion();
     const viewport = cm.scrollDOM.getBoundingClientRect();
     const box = cm.dom.getBoundingClientRect();
     this.viewportOffset = viewport.top - box.top;
     const content = cm.contentDOM.getBoundingClientRect();
     const left = Math.max(viewport.left + PANEL_GAP, content.left);
     const width = Math.min(content.right, viewport.right - PANEL_GAP) - left;
+    const maxHeight = viewport.height * 0.48;
     this.root.setCssProps({
-      left: `${left - box.left}px`, width: `${Math.max(0, width)}px`, 'max-height': `${viewport.height * 0.48}px`,
+      left: `${left - box.left}px`, width: `${Math.max(0, width)}px`, 'max-height': `${maxHeight}px`,
     });
     const height = this.root.getBoundingClientRect().height;
     const limit = viewport.bottom - height - PANEL_GAP;
-    const desired = this.follow ? Math.min(limit, viewport.top + viewport.height * 0.56) : limit;
+    // In follow mode every question fits below the same line, even when the
+    // number of answer rows changes. Otherwise use all available note space.
+    const desired = this.follow ? viewport.bottom - maxHeight - PANEL_GAP : limit;
     const space = Math.ceil(viewport.bottom - desired + PANEL_GAP);
-    // Shrinking the reserve first would clamp scrollTop, especially when a
-    // tall bottom-docked question is replaced by a single row of answers.
-    this.reserve(cm, step ? Math.max(space, this.reservedSpace) : space);
-    const end = cm.documentTop + cm.lineBlockAt(cm.state.doc.length).bottom + PANEL_GAP;
+    if (space > this.reservedSpace) this.reserve(cm, space);
+
+    const bottom = cm.lineBlockAt(cm.state.doc.length).bottom;
+    const end = cm.documentTop + bottom + PANEL_GAP;
     const before = cm.scrollDOM.scrollTop;
-    const scroll = reveal ? Math.max(0, before + end - desired) : before;
-    const natural = end - (scroll - before);
+    const overflow = reveal && end - desired >= 1 ? end - desired : 0;
+    const scroll = before + overflow;
+    const natural = end - overflow;
+    // A shorter panel frees room for subsequent lines. Don't scroll backwards
+    // to fill it, or let a padding reduction force the browser to do so.
+    if (space < this.reservedSpace) {
+      const needed = Math.ceil(viewport.bottom - end + PANEL_GAP);
+      this.reserve(cm, Math.max(space, Math.min(this.reservedSpace, needed)));
+    }
     // A rounded scrollTop must not nudge the text baseline on the settling frame.
     const anchor = Math.abs(natural - desired) < 1 ? desired : natural;
     const top = Math.max(viewport.top, Math.min(anchor, limit)) - box.top;
@@ -169,15 +181,19 @@ export class IntegratedRunnerSurface {
     const from = this.placement;
     const to = { top, height, scroll };
     const moved = from && (Math.abs(from.top - top) >= 1 || Math.abs(from.height - height) >= 1);
-    if (step && from && from.height && height && (moved || Math.abs(before - scroll) >= 1)
+    if (step && from && from.height && height && (moved || overflow > 0)
       && window.matchMedia('(prefers-reduced-motion: no-preference)').matches) {
-      this.motion = { from: { ...from, scroll: before }, to, start: performance.now() };
+      // Only a new multi-line insertion gets extra time. Repeated answers
+      // must not keep restarting the slow part of the curve and build up lag.
+      const continuing = previousTarget !== undefined && previousTarget > before + 1;
+      const added = scroll - (continuing ? previousTarget : before);
+      const duration = 200 + Math.min(120, Math.max(0, added - 60));
+      this.motion = { from: { ...from, scroll: before }, to, start: performance.now(), duration, continuing };
       this.root.addClass('rp-stepping');
       if (this.root.scrollHeight <= this.root.clientHeight) this.root.setCssProps({ overflow: 'hidden' });
       this.draw(cm, this.motion.from);
       this.schedule();
     } else {
-      this.reserve(cm, space);
       this.draw(cm, to);
     }
   }
@@ -200,16 +216,16 @@ export class IntegratedRunnerSurface {
 
   private advanceMotion(cm: EditorView, time: number): void {
     if (!this.motion) return;
-    const { from, to, start } = this.motion;
-    const t = Math.min(1, Math.max(0, (time - start) / 200));
-    const progress = t * t * (3 - 2 * t);
+    const { from, to, start, duration, continuing } = this.motion;
+    const t = Math.min(1, Math.max(0, (time - start) / duration));
+    const progress = continuing ? t * (2 - t) : t * t * (3 - 2 * t);
     const interpolate = (a: number, b: number) => a + (b - a) * progress;
     this.draw(cm, {
       top: interpolate(from.top, to.top), height: interpolate(from.height, to.height),
       scroll: interpolate(from.scroll, to.scroll),
     });
     if (t === 1) this.stopMotion();
-    // Reconcile any editor reflow and release surplus padding after the last frame.
+    // Reconcile any editor reflow after the last frame.
     this.schedule();
   }
 
@@ -217,8 +233,8 @@ export class IntegratedRunnerSurface {
     this.cancelManual();
     this.root.scrollTop = 0;
     const cm = this.current()?.cm;
-    this.stopMotion();
     if (!cm || !this.placement || !cm.scrollDOM.clientHeight) {
+      this.stopMotion();
       this.schedule(!cm?.hasFocus);
       return;
     }

@@ -118,25 +118,75 @@ describe('Integrated runner attachment', () => {
     s.surface.destroy();
   });
 
-  it('scrolls a long note smoothly even when the question stays in place', () => {
+  it.each([900, 90_000])('scrolls by one new line regardless of note length (%i) or option count', bottom => {
     const s = setup();
+    s.line.bottom = bottom;
     s.paint();
-    const before = s.scrollTop();
     const top = s.root.style.top;
-    s.line.bottom += 120;
-    s.surface.afterRender();
-    expect(s.scrollTop()).toBe(before);
-    s.paint(100);
-    expect(s.scrollTop()).toBe(before + 60);
-    expect(s.root.style.top).toBe(top);
-    s.scroll.dispatchEvent({ type: 'scroll' });
-    s.paint(100);
-    expect(s.scrollTop()).toBe(before + 120);
-    expect(s.root.hasClass('rp-stepping')).toBe(false);
+    for (const height of [80, 288, 80, 280, 100]) {
+      const before = s.scrollTop();
+      s.panel.height = height;
+      s.line.bottom += 28;
+      s.surface.afterRender();
+      expect(s.scrollTop()).toBe(before);
+      s.paint(100);
+      expect(s.scrollTop()).toBe(before + 14);
+      s.scroll.dispatchEvent({ type: 'scroll' });
+      s.paint(100);
+      s.paint();
+      expect(s.scrollTop()).toBe(before + 28);
+      expect(s.root.style.top).toBe(top);
+      expect(s.root.hasClass('rp-stepping')).toBe(false);
+    }
     s.surface.destroy();
   });
 
-  it('holds the old padding until both the note and a shrinking docked panel arrive', () => {
+  it('scrolls only the overflow when the text first reaches the question', () => {
+    const s = setup();
+    s.line.bottom = 280;
+    s.paint();
+    s.line.bottom += 14;
+    s.surface.afterRender();
+    s.paint(200);
+    expect(s.scrollTop()).toBe(6);
+    s.panel.height = 288;
+    s.surface.afterRender();
+    s.paint(200);
+    expect(s.scrollTop()).toBe(6);
+    s.surface.destroy();
+  });
+
+  it('gives a larger insertion more time without losing the last line', () => {
+    const s = setup();
+    s.paint();
+    const before = s.scrollTop();
+    s.line.bottom += 240;
+    s.surface.afterRender();
+    s.paint(160);
+    expect(s.scrollTop()).toBe(before + 120);
+    s.paint(160);
+    expect(s.scrollTop()).toBe(before + 240);
+    s.surface.destroy();
+  });
+
+  it('does not build up a long catch-up scroll during rapid answers', () => {
+    const s = setup();
+    s.paint();
+    const before = s.scrollTop();
+    for (let i = 1; i <= 12; i++) {
+      s.line.bottom += 28;
+      s.surface.afterRender();
+      s.paint(80);
+      const remaining = before + i * 28 - s.scrollTop();
+      expect(remaining).toBeGreaterThanOrEqual(0);
+      expect(remaining).toBeLessThan(28);
+    }
+    s.paint(120);
+    expect(s.scrollTop()).toBe(before + 12 * 28);
+    s.surface.destroy();
+  });
+
+  it('uses the room freed by a shorter docked question instead of scrolling backwards', () => {
     const s = setup(false);
     s.panel.height = 280;
     s.paint();
@@ -146,14 +196,19 @@ describe('Integrated runner attachment', () => {
     s.surface.afterRender();
     expect(s.scrollTop()).toBe(before);
     s.paint(100);
-    expect(s.dom.style['--rp-integrated-space']).toBe('304px');
-    expect(s.scrollTop()).toBe(before - 90);
-    expect(s.root.style).toMatchObject({ top: '408px', height: '180px' });
-    expect(s.scroll.style['--rp-integrated-edge']).toBe('396px');
+    expect(s.dom.style['--rp-integrated-space']).toBe('284px');
+    expect(s.scrollTop()).toBe(before);
+    expect(s.root.style).toMatchObject({ top: '318px', height: '180px' });
+    expect(s.scroll.style['--rp-integrated-edge']).toBe('306px');
     s.paint(100);
     s.paint();
+    expect(s.scrollTop()).toBe(before);
+    expect(s.root.style.top).toBe('328px');
+    s.line.bottom += 190;
+    s.surface.afterRender();
+    s.paint(200);
     expect(s.dom.style['--rp-integrated-space']).toBe('104px');
-    expect(s.scrollTop()).toBe(before - 180);
+    expect(s.scrollTop()).toBe(before + 10);
     expect(s.root.style.top).toBe('508px');
     s.surface.destroy();
   });
@@ -162,14 +217,15 @@ describe('Integrated runner attachment', () => {
     const s = setup();
     s.paint();
     s.panel.height = 280;
+    s.line.bottom += 40;
     s.surface.afterRender();
     s.paint(100);
     const before = s.scrollTop();
-    expect(s.root.style).toMatchObject({ top: '322px', height: '180px' });
+    expect(s.root.style).toMatchObject({ top: '300px', height: '180px' });
     s.panel.height = 100;
     s.surface.afterRender();
     expect(s.scrollTop()).toBe(before);
-    expect(s.root.style).toMatchObject({ top: '322px', height: '180px' });
+    expect(s.root.style).toMatchObject({ top: '300px', height: '180px' });
     s.surface.destroy();
     s.paint(200);
     expect(s.scrollTop()).toBe(before);
@@ -198,9 +254,10 @@ describe('Integrated runner attachment', () => {
     s.motion.matches = false;
     s.paint();
     s.panel.height = 280;
+    s.line.bottom += 40;
     s.surface.afterRender();
-    expect(s.root.style.top).toBe('308px');
-    expect(s.scrollTop()).toBe(604);
+    expect(s.root.style.top).toBe('300px');
+    expect(s.scrollTop()).toBe(652);
     expect(s.root.hasClass('rp-stepping')).toBe(false);
     s.surface.destroy();
   });
