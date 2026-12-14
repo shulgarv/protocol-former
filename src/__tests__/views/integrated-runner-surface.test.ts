@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { EditorState, type TransactionSpec } from '@codemirror/state';
+import { EditorSelection, EditorState, type TransactionSpec } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { MarkdownView, TFile, type Workspace } from 'obsidian';
 import { defaultT } from '../../i18n';
-import { IntegratedRunnerSurface, manualAnswerExtension } from '../../views/integrated-runner-surface';
+import { IntegratedRunnerSurface, integratedRunnerExtension } from '../../views/integrated-runner-surface';
 import { makeEl, type MockEl, type MockEvent } from '../runner/runner-renderer-host-fixtures';
 
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
@@ -22,7 +22,9 @@ function setup(follow = true) {
   }
   [root, pane, dom, scroll, content].forEach(box);
   const panel = { height: 80 };
-  Object.assign(root, { getBoundingClientRect: () => panel });
+  Object.assign(root, { getBoundingClientRect: () => ({
+    height: Math.min(panel.height, parseFloat(root.style['max-height'] ?? '') || Infinity),
+  }) });
   let now = 0;
   vi.spyOn(performance, 'now').mockImplementation(() => now);
   Object.assign(pane, { querySelector: () => dom });
@@ -36,7 +38,7 @@ function setup(follow = true) {
   });
   const disconnect = vi.fn();
   vi.stubGlobal('ResizeObserver', class { observe() {} disconnect = disconnect; });
-  let state = EditorState.create({ doc: 'Start', extensions: [manualAnswerExtension()] });
+  let state = EditorState.create({ doc: 'Start', extensions: [integratedRunnerExtension()] });
   const line = { bottom: 900 };
   let scrollTop = 0;
   Object.defineProperty(scroll, 'scrollTop', {
@@ -44,7 +46,8 @@ function setup(follow = true) {
   });
   const cm = {
     get state() { return state; }, dom, scrollDOM: scroll, contentDOM: content, get documentTop() { return -scrollTop; },
-    lineBlockAt: () => line, dispatch: (spec: TransactionSpec) => { state = state.update(spec).state; },
+    get viewport() { return { from: 0, to: state.doc.length }; }, lineBlockAt: () => line,
+    dispatch: (spec: TransactionSpec) => { state = state.update(spec).state; },
   } as unknown as EditorView;
   vi.spyOn(EditorView, 'findFromDOM').mockReturnValue(cm);
   const editor = { getValue: () => state.doc.toString(), focus: vi.fn(), offsetToPos: (n: number) => n, setCursor: vi.fn() };
@@ -56,6 +59,8 @@ function setup(follow = true) {
   };
   const surface = new IntegratedRunnerSurface(workspace as unknown as Workspace, file, root as unknown as HTMLElement,
     home as unknown as HTMLElement, follow, defaultT, vi.fn(), '\n');
+  const revealCursor = (range = state.selection.main) => state.facet(EditorView.scrollHandler).some(handler =>
+    handler(cm, range, { x: 'nearest', y: 'nearest', xMargin: 5, yMargin: 5 }));
   const input = (value: string) => state.facet(EditorView.inputHandler).some(handler =>
     handler(cm, state.doc.length, state.doc.length, value, () => state.update()));
   const key = (key: string) => {
@@ -65,7 +70,7 @@ function setup(follow = true) {
     return preventDefault;
   };
   const paint = (ms = 0) => { now += ms; const task = frame; frame = null; task?.(now); };
-  return { view, editor, events, home, other, root, scroll, disconnect, surface, input, key, paint,
+  return { view, editor, events, home, other, root, scroll, disconnect, surface, input, key, paint, revealCursor, cm,
     scrollTop: () => scrollTop, panel, line, motion, dom };
 }
 
@@ -141,9 +146,111 @@ describe('Integrated runner attachment', () => {
     s.surface.destroy();
   });
 
+  it('keeps the question in the lower band without moving it for a long list of answers', () => {
+    const s = setup();
+    s.paint();
+    expect(s.root.style.top).toBe('420px');
+    const before = s.scrollTop();
+    s.panel.height = 500;
+    s.surface.afterRender();
+    s.paint(200);
+    expect(s.root.style.top).toBe('420px');
+    expect(parseFloat(s.root.style['max-height']!)).toBeCloseTo(168);
+    expect(s.scrollTop()).toBe(before);
+    s.surface.destroy();
+  });
+
+  it('prevents a reveal of the old cursor during save and animation, not normal editor scrolling', () => {
+    const s = setup();
+    const actions = s.root.createDiv({ cls: 'rp-runner-session-actions' });
+    s.line.bottom = 90_000;
+    s.paint();
+    const before = s.scrollTop();
+    actions.setAttribute('aria-busy', 'true');
+    s.line.bottom += 28;
+    expect(s.revealCursor()).toBe(true);
+    expect(s.revealCursor(EditorSelection.cursor(3))).toBe(false);
+    s.paint();
+    expect(s.scrollTop()).toBe(before);
+    actions.removeAttribute('aria-busy');
+    s.surface.afterRender();
+    s.paint(100);
+    expect(s.revealCursor()).toBe(true);
+    expect(s.scrollTop()).toBe(before + 14);
+    s.paint(100);
+    expect(s.scrollTop()).toBe(before + 28);
+    expect(s.revealCursor()).toBe(false);
+    actions.setAttribute('aria-busy', 'true');
+    Object.assign(s.cm, { hasFocus: true });
+    expect(s.revealCursor()).toBe(false);
+    Object.assign(s.cm, { hasFocus: false });
+    s.surface.destroy();
+    expect(s.revealCursor()).toBe(false);
+  });
+
+  it.each([4000, 14_000])('uses the measured end of a wrapped paragraph instead of a stale %ipx estimate', estimate => {
+    const s = setup();
+    s.line.bottom = 9000;
+    s.paint();
+    const before = s.scrollTop();
+    s.line.bottom = estimate;
+    Object.defineProperty(s.cm.contentDOM, 'lastElementChild', { value: {
+      classList: { contains: (cls: string) => cls === 'cm-line' },
+      getBoundingClientRect: () => ({ bottom: 9028 - s.scrollTop() }),
+    } });
+    s.surface.afterRender();
+    s.paint(100);
+    expect(s.scrollTop()).toBe(before + 14);
+    expect(s.root.style.top).toBe('420px');
+    s.paint(100);
+    s.paint();
+    expect(s.scrollTop()).toBe(before + 28);
+    expect(s.root.style.top).toBe('420px');
+    s.surface.destroy();
+  });
+
+  it('does not mistake the last rendered line for the end of a virtualized document', () => {
+    const s = setup();
+    Object.defineProperty(s.cm, 'viewport', { value: { from: 0, to: 2 } });
+    Object.defineProperty(s.cm.contentDOM, 'lastElementChild', { value: {
+      classList: { contains: () => true }, getBoundingClientRect: () => ({ bottom: 200 }),
+    } });
+    s.paint();
+    expect(s.scrollTop()).toBe(492);
+    s.surface.destroy();
+  });
+
+  it('covers an instant save on the same line until the editor measures it', () => {
+    const s = setup();
+    s.paint();
+    const before = s.scrollTop();
+    s.surface.afterRender();
+    expect(s.revealCursor()).toBe(true);
+    s.paint();
+    expect(s.scrollTop()).toBe(before);
+    expect(s.revealCursor()).toBe(false);
+    s.surface.destroy();
+  });
+
+  it('does not animate the entire report if the host reset scrollTop during a write', () => {
+    const s = setup();
+    s.line.bottom = 90_000;
+    s.paint();
+    const before = s.scrollTop();
+    s.line.bottom += 28;
+    Object.assign(s.scroll, { scrollTop: 0 });
+    s.surface.afterRender();
+    expect(s.scrollTop()).toBe(before);
+    s.paint(100);
+    expect(s.scrollTop()).toBe(before + 14);
+    s.paint(100);
+    expect(s.scrollTop()).toBe(before + 28);
+    s.surface.destroy();
+  });
+
   it('scrolls only the overflow when the text first reaches the question', () => {
     const s = setup();
-    s.line.bottom = 280;
+    s.line.bottom = 400;
     s.paint();
     s.line.bottom += 14;
     s.surface.afterRender();
@@ -221,11 +328,11 @@ describe('Integrated runner attachment', () => {
     s.surface.afterRender();
     s.paint(100);
     const before = s.scrollTop();
-    expect(s.root.style).toMatchObject({ top: '300px', height: '180px' });
+    expect(s.root.style).toMatchObject({ top: '420px', height: '124px' });
     s.panel.height = 100;
     s.surface.afterRender();
     expect(s.scrollTop()).toBe(before);
-    expect(s.root.style).toMatchObject({ top: '300px', height: '180px' });
+    expect(s.root.style).toMatchObject({ top: '420px', height: '124px' });
     s.surface.destroy();
     s.paint(200);
     expect(s.scrollTop()).toBe(before);
@@ -256,8 +363,8 @@ describe('Integrated runner attachment', () => {
     s.panel.height = 280;
     s.line.bottom += 40;
     s.surface.afterRender();
-    expect(s.root.style.top).toBe('300px');
-    expect(s.scrollTop()).toBe(652);
+    expect(s.root.style.top).toBe('420px');
+    expect(s.scrollTop()).toBe(532);
     expect(s.root.hasClass('rp-stepping')).toBe(false);
     s.surface.destroy();
   });

@@ -8,8 +8,12 @@ import { isConfirmChord } from '../runner/keymap';
 // never change the note; the separator is undone with the user's first edit.
 const manualStarts = new WeakMap<EditorView, { before: Text; separator: string; current: () => boolean }>();
 
-export function manualAnswerExtension(): Extension {
-  return EditorView.inputHandler.of((view, from, to, text) => {
+// An editor append can ask CM to reveal a selection left near the start of
+// the note. Don't let that request race the runner's reveal of the last line.
+const ownsReveal = new WeakMap<EditorView, () => boolean>();
+
+export function integratedRunnerExtension(): Extension {
+  const manualInput = EditorView.inputHandler.of((view, from, to, text) => {
     const start = manualStarts.get(view);
     if (!start || !start.current() || start.before !== view.state.doc || from !== to || from !== start.before.length
       || !from || !text || /^\s/.test(text) || /\s/.test(start.before.sliceString(from - 1))
@@ -18,9 +22,14 @@ export function manualAnswerExtension(): Extension {
     view.dispatch({ changes: { from, insert }, selection: { anchor: from + insert.length }, userEvent: 'input.type' });
     return true;
   });
+  const guardCursor = EditorView.scrollHandler.of((view, range) =>
+    range.head === view.state.selection.main.head && ownsReveal.get(view)?.() === true && !view.hasFocus);
+  return [manualInput, guardCursor];
 }
 
 const PANEL_GAP = 12;
+const FOLLOW_HEIGHT_RATIO = 0.28;
+const MIN_FOLLOW_HEIGHT = 152;
 
 interface Placement {
   top: number;
@@ -42,6 +51,7 @@ export class IntegratedRunnerSurface {
   private frame: number | null = null;
   private observer: ResizeObserver | null = null;
   private followNext = false;
+  private settlingStep = false;
   private placement: Placement | null = null;
   private motion: { from: Placement; to: Placement; start: number; duration: number; continuing: boolean } | null = null;
   private reservedSpace = 0;
@@ -98,6 +108,8 @@ export class IntegratedRunnerSurface {
     if (!next) return;
     this.attached = next;
     const { cm } = next;
+    ownsReveal.set(cm, () => !this.manual && this.current() !== null
+      && (this.settlingStep || this.motion !== null || this.writing()));
     cm.dom.appendChild(this.root);
     this.root.addClass('rp-in-editor');
     this.root.addEventListener('keydown', this.keydown);
@@ -113,6 +125,10 @@ export class IntegratedRunnerSurface {
     this.schedule(true);
   };
 
+  private writing(): boolean {
+    return this.root.querySelector('.rp-runner-session-actions')?.getAttribute('aria-busy') === 'true';
+  }
+
   private readonly onScroll = (): void => this.schedule();
 
   private schedule(follow = false): void {
@@ -121,6 +137,7 @@ export class IntegratedRunnerSurface {
     if (this.frame !== null) return;
     this.frame = window.requestAnimationFrame(time => {
       this.frame = null;
+      this.settlingStep = false;
       const a = this.current();
       if (!a) { this.sync(); return; }
       const { cm } = a;
@@ -134,7 +151,7 @@ export class IntegratedRunnerSurface {
         this.stopMotion();
       }
       // Appending can resize the document before the write is acknowledged.
-      if (this.placement && this.root.querySelector('.rp-runner-session-actions')?.getAttribute('aria-busy') === 'true') return;
+      if (this.placement && this.writing()) return;
       this.place(cm, this.followNext);
       this.followNext = false;
     });
@@ -149,7 +166,12 @@ export class IntegratedRunnerSurface {
     const content = cm.contentDOM.getBoundingClientRect();
     const left = Math.max(viewport.left + PANEL_GAP, content.left);
     const width = Math.min(content.right, viewport.right - PANEL_GAP) - left;
-    const maxHeight = viewport.height * 0.48;
+    // A stable lower band fits several rows. Extra options scroll inside the
+    // panel instead of pushing the whole report up when the question changes.
+    const ceiling = viewport.height * 0.48;
+    const maxHeight = this.follow
+      ? Math.min(ceiling, Math.max(MIN_FOLLOW_HEIGHT, Math.round(viewport.height * FOLLOW_HEIGHT_RATIO)))
+      : ceiling;
     this.root.setCssProps({
       left: `${left - box.left}px`, width: `${Math.max(0, width)}px`, 'max-height': `${maxHeight}px`,
     });
@@ -161,8 +183,14 @@ export class IntegratedRunnerSurface {
     const space = Math.ceil(viewport.bottom - desired + PANEL_GAP);
     if (space > this.reservedSpace) this.reserve(cm, space);
 
-    const bottom = cm.lineBlockAt(cm.state.doc.length).bottom;
-    const end = cm.documentTop + bottom + PANEL_GAP;
+    // After an append CM may still estimate the height of the entire wrapped
+    // paragraph. Use the actual line box when rendered, never a virtual gap.
+    const last = cm.contentDOM.lastElementChild;
+    const length = cm.state.doc.length;
+    const bottom = last?.classList.contains('cm-line') && cm.viewport.to === length
+      ? last.getBoundingClientRect().bottom
+      : cm.documentTop + cm.lineBlockAt(length).bottom;
+    const end = bottom + PANEL_GAP;
     const before = cm.scrollDOM.scrollTop;
     const overflow = reveal && end - desired >= 1 ? end - desired : 0;
     const scroll = before + overflow;
@@ -183,12 +211,15 @@ export class IntegratedRunnerSurface {
     const moved = from && (Math.abs(from.top - top) >= 1 || Math.abs(from.height - height) >= 1);
     if (step && from && from.height && height && (moved || overflow > 0)
       && window.matchMedia('(prefers-reduced-motion: no-preference)').matches) {
+      // Some hosts restore the old cursor's scroll position during save. The
+      // last painted frame, not that transient offset, starts the next step.
+      const startScroll = Math.min(scroll, Math.max(before, from.scroll));
       // Only a new multi-line insertion gets extra time. Repeated answers
       // must not keep restarting the slow part of the curve and build up lag.
-      const continuing = previousTarget !== undefined && previousTarget > before + 1;
-      const added = scroll - (continuing ? previousTarget : before);
+      const continuing = previousTarget !== undefined && previousTarget > startScroll + 1;
+      const added = scroll - (continuing ? previousTarget : startScroll);
       const duration = 200 + Math.min(120, Math.max(0, added - 60));
-      this.motion = { from: { ...from, scroll: before }, to, start: performance.now(), duration, continuing };
+      this.motion = { from: { ...from, scroll: startScroll }, to, start: performance.now(), duration, continuing };
       this.root.addClass('rp-stepping');
       if (this.root.scrollHeight <= this.root.clientHeight) this.root.setCssProps({ overflow: 'hidden' });
       this.draw(cm, this.motion.from);
@@ -238,6 +269,10 @@ export class IntegratedRunnerSurface {
       this.schedule(!cm?.hasFocus);
       return;
     }
+    // A fast save can finish before CM measures the append, even if there's
+    // no animation (same line or reduced motion). Cover that frame too.
+    this.settlingStep = true;
+    this.schedule();
     // Retarget rapid answers from the last frame, not the previous destination.
     this.place(cm, this.followNext || !cm.hasFocus, true);
     this.followNext = false;
@@ -324,6 +359,8 @@ export class IntegratedRunnerSurface {
     const { cm } = this.attached;
     this.cancelManual();
     this.attached = null;
+    ownsReveal.delete(cm);
+    this.settlingStep = false;
     this.observer?.disconnect();
     this.observer = null;
     if (this.frame !== null) window.cancelAnimationFrame(this.frame);

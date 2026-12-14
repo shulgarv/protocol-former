@@ -37,7 +37,7 @@ import { PluginMenuView, PLUGIN_MENU_VIEW_TYPE } from './views/plugin-menu-view'
 import { WorkspaceFocusSwitch } from './views/workspace-focus-switch';
 import { InsertSnippetModal } from './views/insert-snippet-modal';
 import { SnippetEditorModal } from './views/snippet-editor-modal';
-import { manualAnswerExtension } from './views/integrated-runner-surface';
+import { integratedRunnerExtension } from './views/integrated-runner-surface';
 import { ProtocolEditorView, PROTOCOL_EDITOR_VIEW_TYPE } from './views/protocol-editor-view';
 import {
   ProtocolEditorPickerModal,
@@ -119,7 +119,7 @@ export default class RadiProtocolPlugin extends Plugin {
     // Typed text expansion: push the parsed snapshot once, then keep it in sync
     // from saveSettings(). The editor extension reads it at event time.
     this.applyTextExpansionSettings();
-    this.registerEditorExtension([manualAnswerExtension(), textExpansionExtension()]);
+    this.registerEditorExtension([integratedRunnerExtension(), textExpansionExtension()]);
     if (migratedExpansion) await this.saveSettings();
 
     // Instantiate pure modules (no Obsidian dependency)
