@@ -15,8 +15,6 @@
 //   * Only legacy arrow aliases and explicitly configured shortcuts use modifiers.
 //   * Unavailable actions resolve to `null`, so callers neither act nor call
 //     preventDefault().
-//   * Ctrl+Space is the one chord that still resolves from a text-entry target:
-//     it submits the focused free-text field and must not insert a character.
 
 import { chord, runnerActions, shortcut, type RunnerShortcut, type ShortcutOverrides } from './shortcuts';
 
@@ -31,8 +29,6 @@ interface ReadyKeys {
   canRedo: boolean;
   canSkip: boolean;
   canEdit?: boolean;
-  /** At least one free-text answer is currently projected. */
-  hasFreeTextOption: boolean;
   /** The conclusion draft exists for this session. */
   hasConclusionDraft: boolean;
   /** The draft has uninserted text and the current step permits insertion. */
@@ -59,8 +55,7 @@ export type RunnerKeyAction =
   | { kind: 'redo' }
   | { kind: 'skip' }
   | { kind: 'edit' }
-  | { kind: 'focus-free-text' }
-  | { kind: 'submit-free-text' }
+  | { kind: 'focus-note' }
   | { kind: 'focus-conclusion' }
   | { kind: 'insert-conclusion' }
   | { kind: 'toggle-hints' }
@@ -90,7 +85,7 @@ function resolveCode(input: RunnerKeyInput): string {
 /**
  * Ctrl+Space — the one-hand "confirm / insert / submit" chord.
  *
- * Shared by the runner's free-text fields and the snippet fill-in modal so both
+ * Shared by integrated manual answers and the snippet fill-in modal so both
  * places answer to the same muscle memory. Chosen because it keeps plain Enter
  * (newline) and Shift+Enter (legacy confirm) free, does not insert a character,
  * and matches on `code`, so the Russian layout behaves the same.
@@ -131,7 +126,7 @@ export function actionAvailable(kind: RunnerShortcut, context: RunnerKeyContext)
     case 'redo': return context.canRedo;
     case 'skip': return context.canSkip;
     case 'edit': return context.canEdit === true;
-    case 'focus-free-text': return context.hasFreeTextOption;
+    case 'focus-note': return true;
     case 'focus-conclusion': return context.hasConclusionDraft;
     case 'insert-conclusion': return context.canInsertConclusion;
     case 'toggle-hints': return true;
@@ -149,25 +144,15 @@ export function resolveRunnerKey(
 ): RunnerKeyAction | null {
   if (input.isComposing === true || input.keyCode === 229) return null;
 
-  const code = resolveCode(input);
-  const modified = hasNavigationModifier(input);
-  if (!isTextEntryTarget(input.target)) {
-    const key = chord(input);
-    const match = (value: string) => runnerActions.find(action => shortcut(action, overrides) === value);
-    const kind = match(key) ?? (/^Shift\+[A-Z]$/.test(key) ? match(key.slice(6)) : undefined);
-    if (kind) return actionAvailable(kind, context) ? { kind } : null;
-  }
+  if (isTextEntryTarget(input.target)) return null;
+  const key = chord(input);
+  const match = (value: string) => runnerActions.find(action => shortcut(action, overrides) === value);
+  const kind = match(key) ?? (/^Shift\+[A-Z]$/.test(key) ? match(key.slice(6)) : undefined);
+  if (kind) return actionAvailable(kind, context) ? { kind } : null;
   if (context.mode !== 'ready') return null;
 
-  // Resolved before the text-entry guard: the chord is only useful while the
-  // caret is inside a field, and the host picks the field from the event target.
-  if (isConfirmChord(input)) {
-    return context.hasFreeTextOption ? { kind: 'submit-free-text' } : null;
-  }
-
-  if (isTextEntryTarget(input.target)) return null;
-
-  if (modified) {
+  const code = resolveCode(input);
+  if (hasNavigationModifier(input)) {
     // Legacy aliases: Ctrl/Alt/Mod + arrows.
     return resolveArrow(code, context);
   }

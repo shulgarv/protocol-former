@@ -3,10 +3,9 @@ import type { ProtocolGraph, RPEdge } from '../../graph/graph-model';
 import { nodeLabel } from '../../graph/node-label';
 import { createButton } from '../../utils/dom-helpers';
 import type { AwaitingLoopPickState } from '../runner-state';
-import { OptionRenderer, type OptionHost } from './render-options';
+import { bindOption, type OptionHost } from './render-options';
 
 export interface LoopPickerHost extends OptionHost {
-  onSubmitFreeText(edge: RPEdge, value: string): void | Promise<void>;
   onChooseLoopBranch(edge: RPEdge, isExit: boolean): void | Promise<void>;
 }
 
@@ -30,15 +29,10 @@ export function renderLoopPicker(
     textZone.createEl('p', { text: node.questionText, cls: 'rp-loop-header-text' });
   }
 
-  const options = new OptionRenderer(host);
   const list = actionZone.createDiv({ cls: 'rp-loop-picker-list rp-stack-md' });
   // One action per edge, even if several branches lead to the same answer.
   for (const edge of orderedOutgoingEdges(graph, state.nodeId)) {
     const target = graph.nodes.get(edge.toNodeId);
-    if (target?.kind === 'answer' && target.freeText === true) {
-      options.addFreeText(list, target, (value) => host.onSubmitFreeText(edge, value));
-      continue;
-    }
     const exit = edge.isLoopExit === true;
     const targetCaption = target !== undefined ? nodeLabel(target) : edge.toNodeId;
     const accessibleTargetCaption = targetCaption.trim() !== '' ? targetCaption : edge.toNodeId;
@@ -48,8 +42,7 @@ export function renderLoopPicker(
       text: caption,
       attr: caption.trim() === '' ? { 'aria-label': accessibleTargetCaption } : undefined,
     });
-    options.bindButton(button, () => host.onChooseLoopBranch(edge, exit));
+    bindOption(host, button, () => host.onChooseLoopBranch(edge, exit));
   }
-  options.requestFocus();
   return true;
 }

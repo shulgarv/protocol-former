@@ -2,7 +2,7 @@ import { ItemView, Menu, Notice, TFile, WorkspaceLeaf, setIcon } from 'obsidian'
 // Slice 8 — library-managed protocols are read-only.
 import { isLibraryManagedPath } from '../library/library-paths';
 import type RadiProtocolPlugin from '../main';
-import type { ProtocolDocumentV1, ProtocolEdgeRecord, ProtocolNodeRecord } from '../protocol/protocol-document';
+import { isLegacyFreeTextAnswer, type ProtocolDocumentV1, type ProtocolEdgeRecord, type ProtocolNodeRecord } from '../protocol/protocol-document';
 import { conclusionPresetFields, readConclusionBlocks } from '../protocol/conclusion-blocks';
 import { createBlockHeading } from './conclusion-block-heading';
 import type { RPNodeKind } from '../graph/graph-model';
@@ -773,9 +773,9 @@ export class ProtocolEditorView extends ItemView {
       setIcon(badge, 'repeat');
       badge.setAttr('aria-label', this.plugin.i18n.t('protocolEditor.loopBadgeAriaLabel'));
     }
-    if (node.kind === 'answer' && node.fields['freeText'] === true) {
+    if (isLegacyFreeTextAnswer(node)) {
       const badge = nodeEl.createDiv({ cls: 'rp-protocol-editor-node-free-text-badge' });
-      setIcon(badge, 'text-cursor-input');
+      setIcon(badge, 'triangle-alert');
       badge.setAttr('aria-label', this.plugin.i18n.t('protocolEditor.freeTextBadgeAriaLabel'));
     }
     const resizeHandle = nodeEl.createDiv({ cls: 'rp-protocol-editor-resize-handle' });
@@ -2023,7 +2023,7 @@ export class ProtocolEditorView extends ItemView {
 
     const textControls: Array<{ key: string; value: () => string | boolean | string[] | undefined }> = [];
     const firstEditableField: Array<HTMLInputElement | HTMLTextAreaElement> = [];
-    const addInput = (key: string, label: string, value: unknown, multiline = false): HTMLElement => {
+    const addInput = (key: string, label: string, value: unknown, multiline = false): void => {
       const field = body.createDiv({ cls: 'rp-protocol-editor-modal-field' });
       const controlId = `${titleId}-${key}`;
       field.createEl('label', { text: label, attr: { for: controlId } });
@@ -2046,7 +2046,6 @@ export class ProtocolEditorView extends ItemView {
         textControls.push({ key, value: () => input.value || undefined });
         if (firstEditableField.length === 0) firstEditableField.push(input);
       }
-      return field;
     };
     const addStartPointCheckbox = (): HTMLInputElement => {
       const field = body.createDiv({ cls: 'rp-protocol-editor-modal-field rp-protocol-editor-modal-checkbox-field rp-protocol-editor-modal-start-point-field' });
@@ -2097,32 +2096,6 @@ export class ProtocolEditorView extends ItemView {
       rawControls.push(() => input.checked);
       label.createSpan({ text: t('protocolEditor.loopToggleLabel') });
       textControls.push({ key: 'loop', value: () => input.checked ? true : undefined });
-    };
-
-    const addAnswerFreeTextToggle = (nodeRecord: ProtocolNodeRecord, answerTextField: HTMLElement) => {
-      const field = body.createDiv({
-        cls: 'rp-protocol-editor-modal-field rp-protocol-editor-checkbox-field',
-      });
-      const label = field.createEl('label');
-      const input = label.createEl('input', {
-        attr: { type: 'checkbox' },
-      }) as HTMLInputElement;
-      const canonicalFreeText = nodeRecord.fields['freeText'];
-      input.checked = canonicalFreeText === true
-        || (canonicalFreeText === undefined
-          && nodeRecord.fields['radiprotocol_freeText'] === true);
-      label.createSpan({ text: t('protocolEditor.freeTextAnswerLabel') });
-      field.createDiv({
-        cls: 'rp-protocol-editor-modal-help',
-        text: t('protocolEditor.freeTextAnswerHelp'),
-      });
-      rawControls.push(() => input.checked);
-      textControls.push({ key: 'freeText', value: () => input.checked });
-      // Free-text Answers use the display label as the runner prompt; the
-      // multiline answer text is not appended, so hide it to reduce noise.
-      const syncAnswerTextVisibility = () => answerTextField.toggleClass('is-hidden', input.checked);
-      input.addEventListener('change', syncAnswerTextVisibility);
-      syncAnswerTextVisibility();
     };
 
     const addOptionOrderChips = (nodeRecord: ProtocolNodeRecord) => {
@@ -2348,9 +2321,16 @@ export class ProtocolEditorView extends ItemView {
         addOptionOrderChips(node);
         break;
       case 'answer': {
-        addInput('displayLabel', t('protocolEditor.answerButtonLabelLabel'), node.fields['displayLabel']);
-        const answerTextField = addInput('answerText', t('protocolEditor.answerTextLabel'), node.fields['answerText'] ?? node.text, true);
-        addAnswerFreeTextToggle(node, answerTextField);
+        const legacy = isLegacyFreeTextAnswer(node);
+        const label = node.fields['displayLabel'] ?? node.fields['radiprotocol_displayLabel'];
+        const text = node.fields['answerText'] ?? node.fields['radiprotocol_answerText'] ?? node.text;
+        if (legacy) {
+          body.createDiv({ cls: 'rp-protocol-editor-modal-help', text: t('protocolEditor.legacyAnswerHelp') });
+          // Only an explicit save converts the node. Never prefill report text from a prompt.
+          textControls.push({ key: 'freeText', value: () => undefined }, { key: 'radiprotocol_freeText', value: () => undefined });
+        }
+        addInput('displayLabel', t('protocolEditor.answerButtonLabelLabel'), legacy ? label || text : label);
+        addInput('answerText', t('protocolEditor.answerTextLabel'), legacy ? '' : text, true);
         addSeparator('separator', t('protocolEditor.answerSeparatorLabel'), node.fields['separator']);
         break;
       }
@@ -2385,7 +2365,7 @@ export class ProtocolEditorView extends ItemView {
     });
     const saveBtn = actionBtns.createEl('button', {
       cls: 'rp-protocol-editor-modal-btn rp-protocol-editor-modal-btn-primary',
-      text: t('protocolEditor.save'),
+      text: t(isLegacyFreeTextAnswer(node) ? 'protocolEditor.convertAnswer' : 'protocolEditor.save'),
     });
 
     cancelBtn.addEventListener('click', () => requestClose());

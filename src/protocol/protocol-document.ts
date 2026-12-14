@@ -94,12 +94,20 @@ export interface ProtocolNodeRecord {
   text?: string;
   /**
    * Typed node fields. Keys are camelCase without prefix:
-   * - questionText, answerText, displayLabel, freeText, content, separator,
+   * - questionText, answerText, displayLabel, content, separator,
    *   loop, optionOrder, subfolderPath, snippetLabel, snippetSeparator, snippetPath.
    *
    * Parser validates field presence/absence per node kind.
    */
   fields: Record<string, unknown>;
+}
+
+/** A legacy prompt must never become report text just by opening an old file. */
+export function isLegacyFreeTextAnswer(node: ProtocolNodeRecord): boolean {
+  if (node.kind !== 'answer') return false;
+  const fields = node.fields;
+  return fields?.['freeText'] === true
+    || (fields?.['freeText'] === undefined && fields?.['radiprotocol_freeText'] === true);
 }
 
 /**

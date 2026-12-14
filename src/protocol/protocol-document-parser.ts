@@ -19,6 +19,7 @@ import type {
 import { defaultT, type Translator } from '../i18n';
 import {
   isProtocolDocumentV1,
+  isLegacyFreeTextAnswer,
   type ProtocolDocumentV1,
   type ProtocolNodeRecord,
 } from './protocol-document';
@@ -230,12 +231,14 @@ export class ProtocolDocumentParser {
         return node;
       }
       case 'answer': {
+        if (isLegacyFreeTextAnswer(raw)) {
+          return { parseError: this.t('parser.legacyFreeTextAnswer', { id: raw.id }) };
+        }
         const node: AnswerNode = {
           ...base,
           kind: 'answer',
           answerText: getString(fields, 'answerText', raw.text ?? '', 'radiprotocol_answerText'),
           displayLabel: getOptionalString(fields, 'displayLabel', 'radiprotocol_displayLabel'),
-          freeText: getOptionalBoolean(fields, 'freeText', 'radiprotocol_freeText') ?? false,
           radiprotocol_separator: getSeparator(fields, 'separator', 'radiprotocol_separator'),
         };
         return node;

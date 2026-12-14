@@ -11,7 +11,7 @@ interface NodeKindDefault {
 export const NODE_KIND_DEFAULTS: Record<string, NodeKindDefault> = {
   start: { kind: 'start', fields: {}, color: 'rgba(76, 175, 80, 0.28)' },
   question: { kind: 'question', fields: { questionText: '' }, color: 'rgba(33, 150, 243, 0.24)' },
-  answer: { kind: 'answer', fields: { answerText: '', freeText: false }, color: 'rgba(255, 193, 7, 0.28)' },
+  answer: { kind: 'answer', fields: { answerText: '' }, color: 'rgba(255, 193, 7, 0.28)' },
   'text-block': { kind: 'text-block', fields: { content: '' }, color: 'rgba(255, 235, 59, 0.24)' },
   snippet: { kind: 'snippet', fields: {}, color: 'rgba(156, 39, 176, 0.24)' },
 };

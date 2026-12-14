@@ -367,8 +367,8 @@ const t = (key: string, _params?: Record<string, string>): string => {
     'protocolEditor.nodeKind.snippet': 'Snippet',
     'protocolEditor.questionTextLabel': 'Question text',
     'protocolEditor.answerTextLabel': 'Answer text',
-    'protocolEditor.freeTextAnswerLabel': 'Collect a free-text response',
-    'protocolEditor.freeTextAnswerHelp': 'Use the Answer label or text as the prompt; the radiologist enters multiline report text during the run.',
+    'protocolEditor.convertAnswer': 'Save as regular answer',
+    'protocolEditor.legacyAnswerHelp': 'Legacy answer',
     'protocolEditor.loopToggleLabel': 'Loop',
     'protocolEditor.loopBadgeAriaLabel': 'Loop question',
     'protocolEditor.freeTextBadgeAriaLabel': 'Free-text answer',
@@ -991,7 +991,7 @@ describe('openEditModal — empty multiline field regression (1.22.0 bug)', () =
   });
 });
 
-describe('openEditModal — Answer free-text authoring', () => {
+describe('openEditModal — Answer authoring', () => {
   let savedDocument: unknown;
   let savedWindow: unknown;
 
@@ -1078,17 +1078,6 @@ describe('openEditModal — Answer free-text authoring', () => {
       updateSpy,
       storedDocument: () => stored,
     };
-  }
-
-  function findFreeTextCheckbox(root: MockEl): MockEl {
-    const checkbox = findAllByTag(root, 'input').find((input) => {
-      if (input._attrs['type'] !== 'checkbox') return false;
-      return input.parent?.children.some((child) =>
-        child.tagName === 'SPAN'
-        && child._text === 'Collect a free-text response') === true;
-    });
-    expect(checkbox).toBeDefined();
-    return checkbox!;
   }
 
   async function saveAnswerModal(root: MockEl): Promise<void> {
@@ -1332,7 +1321,7 @@ describe('openEditModal — Answer free-text authoring', () => {
   it.each(['text', 'checkbox', 'separator', 'hidden-label'])('guards raw %s changes on Escape and cancels only the confirmation', (category) => {
     const h = openAnswerModal({});
     if (category === 'text') findAllByTag(h.documentBody, 'textarea')[0]!.value = 'draft';
-    if (category === 'checkbox') (findFreeTextCheckbox(h.documentBody) as any).checked = true;
+    if (category === 'checkbox') (findAllByTag(h.documentBody, 'input').find(input => input._attrs['type'] === 'checkbox') as any).checked = true;
     if (category === 'separator') findAllByTag(h.documentBody, 'select')[0]!.value = 'space';
     if (category === 'hidden-label') findAllByClass(h.documentBody, 'rp-protocol-editor-modal-start-point-label-field')[0]!.children.find(e => e.tagName === 'INPUT')!.value = ' ';
     const parent = findAllByClass(h.documentBody, 'rp-protocol-editor-modal-backdrop')[0]!;
@@ -1569,82 +1558,16 @@ describe('openEditModal — Answer free-text authoring', () => {
     expect((h.view as any).doc.viewport).toEqual({ x: 99, y: 88, zoom: 2 });
   });
 
-  const initialStateCases: Array<{
-    name: string;
-    fields: Record<string, unknown>;
-    expectedChecked: boolean;
-  }> = [
-    { name: 'absent', fields: {}, expectedChecked: false },
-    { name: 'malformed', fields: { freeText: 'true' }, expectedChecked: false },
-    { name: 'false', fields: { freeText: false }, expectedChecked: false },
-    { name: 'true', fields: { freeText: true }, expectedChecked: true },
-    { name: 'legacy-only true', fields: { radiprotocol_freeText: true }, expectedChecked: true },
-    {
-      name: 'canonical false wins over legacy true',
-      fields: { freeText: false, radiprotocol_freeText: true },
-      expectedChecked: false,
-    },
-    {
-      name: 'malformed canonical suppresses legacy true',
-      fields: { freeText: 'true', radiprotocol_freeText: true },
-      expectedChecked: false,
-    },
-  ];
-
-  it.each(initialStateCases)(
-    'initializes an Answer checkbox from a strictly true freeText value: $name',
-    ({ fields, expectedChecked }) => {
-      const harness = openAnswerModal(fields);
-      const checkbox = findFreeTextCheckbox(harness.documentBody);
-
-      expect((checkbox as any).checked).toBe(expectedChecked);
-      expect(findAllByClass(
-        harness.documentBody,
-        'rp-protocol-editor-modal-help',
-      ).some((element) => element._text
-        === 'Use the Answer label or text as the prompt; the radiologist enters multiline report text during the run.')).toBe(true);
-    },
-  );
-
-  const persistenceCases: Array<{
-    initialValue: boolean;
-    savedValue: boolean;
-  }> = [
-    { initialValue: false, savedValue: true },
-    { initialValue: true, savedValue: false },
-  ];
-
-  it.each(persistenceCases)(
-    'persists freeText=$savedValue and restores it when the Answer modal reopens',
-    async ({ initialValue, savedValue }) => {
-      const harness = openAnswerModal({ freeText: initialValue });
-      const checkbox = findFreeTextCheckbox(harness.documentBody);
-      (checkbox as any).checked = savedValue;
-
-      await saveAnswerModal(harness.documentBody);
-
-      expect(harness.updateSpy).toHaveBeenCalledTimes(1);
-      expect(harness.storedDocument().nodes[0]!.fields['freeText']).toBe(savedValue);
-
-      (harness.view as any).openEditModal(harness.storedDocument().nodes[0]);
-      const reopenedCheckbox = findFreeTextCheckbox(harness.documentBody);
-      expect((reopenedCheckbox as any).checked).toBe(savedValue);
-    },
-  );
-
-  it('preserves an empty answerText while persisting explicit freeText state', async () => {
-    const harness = openAnswerModal({ answerText: 'Answer body', freeText: false });
-    const textareas = findAllByTag(harness.documentBody, 'textarea');
-    expect(textareas).toHaveLength(1);
-    textareas[0]!.value = '';
-    const checkbox = findFreeTextCheckbox(harness.documentBody);
-    (checkbox as any).checked = true;
-
-    await saveAnswerModal(harness.documentBody);
-
-    const savedFields = harness.storedDocument().nodes[0]!.fields;
-    expect(savedFields['answerText']).toBe('');
-    expect(savedFields['freeText']).toBe(true);
+  it.each(['freeText', 'radiprotocol_freeText'])('converts %s only on explicit save and keeps the prompt out of the report', async key => {
+    const h = openAnswerModal({ [key]: true, answerText: 'Prompt' });
+    const root = h.documentBody;
+    expect(findAllByTag(root, 'textarea')[0]!.value).toBe('');
+    expect(h.storedDocument().nodes[0]!.fields[key]).toBe(true);
+    const save = findAllByTag(root, 'button').find(button => button._text === 'Save as regular answer')!;
+    for (const handler of save._listeners.get('click')!) await handler({ target: save });
+    const saved = h.storedDocument().nodes[0]!;
+    expect(saved.fields).toEqual({ displayLabel: 'Prompt', answerText: '' });
+    expect(saved.text).toBe('');
   });
 
   it('keeps the existing library read-only guard authoritative for Answer edits', async () => {
@@ -1652,8 +1575,6 @@ describe('openEditModal — Answer free-text authoring', () => {
       { answerText: 'Original answer', freeText: false },
       { libraryReadOnly: true },
     );
-    const checkbox = findFreeTextCheckbox(harness.documentBody);
-    (checkbox as any).checked = true;
     findAllByTag(harness.documentBody, 'textarea')[0]!.value = 'Changed answer';
 
     await saveAnswerModal(harness.documentBody);
@@ -1665,30 +1586,9 @@ describe('openEditModal — Answer free-text authoring', () => {
     });
   });
 
-  it('hides the answer-text field while freeText is enabled and reveals it when disabled', () => {
-    const harness = openAnswerModal({ freeText: true });
-    const answerField = findAllByClass(
-      harness.documentBody,
-      'rp-protocol-editor-modal-field',
-    ).find((field) =>
-      field.children.some((child) =>
-        child.tagName === 'LABEL' && child._text === 'Answer text'),
-    );
-    expect(answerField).toBeDefined();
-    expect(answerField!.classList.has('is-hidden')).toBe(true);
-
-    const checkbox = findFreeTextCheckbox(harness.documentBody);
-    (checkbox as any).checked = false;
-    for (const handler of checkbox!._listeners.get('change') ?? []) handler({});
-    expect(answerField!.classList.has('is-hidden')).toBe(false);
-
-    (checkbox as any).checked = true;
-    for (const handler of checkbox!._listeners.get('change') ?? []) handler({});
-    expect(answerField!.classList.has('is-hidden')).toBe(true);
-  });
-
-  it('keeps the answer-text field visible when freeText is off', () => {
-    const harness = openAnswerModal({ freeText: false });
+  it('shows answer text and only the start-point checkbox for ordinary answers', () => {
+    const harness = openAnswerModal({});
+    expect(findAllByTag(harness.documentBody, 'input').filter(input => input._attrs['type'] === 'checkbox')).toHaveLength(1);
     const answerField = findAllByClass(
       harness.documentBody,
       'rp-protocol-editor-modal-field',

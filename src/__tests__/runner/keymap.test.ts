@@ -13,7 +13,6 @@ const ALL_AVAILABLE: RunnerKeyContext = {
   canStepBack: true,
   canRedo: true,
   canSkip: true,
-  hasFreeTextOption: true,
   hasConclusionDraft: true,
   canInsertConclusion: true,
 };
@@ -24,7 +23,6 @@ const NOTHING_AVAILABLE: RunnerKeyContext = {
   canStepBack: false,
   canRedo: false,
   canSkip: false,
-  hasFreeTextOption: false,
   hasConclusionDraft: false,
   canInsertConclusion: false,
 };
@@ -82,7 +80,7 @@ describe('runner keymap — letters and layout independence', () => {
     ['KeyZ', 'back'],
     ['KeyX', 'redo'],
     ['KeyS', 'skip'],
-    ['KeyF', 'focus-free-text'],
+    ['KeyF', 'focus-note'],
     ['KeyC', 'focus-conclusion'],
     ['KeyV', 'insert-conclusion'],
     ['KeyH', 'toggle-hints'],
@@ -109,11 +107,15 @@ describe('runner keymap — letters and layout independence', () => {
     ['KeyZ', 'back'],
     ['KeyX', 'redo'],
     ['KeyS', 'skip'],
-    ['KeyF', 'focus-free-text'],
     ['KeyC', 'focus-conclusion'],
     ['KeyV', 'insert-conclusion'],
   ])('keeps %s inert when its action is unavailable', (code, _label) => {
     expect(resolve({ code, key: '?' }, NOTHING_AVAILABLE)).toBeNull();
+  });
+
+  it('allows note focus without answers or a skip path, including the Russian layout', () => {
+    expect(resolve({ code: 'KeyF', key: 'а' }, NOTHING_AVAILABLE)).toBe('focus-note');
+    expect(resolve({ code: 'KeyF', target: { tagName: 'INPUT' } })).toBeNull();
   });
 
   it('always allows the hint toggle', () => {
@@ -201,25 +203,9 @@ describe('runner keymap — composition and text entry', () => {
   });
 });
 
-describe('runner keymap — Ctrl+Space submit', () => {
-  it('resolves Ctrl+Space to the free-text submit action', () => {
-    expect(resolve({ code: 'Space', key: ' ', ctrlKey: true })).toBe('submit-free-text');
-  });
-
-  it('falls back to the key value when code is missing', () => {
-    expect(resolve({ key: ' ', ctrlKey: true })).toBe('submit-free-text');
-  });
-
-  it('resolves from a text-entry target — the caret lives in the field', () => {
-    expect(resolve({
-      code: 'Space',
-      key: ' ',
-      ctrlKey: true,
-      target: { tagName: 'TEXTAREA' },
-    })).toBe('submit-free-text');
-  });
-
-  it('stays inert when no free-text option is projected', () => {
+describe('runner keymap — Ctrl+Space belongs to the note or snippet modal', () => {
+  it('leaves confirmation to the active editor', () => {
+    expect(resolve({ code: 'Space', ctrlKey: true, target: { tagName: 'TEXTAREA' } })).toBeNull();
     expect(resolve({ code: 'Space', key: ' ', ctrlKey: true }, NOTHING_AVAILABLE)).toBeNull();
   });
 

@@ -100,6 +100,12 @@ export default class RadiProtocolPlugin extends Plugin {
     // Load settings with defaults guard (NFR-08)
     const storedSettings = (await this.loadData()) ?? {};
     this.settings = Object.assign({}, DEFAULT_SETTINGS, storedSettings);
+    // Preserve a remapped F when upgrading from the old answer-field shortcut.
+    const shortcuts = this.settings.runnerShortcuts;
+    if (shortcuts && typeof shortcuts === 'object' && 'focus-free-text' in shortcuts && typeof shortcuts['focus-free-text'] === 'string') {
+      shortcuts['focus-note'] ??= shortcuts['focus-free-text'];
+      delete shortcuts['focus-free-text'];
+    }
     const migratedExpansion = this.migrateTextExpansionPhrases(storedSettings);
 
     // Phase 84 (I18N-01): init i18n. Backward-compat: existing installs without locale key default to 'ru'.
@@ -287,7 +293,7 @@ export default class RadiProtocolPlugin extends Plugin {
     this.addCommand({
       id: 'runner-answer',
       name: this.i18n.t('hotkeys.input'),
-      checkCallback: checking => this.checkRunnerCommand('focus-free-text', checking),
+      checkCallback: checking => this.checkRunnerCommand('focus-note', checking),
     });
     this.addCommand({
       id: 'runner-close',

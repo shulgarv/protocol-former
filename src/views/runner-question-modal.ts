@@ -80,7 +80,7 @@ export class RunnerQuestionModal extends Modal {
         listed.add(node.id);
       }
       const kind = edge.isLoopExit && caption.field === 'edge' ? t('runnerEdit.exit')
-        : node.kind === 'answer' && node.freeText ? t('runnerEdit.freeText') : t(`protocolEditor.nodeKind.${node.kind}`);
+        : t(`protocolEditor.nodeKind.${node.kind}`);
       const { row, input, remove } = addRow(kind, caption.label);
       input.readOnly = caption.field === null;
       existing.set(edge.id, { id: node.id, input, initial: input.value });
@@ -111,7 +111,7 @@ export class RunnerQuestionModal extends Modal {
         this.child = new AddOptionModal(this.app, this.options, kind, removeIds, option => {
           this.child = null;
           if (this.closed || !option) return;
-          const kind = option.kind === 'answer' && option.freeText ? t('runnerEdit.freeText') : t(`protocolEditor.nodeKind.${option.kind}`);
+          const kind = t(`protocolEditor.nodeKind.${option.kind}`);
           const { input, remove, row } = addRow(kind, option.label);
           input.placeholder = option.kind === 'answer' ? option.answerText : option.relativePath;
           pending.set(option, input);
@@ -218,14 +218,10 @@ class AddOptionModal extends Modal {
     let collect: (nextId: string | null) => NewOption | undefined;
     if (answer) {
       const text = field(details, t('protocolEditor.answerTextLabel')).createEl('textarea', { attr: { rows: '3' } });
-      const toggle = details.createEl('label');
-      const free = toggle.createEl('input', { type: 'checkbox' });
-      toggle.createSpan({ text: t('protocolEditor.freeTextAnswerLabel') });
-      free.addEventListener('change', () => { text.disabled = free.checked; });
       collect = nextId => {
-        const answerText = free.checked ? '' : text.value;
+        const answerText = text.value;
         if (!label.value.trim() && !answerText.trim()) return undefined;
-        return { kind: 'answer', label: label.value, answerText, freeText: free.checked, nextId };
+        return { kind: 'answer', label: label.value, answerText, nextId };
       };
     } else {
       const summary = details.createDiv({ cls: 'rp-question-edit-target', text: t('protocolEditor.snippetTargetHelp') });

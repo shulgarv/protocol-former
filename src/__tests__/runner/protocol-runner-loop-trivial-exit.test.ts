@@ -69,7 +69,7 @@ describe('loop bodies with a shared exit destination', () => {
       loop('first'), snippet('detail'),
       ...(consecutive ? [loop('second'), answer('preset')] : []),
       { ...box, id: 'tail', kind: 'question', fields: { questionText: 'Last question?' } },
-      { ...box, id: 'final', kind: 'answer', fields: { answerText: 'Enter text', freeText: true } },
+      { ...box, id: 'final', kind: 'answer', fields: { answerText: 'End' } },
     ], [
       { id: 'begin', fromNodeId: 'start', toNodeId: 'first' },
       { id: 'add', fromNodeId: 'first', toNodeId: 'detail' },
@@ -93,7 +93,7 @@ describe('loop bodies with a shared exit destination', () => {
     }
     expect(runner.getState()).toMatchObject({ status: 'at-node', currentNodeId: 'tail' });
     expect(loopFrameIds(runner)).toEqual([]);
-    expect(runner.chooseAnswer('final', 'End')).toBe(true);
+    expect(runner.chooseAnswer('final')).toBe(true);
     expect(runner.getState()).toMatchObject({ status: 'complete', finalText: expect.stringContaining('End') });
   });
 

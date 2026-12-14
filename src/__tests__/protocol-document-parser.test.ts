@@ -120,9 +120,21 @@ describe('ProtocolDocumentParser — node types', () => {
     }
   });
 
-  it('normalizes Answer freeText booleans and gives canonical values precedence', () => {
+  it('rejects all legacy answer prompts before constructing a runnable graph', () => {
     const doc = docWithNodes([
-      { id: 'true', kind: 'answer', fields: { answerText: 'Prompt', freeText: true } },
+      { id: 'first', kind: 'answer', fields: { answerText: 'Prompt', freeText: true } },
+      { id: 'second', kind: 'answer', fields: { radiprotocol_freeText: true } },
+    ]);
+    const result = parser.parseDocument(doc, 'test.rp.json');
+    expect(result.success).toBe(false);
+    if (result.success) return;
+    expect(result.error).toContain('"first"');
+    expect(result.error).toContain('"second"');
+    expect(result.error).not.toContain('Prompt');
+  });
+
+  it('keeps ordinary answers and gives canonical false precedence over the old key', () => {
+    const doc = docWithNodes([
       { id: 'false', kind: 'answer', fields: { answerText: 'Preset', freeText: false } },
       { id: 'absent', kind: 'answer', fields: { answerText: 'Preset' } },
       { id: 'malformed', kind: 'answer', fields: { answerText: 'Preset', freeText: 'true' } },
@@ -131,23 +143,16 @@ describe('ProtocolDocumentParser — node types', () => {
         kind: 'answer',
         fields: { answerText: 'Preset', freeText: false, radiprotocol_freeText: true },
       },
-      {
-        id: 'legacy',
-        kind: 'answer',
-        fields: { answerText: 'Prompt', radiprotocol_freeText: true },
-      },
     ]);
 
     const result = parser.parse(JSON.stringify(doc), 'test.rp.json');
 
     expect(result.success).toBe(true);
     if (!result.success) return;
-    expect((result.graph.nodes.get('true') as any).freeText).toBe(true);
-    expect((result.graph.nodes.get('false') as any).freeText).toBe(false);
-    expect((result.graph.nodes.get('absent') as any).freeText).toBe(false);
-    expect((result.graph.nodes.get('malformed') as any).freeText).toBe(false);
-    expect((result.graph.nodes.get('canonical-wins') as any).freeText).toBe(false);
-    expect((result.graph.nodes.get('legacy') as any).freeText).toBe(true);
+    for (const id of ['false', 'absent', 'malformed', 'canonical-wins']) {
+      expect(result.graph.nodes.get(id)).toMatchObject({ kind: 'answer', answerText: 'Preset' });
+      expect(result.graph.nodes.get(id)).not.toHaveProperty('freeText');
+    }
   });
 
   it('parses legacy radiprotocol_* field keys in .rp.json and prefers camelCase', () => {

@@ -85,7 +85,7 @@ Protocol Former adds the following commands. No command has a default global hot
 | **Find and customize hotkeys** | Search by action or press a shortcut. Change or reset runner and draft shortcuts, or open Obsidian’s hotkeys for a global command. |
 | **Edit current question** | Edit the question or its options (`E`). |
 | **Skip the current question** | Advance without a preset answer (`S`). |
-| **Answer in the note or focus free text** | Start a manual answer or focus a field (`F`). |
+| **Focus the bound note** | Move from the runner to the note for this session (`F`). |
 | **Focus the conclusion draft** | Reveal the bound draft (`C`). |
 | **Close the runner** | Request close, checking for pending work (`Esc`). |
 | **Switch focus between note and sidebar** | Toggle between the Markdown editor and its sidebar runner, or the plugin menu when the note has no sidebar runner. Assign a shortcut, e.g. `Ctrl+Shift+J` (`Cmd+Shift+J` on macOS), if it is free. |
@@ -104,14 +104,14 @@ The runner takes focus when it opens and returns focus to itself after each acti
 
 | Key | Action |
 |---|---|
-| `1`–`9` | Choose the matching option: answers, question transitions, snippet branches, loop body or exit. Each option shows its number. A free-text option focuses its field instead of submitting it. |
+| `1`–`9` | Choose the matching option: answers, question transitions, snippet branches, loop body or exit. |
 | `Z` | Back one step. |
 | `X` | Redo the undone step. |
 | `S` | Skip the current question (when it has preset answers). |
 | `Backspace` | Alias of `Z`. |
 | `Ctrl+←` or `Alt+←` | Back one step (legacy alias). |
 | `Ctrl+→` or `Alt+→` | Redo the undone step (legacy alias). |
-| `F` | Focus the free-text answer field; when a question has several, the first blank one. |
+| `F` | Focus the bound note at any step. In the integrated runner, start a manual answer if Skip is available. |
 | `E` | Edit the current question. |
 | `C` | Focus the conclusion draft. |
 | `Alt+↑` / `Alt+↓` or `Alt+K` / `Alt+J` | Move focus between draft fields and items. |
@@ -120,8 +120,8 @@ The runner takes focus when it opens and returns focus to itself after each acti
 | `V` | Insert the conclusion draft into the bound note. |
 | `H` | Show or hide the hint row. |
 | `Esc` | Close the runner when focus is not in a text field. If the conclusion draft contains uninserted text, Protocol Former asks before discarding it. |
-| `Ctrl+Space` | Submit a free-text answer, or confirm the snippet fill-in modal. One-handed chord: it never inserts a character, so it is safe inside a field. |
-| `Shift+Enter` | Legacy alias of `Ctrl+Space` in free-text fields and in the fill-in modal. |
+| `Ctrl+Space` | Confirm a manual answer in the integrated runner or confirm snippet fields. |
+| `Shift+Enter` | Legacy shortcut to confirm snippet fields. |
 | `Enter` | Add the current line as an item in the conclusion draft. |
 | `Shift+Enter` in the draft | Insert a line break instead of adding an item. |
 | `Tab` / `Shift+Tab` | Move focus forward or backward. |
@@ -141,9 +141,11 @@ Choose **Settings → Protocol Former → Runner position** for new sessions. Ex
 - **Right sidebar.** After you select a protocol, focus moves to the runner so you can use the number keys without clicking. Each note gets at most one sidebar runner: launching again focuses the existing session. Close it to start a new one. Switching back to a note reveals its runner without moving focus out of the editor. If the active note differs from the bound note, the runner shows a **Focus note** button.
 - **Button size.** In Settings → Protocol Former, set **Menu button size** and **Sidebar runner button size** separately (10–200%, default 100%). Drag the slider or enter a whole percentage and press Enter or leave the field. This does not change the floating runner or Obsidian's zoom.
 
-**Manual answers in the integrated runner.** On steps that allow skipping, `F` moves the caret to the end of the bound note. Write the answer there, then press `Ctrl+Space` to follow the normal skip path without inserting it again. `Esc` in manual mode keeps both the text and the current question. Ordinary note edits do not advance the runner. Authored free-text fields are still reachable by number or click.
+**Focus the note.** Press `F` in any runner to focus the bound note in editing mode without advancing. In the integrated runner, if Skip is available, `F` also starts a manual answer at the end of the note. Write the answer there, then press `Ctrl+Space` to follow the normal skip path without inserting it again. `Esc` in manual mode keeps both the text and the current question.
 
-The focus switch command also toggles between editor and integrated runner. Use `Z` to go back without removing note text, `C` to focus the draft and `Esc` in the draft to return. Hints start hidden (`H`). The integrated runner puts answers on the same row when possible and omits the action toolbar. Folder snippets open a searchable dialog scoped to that folder. After insertion you can immediately choose the next answer. At completion the background changes color; press `Esc` in the runner or use the close command.
+**Older protocols.** Free-text Answer nodes block the run. In the protocol editor, open each node marked with a warning, check the button label and choose **Save as regular answer**. Enter only the text you want inserted into the note, or leave it blank to continue without inserting text. Snippet placeholders are unchanged.
+
+The focus switch command also toggles between editor and integrated runner. Use `Z` to go back without removing note text, `C` to focus the draft and `Esc` in the draft to return. Hints start hidden (`H`). The integrated runner puts answers on the same row when possible and omits the action toolbar. Folder snippets open a searchable dialog scoped to that folder. After insertion you can immediately choose the next answer. A completed session closes on its own when there is nothing left to insert, so no empty panel remains in the note; with text in the conclusion draft or a self-check, it stays open until you finish there.
 
 Runner sessions are transient: they are not restored after Obsidian restarts, and their state is not saved in plugin settings.
 
@@ -153,7 +155,7 @@ Press `E` (or click the **pencil** in floating/sidebar mode). Edit the question 
 
 **+ Answer** and **+ Snippet** open a separate dialog for the new option. If the options lead to different steps, choose where to continue. In a loop, the new option returns to the current question. Click **Add** to return to the list and make further changes.
 
-The **trash icon** marks an unshared child and its edges for deletion. Undo this with the arrow in the same row before saving. Subtrees and snippet files are not deleted. Deletion is blocked if the graph would become invalid, a draft answer would be lost or the session needs the node for Back. Deletion clears Redo, not previously inserted text.
+The **trash icon** marks an unshared child and its edges for deletion. Undo this with the arrow in the same row before saving. Subtrees and snippet files are not deleted. Deletion is blocked if the graph would become invalid or the session needs the node as a starting point or for Back. Deletion clears Redo, not previously inserted text.
 
 **Save** updates the `.rp.json` file and shows the changes immediately at the same step. Your answers, history and draft stay in the session. Back undoes a step, not a protocol edit. Do not enter patient data in the template. Installed library protocols are read-only.
 
@@ -173,7 +175,7 @@ The session draft itself exists **only for the current run**. It is not saved in
 
 ## Text expansion
 
-Protocol Former can insert longer text from a short trigger, so a separate Substitutions or Text Snippets plugin is no longer needed. It works in the runner's free-text answers, loop free-text targets, the conclusion draft, the snippet fill-in fields, and — optionally — the note editor.
+Protocol Former can insert longer text from a short trigger, so a separate Substitutions or Text Snippets plugin is no longer needed. It works in the conclusion draft, snippet fill-in fields, and — optionally — the note editor.
 
 Enable it in **Settings → Protocol Former → Text expansion**, then open **Insertion phrases**. Each row is a pair: the trigger on the left and the insertion on the right. The search field at the top filters a long list by trigger or insertion; **Add phrase** adds a new row at the top. The icon button switches the row between two modes:
 
@@ -192,7 +194,7 @@ Notes and limits:
 
 ## Self-check
 
-A protocol can define a completion checklist. In the protocol editor, open the checklist button in the floating toolbar to enable the self-check and add items. After the final question, the runner shows the checklist instead of closing immediately. The floating and sidebar runners close when every item is checked unless the draft still has uninserted text. The integrated runner stays open.
+A protocol can define a completion checklist. In the protocol editor, open the checklist button in the floating toolbar to enable the self-check and add items. After the final question, the runner shows the checklist instead of closing immediately. The floating and sidebar runners close when every item is checked unless the draft still has uninserted text. The integrated runner keeps the checked list visible with a colored background.
 
 ## Community library
 

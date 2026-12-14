@@ -22,7 +22,7 @@ function protocol(loop = false): ProtocolDocumentV1 {
     { ...rect, id: 'opening', kind: 'text-block', fields: { content: 'Opening' } },
     { ...rect, id: 'q', kind: 'question', fields: { questionText: 'First', loop, optionOrder: ['old', 'free', 'stale'] } },
     { ...rect, x: 580, id: 'a', kind: 'answer', fields: { answerText: 'Old' } },
-    { ...rect, id: 'f', kind: 'answer', fields: { freeText: true, displayLabel: 'Custom' } },
+    { ...rect, id: 'f', kind: 'answer', fields: { answerText: '', displayLabel: 'Custom' } },
     { ...rect, id: 'next', kind: 'question', fields: { questionText: 'Second' } },
     { ...rect, id: 'last', kind: 'answer', fields: { answerText: 'Last' } },
   );
@@ -119,34 +119,28 @@ describe('editing the current Runner question', () => {
     expect(saved.nodes.some(n => n.id === 'a')).toBe(false);
     expect(saved.edges.some(edge => edge.fromNodeId === 'a' || edge.toNodeId === 'a')).toBe(false);
     expect(saved.nodes.find(n => n.id === 'q')!.fields['optionOrder']).toEqual(['free', 'stale']);
-    expect(h.root.querySelector('.rp-answer-btn')).toBeNull();
+    expect(h.root.querySelector('.rp-answer-btn')?._text).toBe('Custom');
     expect(h.root.querySelector('.rp-step-redo-btn')).toBeNull();
     expect(h.app.vault.modify).toHaveBeenCalledOnce();
     expect(h.refresh).toHaveBeenCalledExactlyOnceWith(h.path);
     h.host.dispose();
   });
 
-  it('protects typed answers and refuses deletion that would orphan a downstream question', async () => {
+  it('refuses deletion that would orphan a downstream question', async () => {
     const doc = protocol();
     doc.edges = doc.edges.filter(edge => edge.id !== 'next-f');
     const h = await mount(doc);
-    type(h.root.querySelector('.rp-free-text-answer-textarea')!, 'Pending');
     const edit = h.edit();
-    for (const remove of edit.body.querySelectorAll('.rp-remove-node')) {
-      click(remove);
-      edit.save();
-      await vi.advanceTimersByTimeAsync(0);
-      expect(edit.body.querySelector('.rp-question-edit-error')!._text).not.toBe('');
-      expect(h.write).not.toHaveBeenCalled();
-      click(remove);
-    }
-    expect(h.root.querySelector('.rp-free-text-answer-textarea')!.value).toBe('Pending');
+    click(edit.body.querySelector('.rp-remove-node')!);
+    edit.save();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(edit.body.querySelector('.rp-question-edit-error')!._text).not.toBe('');
+    expect(h.write).not.toHaveBeenCalled();
     h.host.dispose();
   });
 
   it('saves an ordered answer and prompt in one update without flushing the opening or leaking drafts', async () => {
     const h = await mount();
-    type(h.root.querySelector('.rp-free-text-answer-textarea')!, 'Private answer');
     type(h.root.querySelector('.rp-runner-draft-input')!, 'Private draft');
     const edit = h.edit('answer');
     edit.prompt.value = 'Updated';
@@ -162,7 +156,6 @@ describe('editing the current Runner question', () => {
     expect(h.refresh).toHaveBeenCalledExactlyOnceWith(h.path);
     expect(h.app.vault.modify).not.toHaveBeenCalled();
     expect(h.root.querySelector('.rp-question-text')!._text).toBe('Updated');
-    expect(h.root.querySelector('.rp-free-text-answer-textarea')!.value).toBe('Private answer');
     expect(h.root.querySelector('.rp-runner-draft-input')!.value).toBe('Private draft');
     const saved = h.saved();
     expect(JSON.stringify(saved)).not.toContain('Private');
@@ -172,7 +165,7 @@ describe('editing the current Runner question', () => {
     } });
     expect(saved.nodes.at(-1)).toMatchObject({ id: branch.toNodeId, kind: 'answer', x: 580, y: 104 });
     expect(saved.edges.at(-1)).toMatchObject({ fromNodeId: branch.toNodeId, toNodeId: 'next' });
-    const added = h.root.querySelectorAll('.rp-answer-btn')[1]!;
+    const added = h.root.querySelectorAll('.rp-answer-btn')[2]!;
     expect(added._text).toBe('New button');
     expect(added.getAttribute('data-rp-key')).toBe('3');
     click(oldButton);
@@ -211,7 +204,7 @@ describe('editing the current Runner question', () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(h.write).toHaveBeenCalledOnce();
     expect(h.root.querySelector('.rp-answer-btn')!._text).toBe('Short');
-    expect(h.root.querySelector('.rp-free-text-answer-prompt')!._text).toBe('Enter text');
+    expect(h.root.querySelectorAll('.rp-answer-btn')[1]!._text).toBe('Enter text');
     expect(h.root.querySelector('.rp-question-transition-btn')!._text).toBe('Continue');
     click(h.root.querySelector('.rp-answer-btn')!);
     await vi.advanceTimersByTimeAsync(0);
@@ -228,14 +221,14 @@ describe('editing the current Runner question', () => {
     edit.confirm();
     const answer = edit.add('answer');
     answer.querySelector('input')!.value = 'Type';
-    answer.querySelector('input[type="checkbox"]')!.checked = true;
+    expect(answer.querySelector('input[type="checkbox"]')).toBeNull();
     click(answer.querySelector('.mod-cta')!);
     click(edit.body.querySelector('.rp-remove-node')!);
     edit.save();
     await vi.advanceTimersByTimeAsync(0);
     expect(h.write).toHaveBeenCalledOnce();
     expect(h.saved().nodes.slice(-2).map(n => n.fields)).toEqual([
-      { snippetPath: 'report.md' }, { answerText: '', freeText: true, displayLabel: 'Type' },
+      { snippetPath: 'report.md' }, { answerText: '', displayLabel: 'Type' },
     ]);
     const next = h.edit();
     const names = next.body.querySelectorAll('.rp-option-name');

@@ -6,7 +6,7 @@ import { localShortcuts, matchesShortcut } from '../../views/shortcut-reference'
 
 const ready: RunnerKeyContext = {
   mode: 'ready', optionCount: 1, canStepBack: false, canRedo: false, canEdit: true, canSkip: true,
-  hasFreeTextOption: false, hasConclusionDraft: true, canInsertConclusion: false,
+  hasConclusionDraft: true, canInsertConclusion: false,
 };
 
 describe('local shortcut assignments', () => {

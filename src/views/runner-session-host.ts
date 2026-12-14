@@ -8,7 +8,6 @@ import type { IntegratedRunnerSurface } from './integrated-runner-surface';
 import type { Translator } from '../i18n';
 import type { ProtocolDocumentParser } from '../protocol/protocol-document-parser';
 import type { ProtocolDocumentStore } from '../protocol/protocol-document-store';
-import { AnswerDrafts, isBlankAnswer } from '../runner/answer-text';
 import { actionAvailable, resolveRunnerKey, type RunnerKeyAction, type RunnerKeyContext } from '../runner/keymap';
 import type { RunnerShortcut, ShortcutOverrides } from '../runner/shortcuts';
 import { RunnerSnippetModal } from './runner-snippet-modal';
@@ -60,7 +59,6 @@ function protocolDisplayName(path: string): string {
 }
 
 interface RenderRequests {
-  focusRequest?: string;
   /** One render only: history restores a path, never a cached template. */
   pickedTemplate?: MdTemplateSnippet;
 }
@@ -141,11 +139,6 @@ export class RunnerSessionHost {
   private snippetModal: RunnerSnippetModal | null = null;
   private fillModal: SnippetFillInModal | null = null;
   private completionTimer: ReturnType<typeof globalThis.setTimeout> | null = null;
-  private readonly answerDrafts = new AnswerDrafts();
-  private readonly initiallyFocusedAnswers = new Set<string>();
-  private pendingAnswerFocus: { answerId: string; textarea: HTMLTextAreaElement; explicit: boolean } | null = null;
-  private readonly textareaResizes = new Map<HTMLTextAreaElement, () => void>();
-  private answerFieldsTimer: ReturnType<typeof globalThis.setTimeout> | null = null;
   private conclusionDraft: RunnerConclusionDraft | null = null;
   private draftTarget: RunnerDraftTarget | null = null;
   private draftEditorEventRef: EventRef | null = null;
@@ -182,7 +175,7 @@ export class RunnerSessionHost {
   /** Shared guard for cancellable shell gestures; dispose is a forced boundary. */
   hasCloseProtection(): boolean {
     return this.questionModal !== null || this.output?.isBlocked() === true || this.draftWriting
-      || this.draftInsertionAttempt !== null || this.answerDrafts.hasUnsubmitted()
+      || this.draftInsertionAttempt !== null
       || this.hasUninsertedDraft();
   }
 
@@ -364,7 +357,6 @@ export class RunnerSessionHost {
     ++this.lifecycleGeneration;
     ++this.operationGeneration;
     this.clearCompletionTimer();
-    this.clearPendingAnswerFields();
     this.disposeSnippetPicker();
     this.closeFillModal();
     this.questionModal?.dispose();
@@ -408,15 +400,13 @@ export class RunnerSessionHost {
     this.selfCheckItems = [];
     this.selfCheckEnabled = false;
     this.conclusionBlocks = [];
-    this.answerDrafts.clear();
-    this.initiallyFocusedAnswers.clear();
   }
 
   checkCommand(kind: RunnerShortcut, checking: boolean): boolean {
     if (!this.mounted || !this.graph || this.hasOpenChildModal() || !actionAvailable(kind, this.buildKeyContext())) return false;
-    if (this.options.integrated?.surface.answering && kind !== 'focus-free-text' && kind !== 'close') return false;
+    if (this.options.integrated?.surface.answering && kind !== 'focus-note' && kind !== 'close') return false;
     if (checking) return true;
-    if (kind === 'skip' || kind === 'edit' || (kind === 'focus-free-text' && !this.options.integrated?.surface.answering)) {
+    if (kind === 'skip' || kind === 'edit' || (kind === 'focus-note' && this.options.integrated && !this.options.integrated.surface.answering)) {
       this.rootEl?.focus({ preventScroll: true });
     }
     return this.handleKeyAction({ kind });
@@ -436,7 +426,7 @@ export class RunnerSessionHost {
       target: event.target as HTMLElement | null,
     }, this.buildKeyContext(), this.options.getShortcuts?.());
     if (action === null) return false;
-    const handled = this.handleKeyAction(action, event.target);
+    const handled = this.handleKeyAction(action);
     if (handled) event.preventDefault();
     return handled;
   }
@@ -456,8 +446,6 @@ export class RunnerSessionHost {
       canRedo: 'canRedo' in state ? state.canRedo : false,
       canSkip: this.canSkipCurrentQuestion(state),
       canEdit: !!this.editableQuestion(state),
-      hasFreeTextOption: Boolean(this.options.integrated && this.canSkipCurrentQuestion(state))
-        || this.renderedOptions.some((option) => option.keyboardElement !== undefined),
       hasConclusionDraft,
       canInsertConclusion: hasConclusionDraft && !this.options.integrated?.surface.answering
         && state.status !== 'awaiting-snippet-fill' && draft.hasUninsertedText(),
@@ -472,7 +460,7 @@ export class RunnerSessionHost {
     return hasAnswers && typeof this.runner.skip === 'function';
   }
 
-  private handleKeyAction(action: RunnerKeyAction, target?: EventTarget | null): boolean {
+  private handleKeyAction(action: RunnerKeyAction): boolean {
     switch (action.kind) {
       case 'choose-option': {
         const option = this.renderedOptions[action.index - 1];
@@ -496,23 +484,13 @@ export class RunnerSessionHost {
         this.focusAfterRender = true;
         void this.handleSkipClick();
         return true;
-      case 'focus-free-text':
-        if (this.options.integrated && this.canSkipCurrentQuestion(this.runner.getState())) {
+      case 'focus-note':
+        if (this.options.integrated?.surface.available && this.canSkipCurrentQuestion(this.runner.getState())) {
           void this.manualAnswer();
-          return true;
+        } else if (!this.draftTarget?.focus()) {
+          this.options.notify(this.options.t('runnerDraft.noEditor'));
         }
-        return this.focusFreeTextOption();
-      case 'submit-free-text': {
-        // Ctrl+Space confirms the free-text field the caret is in. The target
-        // check keeps the chord inert anywhere else (root, conclusion draft,
-        // option buttons), so no other control loses its native Space.
-        const option = this.renderedOptions.find(
-          (candidate) => candidate.keyboardElement === target,
-        );
-        if (option?.submit === undefined) return false;
-        option.submit();
         return true;
-      }
       case 'focus-conclusion': {
         if (this.conclusionDraft === null) return false;
         if (this.options.integrated) {
@@ -546,20 +524,6 @@ export class RunnerSessionHost {
     else this.runner.redo();
     this.progress?.resetWatermark();
     this.render();
-  }
-
-  private focusFreeTextOption(): boolean {
-    const freeTextOptions = this.renderedOptions.filter(
-      (option): option is RunnerOptionTarget & { keyboardElement: HTMLElement } =>
-        option.keyboardElement !== undefined,
-    );
-    if (freeTextOptions.length === 0) return false;
-    const blank = freeTextOptions.find((option) =>
-      isBlankAnswer((option.keyboardElement as HTMLTextAreaElement).value));
-    const target = blank ?? freeTextOptions[0];
-    if (target === undefined) return false;
-    target.keyboardElement.focus();
-    return true;
   }
 
   private isLifecycleCurrent(generation: number): boolean {
@@ -651,30 +615,11 @@ export class RunnerSessionHost {
     }
   }
 
-  /** Both projections must reject events and timers from a previous render. */
-  private optionHost(lifecycleGeneration: number, operationGeneration: number, focusRequest?: string): OptionHost {
+  private optionHost(): OptionHost {
     return {
-      t: this.options.t,
       bindClick: (element, handler) => element.addEventListener('click', handler),
-      bindInput: (element, handler) => element.addEventListener('input', handler),
-      bindKeydown: (element, handler) => element.addEventListener('keydown', handler),
       registerOption: (option) => this.renderedOptions.push(option),
       renderError: (messages) => this.renderError(messages),
-      getAnswerDraft: (answerId) => this.answerDrafts.get(answerId),
-      getAnswerError: (answerId) => this.answerDrafts.isInvalid(answerId)
-        ? this.options.t('protocolRunner.freeTextBlankError') : undefined,
-      onAnswerDraftChange: (answerNode, value) => {
-        if (!this.isOperationCurrent(lifecycleGeneration, operationGeneration)) return false;
-        this.handleAnswerDraftChange(answerNode.id, value);
-        return true;
-      },
-      getAnswerFocusRequest: () => focusRequest ?? null,
-      requestAnswerFocus: (answerId, textarea, explicit) => {
-        if (explicit || !this.initiallyFocusedAnswers.has(answerId)) {
-          this.pendingAnswerFocus = { answerId, textarea, explicit };
-        }
-      },
-      scheduleTextareaResize: (textarea, resize) => this.textareaResizes.set(textarea, resize),
     };
   }
 
@@ -687,10 +632,8 @@ export class RunnerSessionHost {
     return null;
   }
 
-  private renderState({ focusRequest, pickedTemplate }: RenderRequests): void {
+  private renderState({ pickedTemplate }: RenderRequests): void {
     if (!this.mounted || this.contentEl === null || this.actionsEl === null) return;
-    // Carry an unfired validation request only while its field is still projected.
-    if (this.pendingAnswerFocus?.explicit) focusRequest ??= this.pendingAnswerFocus.answerId;
     const active = currentActiveElement();
     this.focusWasInsideBeforeRender = active !== null
       && this.rootEl !== null
@@ -700,7 +643,6 @@ export class RunnerSessionHost {
     const lifecycleGeneration = this.lifecycleGeneration;
     const operationGeneration = ++this.operationGeneration;
     this.clearCompletionTimer();
-    this.clearPendingAnswerFields();
     this.disposeSnippetPicker();
     this.closeFillModal();
 
@@ -743,9 +685,9 @@ export class RunnerSessionHost {
       return;
     }
 
-    const choose = (choice: AnswerNode | RPEdge, value?: string): void | Promise<void> => {
+    const choose = (choice: AnswerNode | RPEdge): void | Promise<void> => {
       if (!this.isOperationCurrent(lifecycleGeneration, operationGeneration)) return;
-      return this.handleAnswerClick(choice, value);
+      return this.handleAnswerClick(choice);
     };
     switch (state.status) {
       case 'idle':
@@ -762,8 +704,7 @@ export class RunnerSessionHost {
           this.graph,
           state,
           {
-            ...this.optionHost(lifecycleGeneration, operationGeneration, focusRequest),
-            onSubmitFreeText: choose,
+            ...this.optionHost(),
             onChooseAnswer: choose,
             onChooseQuestionBranch: (edge) => {
               if (!this.isOperationCurrent(lifecycleGeneration, operationGeneration)) return;
@@ -801,7 +742,6 @@ export class RunnerSessionHost {
         }
 
         if (result === 'rendered') {
-          // History also applies to a standalone free-text start; Skip only applies to questions.
           this.renderFooterIcons(state.canStepBack, this.canSkipCurrentQuestion(state), state.canRedo);
         }
         return;
@@ -822,9 +762,8 @@ export class RunnerSessionHost {
           this.graph,
           state,
           {
-            ...this.optionHost(lifecycleGeneration, operationGeneration, focusRequest),
-            onSubmitFreeText: choose,
-            onChooseLoopBranch: (edge) => choose(edge),
+            ...this.optionHost(),
+            onChooseLoopBranch: choose,
           },
         );
         if (rendered) this.renderFooterIcons(state.canStepBack, false, state.canRedo);
@@ -843,10 +782,8 @@ export class RunnerSessionHost {
 
       case 'complete':
         if (!this.selfCheckEnabled || this.selfCheckItems.length === 0) {
-          if (!this.options.integrated) {
-            renderCompleteHeading(this.contentEl);
-            if (!this.conclusionDraft?.getText().trim()) this.scheduleCompletionClose(lifecycleGeneration, operationGeneration);
-          }
+          if (!this.options.integrated) renderCompleteHeading(this.contentEl);
+          if (!this.conclusionDraft?.getText().trim()) this.scheduleCompletionClose(lifecycleGeneration, operationGeneration);
         } else {
           this.renderSelfCheckCompletion(
             this.contentEl,
@@ -874,7 +811,6 @@ export class RunnerSessionHost {
       this.focusWasInsideBeforeRender = false;
       return;
     }
-    this.scheduleAnswerFields();
     this.renderShortcuts();
     if (this.getWriteStatus()?.kind !== 'writing') this.options.integrated?.surface.afterRender();
     const shouldRestoreFocus = this.focusAfterRender || this.focusWasInsideBeforeRender;
@@ -882,8 +818,6 @@ export class RunnerSessionHost {
     this.focusWasInsideBeforeRender = false;
     if (!shouldRestoreFocus || this.snippetModal !== null) return;
     const lifecycleGeneration = this.lifecycleGeneration;
-    // Deferred: the answer-focus timer scheduled during the render runs first, so
-    // a projected free-text field keeps the caret instead of the root.
     globalThis.setTimeout(() => {
       if (this.isLifecycleCurrent(lifecycleGeneration)) this.focusRootIfFree();
     }, 0);
@@ -985,7 +919,7 @@ export class RunnerSessionHost {
               throw new QuestionEditFailure(t('runnerEdit.conflict'));
             }
             for (const id of edit.removeIds) {
-              if (id === this.options.startNodeId || this.runner.needsNode(id) || !isBlankAnswer(this.answerDrafts.get(id))) {
+              if (id === this.options.startNodeId || this.runner.needsNode(id)) {
                 throw new QuestionEditFailure(t('runnerEdit.inUse'));
               }
             }
@@ -1078,6 +1012,11 @@ export class RunnerSessionHost {
 
   private updateCompletionColor(done: boolean): void {
     this.rootEl?.toggleClass('rp-integrated-complete', done);
+    // An empty completed panel has nothing to show. Hide it from the note even
+    // while a leftover draft keeps the session alive; otherwise it would stay
+    // as a meaningless colored strip until the user closes it manually.
+    const checklist = this.selfCheckEnabled && this.selfCheckItems.length > 0;
+    this.rootEl?.toggleClass('rp-integrated-complete-idle', done && !checklist);
     // Obsidian turns aria-label into a visible hover tooltip.
     if (done) this.rootEl?.setAttribute('aria-description', this.options.t('integratedRunner.complete'));
     else this.rootEl?.removeAttribute('aria-description');
@@ -1188,62 +1127,16 @@ export class RunnerSessionHost {
     }
   }
 
-  private handleAnswerDraftChange(answerId: string, value: string): void {
-    this.answerDrafts.edit(answerId, value);
-    this.clearCompletionTimer();
-    this.initiallyFocusedAnswers.add(answerId);
-    this.pendingAnswerFocus = null;
-  }
-
-  private async handleAnswerClick(choice: AnswerNode | RPEdge, submittedText?: string): Promise<void> {
+  private async handleAnswerClick(choice: AnswerNode | RPEdge): Promise<void> {
     const lifecycleGeneration = this.lifecycleGeneration;
     const operationGeneration = this.operationGeneration;
-    this.pendingAnswerFocus = null;
-
-    // Drafts belong to answers, but parallel loop branches must keep their exact edge identity.
     const isLoop = 'toNodeId' in choice;
-    const target = isLoop ? this.graph?.nodes.get(choice.toNodeId) : choice;
-    const freeText = target?.kind === 'answer' && target.freeText === true ? target : undefined;
-    if (freeText && !this.answerDrafts.validate(freeText.id, submittedText)) {
-      this.render({ focusRequest: freeText.id });
-      return;
-    }
-
     const beforeText = this.extractAccumulatedText(this.runner.getState());
     const accepted = isLoop
-      ? this.runner.chooseLoopBranch(choice.id, submittedText)
-      : this.runner.chooseAnswer(choice.id, submittedText);
+      ? this.runner.chooseLoopBranch(choice.id)
+      : this.runner.chooseAnswer(choice.id);
     if (!accepted) return;
-    if (freeText) this.answerDrafts.accept(freeText.id);
     await this.finishAdvance(beforeText, lifecycleGeneration, operationGeneration);
-  }
-
-  /** One timer per render. Typing cancels only focus, not the pending resizes. */
-  private scheduleAnswerFields(): void {
-    if (this.textareaResizes.size === 0) return;
-    const lifecycle = this.lifecycleGeneration;
-    const operation = this.operationGeneration;
-    this.answerFieldsTimer = globalThis.setTimeout(() => {
-      this.answerFieldsTimer = null;
-      if (!this.isOperationCurrent(lifecycle, operation)) return;
-      for (const [textarea, resize] of this.textareaResizes) {
-        if (this.rootEl?.contains(textarea)) resize();
-      }
-      this.textareaResizes.clear();
-      const focus = this.pendingAnswerFocus;
-      this.pendingAnswerFocus = null;
-      if (focus && this.rootEl?.contains(focus.textarea)) {
-        this.initiallyFocusedAnswers.add(focus.answerId);
-        focus.textarea.focus();
-      }
-    }, 0);
-  }
-
-  private clearPendingAnswerFields(): void {
-    if (this.answerFieldsTimer !== null) globalThis.clearTimeout(this.answerFieldsTimer);
-    this.answerFieldsTimer = null;
-    this.textareaResizes.clear();
-    this.pendingAnswerFocus = null;
   }
 
   /** Manual text is a native edit, not a second output delta. Flush the opening
@@ -1349,11 +1242,7 @@ export class RunnerSessionHost {
       // Freeze this projection until acknowledgement. Replacing it with a busy
       // screen even for a single frame collapses the options and moves the draft.
       ++this.operationGeneration;
-      this.clearPendingAnswerFields();
       this.actionsEl?.setAttribute('aria-busy', 'true');
-      for (const option of this.renderedOptions) {
-        if (option.keyboardElement) (option.keyboardElement as HTMLTextAreaElement).readOnly = true;
-      }
       // insertConclusionDraft checks the output lock too. Avoid flashing its
       // button between disabled and enabled on every answer.
     } else {

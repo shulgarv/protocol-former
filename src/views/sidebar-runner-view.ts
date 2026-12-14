@@ -9,7 +9,7 @@ import {
 import type RadiProtocolPlugin from '../main';
 import { applyButtonScale } from '../settings';
 import { RunnerSessionHost, type RunnerSessionHostOptions } from './runner-session-host';
-import { isConfirmChord, isTextEntryTarget } from '../runner/keymap';
+import { isTextEntryTarget } from '../runner/keymap';
 import { guardRunnerTabClose } from './runner-tab-close-guard';
 import { IntegratedRunnerSurface } from './integrated-runner-surface';
 import type { RunnerShortcut } from '../runner/shortcuts';
@@ -411,16 +411,12 @@ export class SidebarRunnerView extends ItemView {
 
   private handleKeydown(event: KeyboardEvent): void {
     const target = event.target as HTMLElement | null;
-    // Inside a field every key stays native, except Ctrl+Space: it submits the
-    // field that owns the event and has to reach the shared keymap. The shell
-    // still bails out for everything else so Escape in a field cannot close the
-    // runner and typing is never intercepted.
     if (this.integrated && event.key === 'Escape' && !event.isComposing && target?.closest('.rp-runner-draft')) {
       event.preventDefault();
       this.integrated.focus();
       return;
     }
-    if (isTextEntryTarget(target) && !isConfirmChord(event)) return;
+    if (isTextEntryTarget(target)) return;
     // Escape and every runner shortcut resolve in the shared host; the shell
     // closes the leaf itself only when the host is missing or not mounted yet.
     if (this.sessionHost?.handleKeydown(event) === true) return;

@@ -2,7 +2,7 @@ import type { RunnerKeyInput } from './keymap';
 
 // Physical keys only: never store event.key from a text field in settings.
 export const runnerDefaults = {
-  back: 'Z', redo: 'X', skip: 'S', 'focus-free-text': 'F', edit: 'E',
+  back: 'Z', redo: 'X', skip: 'S', 'focus-note': 'F', edit: 'E',
   'focus-conclusion': 'C', 'insert-conclusion': 'V', 'toggle-hints': 'H', close: 'Esc',
 };
 export const draftDefaults = {

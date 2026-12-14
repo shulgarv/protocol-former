@@ -4,12 +4,11 @@ import { nodeLabel } from '../../graph/node-label';
 import { createButton } from '../../utils/dom-helpers';
 import type { AtNodeState } from '../runner-state';
 import { isFileBoundSnippetNode, snippetBranchLabel } from '../snippet-label';
-import { OptionRenderer, type OptionHost } from './render-options';
+import { bindOption, type OptionHost } from './render-options';
 
 type RenderQuestionResult = 'rendered' | 'not-question' | 'error';
 
 export interface QuestionBranchHost extends OptionHost {
-  onSubmitFreeText(answerNode: AnswerNode, value: string): void | Promise<void>;
   onChooseAnswer(answerNode: AnswerNode): void | Promise<void>;
   onChooseSnippetBranch(snippetNode: SnippetNode, isFileBound: boolean): void | Promise<void>;
   onChooseQuestionBranch(edge: RPEdge): void | Promise<void>;
@@ -32,22 +31,18 @@ export function renderQuestionAtNode(
     return 'error';
   }
 
-  const options = new OptionRenderer(host);
+  if (node.kind !== 'question') return 'not-question';
   const createList = ({ cls, withMargin = true }: { cls: string; withMargin?: boolean }): HTMLElement => {
     const group = actionZone.createDiv({ cls });
     if (withMargin) group.setCssProps({ 'margin-top': 'var(--size-4-3)' });
     return group;
   };
   const appendAnswer = (parent: HTMLElement, answer: AnswerNode): void => {
-    if (answer.freeText === true) {
-      options.addFreeText(parent, answer, (value) => host.onSubmitFreeText(answer, value));
-      return;
-    }
     const button = createButton(parent, {
       cls: 'rp-answer-btn',
       text: answer.displayLabel ?? answer.answerText,
     });
-    options.bindButton(button, () => host.onChooseAnswer(answer));
+    bindOption(host, button, () => host.onChooseAnswer(answer));
   };
   const appendTransition = (parent: HTMLElement, edge: RPEdge): void => {
     const target = graph.nodes.get(edge.toNodeId);
@@ -56,7 +51,7 @@ export function renderQuestionAtNode(
       cls: 'rp-question-transition-btn',
       text: edge.label?.trim() ? edge.label : fallback,
     });
-    options.bindButton(button, () => host.onChooseQuestionBranch(edge));
+    bindOption(host, button, () => host.onChooseQuestionBranch(edge));
   };
   const appendSnippet = (parent: HTMLElement, snippet: SnippetNode): void => {
     const isFileBound = isFileBoundSnippetNode(snippet);
@@ -64,16 +59,9 @@ export function renderQuestionAtNode(
       cls: 'rp-snippet-branch-btn',
       text: snippetBranchLabel(snippet),
     });
-    options.bindButton(button, () => host.onChooseSnippetBranch(snippet, isFileBound));
+    bindOption(host, button, () => host.onChooseSnippetBranch(snippet, isFileBound));
   };
 
-  // An explicit start at a free-text answer uses the same row as a question branch.
-  if (node.kind === 'answer' && node.freeText === true) {
-    appendAnswer(createList({ cls: 'rp-answer-list rp-stack' }), node);
-    options.requestFocus();
-    return 'rendered';
-  }
-  if (node.kind !== 'question') return 'not-question';
   textZone.createEl('p', { text: node.questionText, cls: 'rp-question-text' });
 
   // An authored order interleaves all option kinds in one stack.
@@ -88,7 +76,6 @@ export function renderQuestionAtNode(
         else if (target?.kind === 'snippet') appendSnippet(group, target);
       }
     }
-    options.requestFocus();
     return 'rendered';
   }
 
@@ -115,6 +102,5 @@ export function renderQuestionAtNode(
     const group = createList({ cls: 'rp-snippet-branch-list', withMargin: answers.length === 0 });
     for (const snippet of snippets) appendSnippet(group, snippet);
   }
-  options.requestFocus();
   return 'rendered';
 }

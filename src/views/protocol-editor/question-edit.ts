@@ -7,7 +7,7 @@ import type { ProtocolDocumentV1, ProtocolNodeRecord } from '../../protocol/prot
 import { appendEdgeIdToOptionOrder, createEditorNode, edgeUid } from './node-creation';
 
 export type NewOption = (
-  | { kind: 'answer'; answerText: string; freeText: boolean }
+  | { kind: 'answer'; answerText: string }
   | { kind: 'snippet'; target: 'file' | 'folder'; relativePath: string }
 ) & { label: string; nextId: string | null };
 
@@ -20,7 +20,7 @@ export interface QuestionEdit {
 
 /** Transitions and loop exits use edge captions, not the destination's name. */
 export function optionCaption(question: QuestionNode, edge: RPEdge, node: RPNode) {
-  if ((question.loop && edge.isLoopExit && !(node.kind === 'answer' && node.freeText))
+  if ((question.loop && edge.isLoopExit)
     || (!question.loop && node.kind === 'question')) {
     return { field: 'edge', label: edge.label?.trim() || nodeLabel(node) };
   }
@@ -127,7 +127,7 @@ function addOption(doc: ProtocolDocumentV1, source: ProtocolNodeRecord, option: 
   const node = createEditorNode(option.kind, 0, 0);
   if (option.kind === 'answer') {
     node.text = option.answerText;
-    node.fields = { answerText: option.answerText, freeText: option.freeText, displayLabel: label || undefined };
+    node.fields = { answerText: option.answerText, displayLabel: label || undefined };
   } else {
     const path = assertNoTraversal(option.relativePath);
     if (!path || (option.target === 'file' && !/\.md$/i.test(path))) throw new Error('Invalid snippet path');

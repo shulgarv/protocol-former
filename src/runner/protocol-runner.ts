@@ -2,7 +2,6 @@
 // Pure module — zero Obsidian API imports (NFR-01)
 import type { ProtocolGraph, LoopContext } from '../graph/graph-model';
 import { orderedOutgoingEdges } from '../graph/edge-order';
-import { isBlankAnswer } from './answer-text';
 import type { RunnerState, UndoEntry, RedoEntry } from './runner-state';
 import { TextAccumulator, type TextSeparator } from './text-accumulator';
 import { RUNNER_STATUS } from '../constants/runner-states';
@@ -23,7 +22,7 @@ interface ProtocolRunnerOptions {
  *
  * Public API (D-01):
  *   start(graph)              — begin a session
- *   chooseAnswer(answerId, submittedText?) — select a preset or free-text Answer
+ *   chooseAnswer(answerId)     — select an authored Answer
  *   chooseQuestionBranch(edgeId) — user selects a direct Question-to-Question edge
  *   stepBack()                — undo last user action
  *   completeSnippet(text)     — Phase 5 submits rendered snippet text
@@ -45,13 +44,6 @@ export class ProtocolRunner {
   /** Phase 66 D-01: silently no-ops a second stepBack call in the same synchronous tick. */
   private _stepBackInFlight = false;
   private runnerStatus: RunnerState['status'] = RUNNER_STATUS.IDLE;
-  /**
-   * Start-from-node support: when the explicit session start node is a free-text
-   * Answer, advanceThrough must HALT on it instead of passing through silently,
-   * so the radiologist is prompted for the report text. Null for every other
-   * start configuration (preset Answers keep their normal auto-append flow).
-   */
-  private explicitStartFreeTextAnswerId: string | null = null;
 
   // Extra fields for non-at-node states
   private errorMessage: string | null = null;
@@ -93,42 +85,18 @@ export class ProtocolRunner {
     this.snippetId = null;
     this.snippetNodeId = null;
     this.loopContextStack = [];
-    // Start-from-node: a free-text Answer chosen as the explicit session start
-    // must HALT (prompt for text) instead of being silently passed through.
-    const startNode = startNodeId !== undefined ? graph.nodes.get(startNodeId) : undefined;
-    this.explicitStartFreeTextAnswerId =
-      startNode !== undefined && startNode.kind === 'answer' && startNode.freeText === true
-        ? startNodeId!
-        : null;
     this.runnerStatus = RUNNER_STATUS.AT_NODE;
     // Auto-advance from the explicit start or graph.startNodeId default
     this.advanceThrough(startNodeId ?? graph.startNodeId);
   }
 
-  /**
-   * User selects an Answer. Preset Answers append their authored answerText;
-   * free-text Answers append the submitted command payload while retaining the
-   * Answer id as branch identity. A blank free-text payload is rejected before
-   * redo/history/accumulator/navigation mutation. Accepted text is preserved
-   * verbatim after the blank-only check.
-   *
-   * @returns true when the Answer command was accepted; false for a wrong-state,
-   * invalid Answer, or blank free-text submission.
-   */
-  chooseAnswer(answerId: string, submittedText?: string): boolean {
+  chooseAnswer(answerId: string): boolean {
     if (this.runnerStatus !== RUNNER_STATUS.AT_NODE) return false;
     if (this.graph === null || this.currentNodeId === null) return false;
 
     const answerNode = this.graph.nodes.get(answerId);
     if (answerNode === undefined || answerNode.kind !== 'answer') {
       this.transitionToError(`Answer node '${answerId}' not found or is not an answer node.`);
-      return false;
-    }
-
-    const textToAppend = answerNode.freeText === true
-      ? submittedText
-      : answerNode.answerText;
-    if (answerNode.freeText === true && isBlankAnswer(textToAppend)) {
       return false;
     }
 
@@ -141,9 +109,7 @@ export class ProtocolRunner {
       loopContextStack: this.loopContextStack.map(f => ({ ...f })),
     });
 
-    // Append the authored text for preset Answers, or the accepted command payload
-    // for free-text Answers. A truly empty preset answer behaves like Skip.
-    this.appendAnswerText(textToAppend ?? '', this.resolveSeparator(answerNode));
+    this.appendAnswerText(answerNode.answerText, this.resolveSeparator(answerNode));
 
     // Advance to the next node after this answer.
     // Phase 44 UAT-fix: dead-end answer inside a loop body returns to the owning picker
@@ -331,25 +297,14 @@ export class ProtocolRunner {
    *   - other    → walk the body branch (B1 re-entry guard inside the looped-question
    *                case handles the iteration increment on return to picker)
    *
-   * When the selected edge targets a free-text Answer, `submittedText` is
-   * required (blank rejected before any mutation): the payload is appended
-   * with the Answer's separator and traversal continues through the Answer's
-   * first neighbour — the exact contract advanceThrough applies to a preset
-   * Answer auto-advanced in a loop body (including loop quick-exit and
-   * dead-end return to the picker). A preset Answer target ignores an
-   * accidental payload, mirroring chooseAnswer.
-   *
    * edgeId is the stable identifier per locked decision (planner D-02): labels
    * can duplicate and targetNodeIds can collide when two body branches point to
    * the same node. Only edgeId is unambiguous.
    *
    * Post loop→question merge: the exit predicate is the explicit `edge.isLoopExit`
    * flag, replacing the former `+`-prefix label convention.
-   *
-   * @returns true when the branch command was accepted; false for a
-   * wrong-state, unknown edge, or blank free-text submission.
    */
-  chooseLoopBranch(edgeId: string, submittedText?: string): boolean {
+  chooseLoopBranch(edgeId: string): boolean {
     if (this.runnerStatus !== RUNNER_STATUS.AWAITING_LOOP_PICK) return false;
     if (this.graph === null || this.currentNodeId === null) return false;
 
@@ -358,16 +313,6 @@ export class ProtocolRunner {
       this.transitionToError(
         `Loop picker edge '${edgeId}' not found or does not originate at current looped question.`,
       );
-      return false;
-    }
-
-    const target = this.graph.nodes.get(edge.toNodeId);
-    const freeTextTarget = target !== undefined
-      && target.kind === 'answer'
-      && target.freeText === true
-      ? target
-      : undefined;
-    if (freeTextTarget !== undefined && isBlankAnswer(submittedText)) {
       return false;
     }
 
@@ -396,38 +341,6 @@ export class ProtocolRunner {
     // Without this rule, both chooseLoopBranch AND B1 would increment, giving
     // iteration = 2*N + 1 after N picks — confusing and out of line with the
     // Plan 02b RUN-02 assertion expect(iteration).toBe(2).
-
-    if (freeTextTarget !== undefined) {
-      // Mirror advanceThrough's case 'answer' for the submitted payload: append
-      // the free text, then advance from the Answer's first neighbour (the
-      // Answer node itself is not re-entered because its text was just appended).
-      this.appendAnswerText(submittedText ?? '', this.resolveSeparator(freeTextTarget));
-      const next = this.firstNeighbour(freeTextTarget.id);
-
-      // Quick-exit from loop body: same contract as advanceThrough's answer case
-      // — if the Answer is wired directly to the same target as any of the
-      // loop's isLoopExit edges, pop the loop frame so the runner continues past
-      // the loop instead of returning to the picker when the branch dead-ends.
-      if (this.graph !== null && this.loopContextStack.length > 0 && next !== undefined) {
-        const topLoop = this.loopContextStack[this.loopContextStack.length - 1];
-        if (topLoop !== undefined) {
-          const exitsToNext = this.graph.edges.some(
-            e => e.fromNodeId === topLoop.loopNodeId && e.isLoopExit === true && e.toNodeId === next,
-          );
-          if (exitsToNext) {
-            this.loopContextStack.pop();
-          }
-        }
-      }
-      if (next !== undefined) this.exitTrivialLoopFrames(next);
-
-      if (next === undefined) {
-        this.advanceOrReturnToLoop(undefined);
-      } else {
-        this.advanceThrough(next);
-      }
-      return true;
-    }
 
     this.runnerStatus = RUNNER_STATUS.AT_NODE;
     this.advanceThrough(edge.toNodeId);
@@ -927,23 +840,7 @@ export class ProtocolRunner {
           return;
         }
         case 'answer': {
-          // Start-from-node halt: when the session was started AT this free-text
-          // Answer, stop here so the radiologist submits the report text (the
-          // host renders the same free-text row as a question branch would).
-          // Undo history stays empty — this is the initial state, not a user action.
-          if (cursor === this.explicitStartFreeTextAnswerId) {
-            this.currentNodeId = cursor;
-            this.runnerStatus = RUNNER_STATUS.AT_NODE;
-            return;
-          }
-          // A free-text Answer's authored text is a prompt only. Selected
-          // free-text Answers are handled by chooseAnswer(answerId, payload);
-          // if one is encountered in an automatic chain, pass through without
-          // inserting its prompt.
-          this.appendAnswerText(
-            node.freeText === true ? '' : node.answerText,
-            this.resolveSeparator(node),
-          );
+          this.appendAnswerText(node.answerText, this.resolveSeparator(node));
           const next = this.firstNeighbour(cursor);
 
           // Quick-exit from loop body: if an answer node inside a loop body is wired

@@ -1,9 +1,8 @@
 // expansion/textarea.ts
 // Text-expansion adapter for plain <textarea> fields.
 //
-// The runner's free-text answers, loop targets, the conclusion draft, and the
-// snippet fill-in fields are textareas, so none of the community phrase plugins
-// can reach them. This adapter needs no editor instance: it reads the value and
+// The conclusion draft and snippet fields use plain textareas, not CodeMirror.
+// This adapter needs no editor instance: it reads the value and
 // the selection, applies a pure plan from `engine.ts`, and re-dispatches a
 // synthetic `input` event so the surrounding component (draft state, live
 // preview) updates exactly as if the user had typed the replacement.

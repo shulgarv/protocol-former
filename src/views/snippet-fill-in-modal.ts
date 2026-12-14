@@ -86,7 +86,7 @@ export class SnippetFillInModal extends Modal {
    * It also covers the collapsed Custom override input and the action row.
    * Plain Enter keeps its native meaning inside a field (newline), and
    * Shift+Enter keeps confirming for users who learned it before 3.6.19.
-   * The chord itself is shared with the runner's free-text submit.
+   * The chord is shared with manual answers in the note.
    */
   private readonly onContentKeydown = (event: KeyboardEvent): void => {
     if (event.isComposing) return;
@@ -236,8 +236,7 @@ export class SnippetFillInModal extends Modal {
   }
 
   /**
-   * free-text: visible label + auto-growing textarea. Same compact-start /
-   * grow-with-content behavior as the runner's free-text Answer fields
+   * Free-text placeholder: visible label and auto-growing textarea
    * (rows=1, CSS min-height, JS grow via scrollHeight).
    */
   private renderFreeTextField(
@@ -265,7 +264,7 @@ export class SnippetFillInModal extends Modal {
     return () => textarea.focus();
   }
 
-  /** Expand a single-line input textarea to fit its content (runner free-text pattern). */
+  /** Expand a single-line input textarea to fit its content. */
   private growInput(textarea: HTMLTextAreaElement): void {
     growAutoTextarea(textarea);
   }

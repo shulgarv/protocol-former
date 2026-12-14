@@ -165,16 +165,6 @@
   text-align: center;
 }
 
-.rp-runner-session-actions .rp-free-text-answer[data-rp-key] {
-  /* Higher specificity than the base free-text padding so the badge gutter wins. */
-  padding-left: calc(var(--size-4-2) + 2ch + var(--size-2-3));
-}
-
-.rp-runner-session-actions .rp-free-text-answer[data-rp-key]::before {
-  top: var(--size-4-2);
-  transform: none;
-}
-
 .rp-runner-session-actions .rp-question-transition-list {
   margin-top: var(--size-4-3);
 }
@@ -434,83 +424,6 @@
   align-items: flex-start;
   gap: var(--size-2-2);
   line-height: 1.4;
-}
-
-.rp-runner-session-actions .rp-free-text-answer {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: end;
-  gap: var(--size-2-2);
-  box-sizing: border-box;
-  width: 100%;
-  max-width: 100%;
-  padding: var(--size-4-2);
-  border: 1px solid var(--background-modifier-border);
-  border-radius: var(--radius-s);
-  background: var(--background-secondary);
-}
-
-.rp-runner-session-actions .rp-free-text-answer-label {
-  display: flex;
-  grid-column: 1;
-  flex-direction: column;
-  gap: var(--size-2-2);
-  min-width: 0;
-}
-
-.rp-runner-session-actions .rp-free-text-answer-prompt {
-  overflow-wrap: anywhere;
-  color: var(--text-normal);
-  font-weight: var(--font-medium);
-  line-height: var(--line-height-tight);
-  white-space: pre-wrap;
-}
-
-.rp-runner-session-actions .rp-free-text-answer-textarea {
-  box-sizing: border-box;
-  width: 100%;
-  min-width: 0;
-  /* Compact single-line start; the renderer grows the field with content. */
-  /* Centering contract with growAutoTextarea (height: 0 → scrollHeight):
-     min-height derives from the line box + symmetric padding, never exceeds
-     the natural single-line height — a taller floor would pin the (top-aligned)
-     text above the field's midline. Symmetric padding keeps every grown state
-     centered too. */
-  min-height: calc(
-    var(--line-height-tight) * 1em
-    + 2 * var(--size-2-3)
-    + 2 * var(--input-border-width)
-  );
-  height: auto;
-  overflow-y: hidden;
-  resize: none;
-  white-space: pre-wrap;
-  padding-block: var(--size-2-3);
-  padding-inline: var(--input-padding);
-}
-
-.rp-runner-session-actions .rp-free-text-answer-textarea[aria-invalid="true"] {
-  border-color: var(--text-error);
-}
-
-.rp-runner-session-actions .rp-free-text-answer-controls {
-  display: flex;
-  grid-column: 2;
-  justify-content: flex-end;
-}
-
-.rp-runner-session-actions .rp-free-text-answer-submit {
-  flex: 0 0 auto;
-  min-height: calc(32px * var(--rp-button-scale, 1));
-  padding-inline: calc(var(--size-4-3) * var(--rp-button-scale, 1));
-}
-
-.rp-runner-session-actions .rp-free-text-answer-error {
-  grid-column: 1 / -1;
-  margin: 0;
-  color: var(--text-error);
-  font-size: var(--font-ui-smaller);
-  line-height: var(--line-height-tight);
 }
 
 .rp-sidebar-runner-view {
@@ -774,7 +687,6 @@
 .rp-runner-session-actions .rp-snippet-branch-btn:focus-visible,
 .rp-runner-session-actions .rp-loop-body-btn:focus-visible,
 .rp-runner-session-actions .rp-loop-exit-btn:focus-visible,
-.rp-runner-session-actions .rp-free-text-answer-submit:focus-visible,
 .rp-runner-draft-insert:focus-visible,
 .rp-runner-icon-btn:focus-visible {
   outline: none;
@@ -948,10 +860,6 @@ button.rp-draft-add-block {
   display: contents;
 }
 
-.rp-integrated-runner .rp-free-text-answer {
-  flex-basis: 100%;
-}
-
 .rp-integrated-runner .rp-runner-session-actions :is(.rp-answer-btn, .rp-question-transition-btn, .rp-snippet-branch-btn, .rp-loop-body-btn, .rp-loop-exit-btn) {
   flex: 1 1 auto;
   width: max-content;
@@ -976,6 +884,43 @@ button.rp-draft-add-block {
 .rp-integrated-runner.rp-integrated-complete.rp-runner-session-root {
   border-inline-start-color: var(--color-green);
   background: color-mix(in srgb, var(--color-green) 15%, var(--background-primary));
+}
+
+.rp-integrated-runner.rp-integrated-complete-idle {
+  display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Height changes between steps glide instead of snapping when the panel is
+     docked to the viewport bottom. The class is absent while scrolling freely. */
+  .rp-integrated-runner.rp-pinned {
+    transition: top 160ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  /* Each render replaces the question and option nodes, so a short enter
+     animation gives the next step a clear but calm visual handoff. */
+  .rp-integrated-runner.rp-in-editor .rp-question-text,
+  .rp-integrated-runner.rp-in-editor .rp-runner-session-actions :is(
+    .rp-answer-btn,
+    .rp-question-transition-btn,
+    .rp-snippet-branch-btn,
+    .rp-loop-body-btn,
+    .rp-loop-exit-btn
+  ) {
+    animation: rp-integrated-step-enter 160ms cubic-bezier(0.2, 0, 0, 1) both;
+  }
+}
+
+@keyframes rp-integrated-step-enter {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 /* Settings cheat sheet, opened next to the hint-row visibility toggle. */

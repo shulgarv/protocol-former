@@ -1,6 +1,7 @@
-import type { App, Editor, TFile } from 'obsidian';
+import type { App, Editor, TFile, WorkspaceLeaf } from 'obsidian';
 
 interface DraftEditor {
+  leaf: WorkspaceLeaf;
   editor: Editor;
   save(): Promise<void>;
 }
@@ -26,7 +27,7 @@ export class RunnerDraftTarget {
       if (view.file === this.targetNote && view.editor !== undefined
         && typeof view.save === 'function'
         && (view.getMode === undefined || view.getMode() === 'source')) {
-        views.push({ editor: view.editor, save: () => view.save!() });
+        views.push({ leaf, editor: view.editor, save: () => view.save!() });
       }
     });
     const active = this.app.workspace.activeEditor;
@@ -37,6 +38,17 @@ export class RunnerDraftTarget {
       this.remembered = views[0]?.editor ?? null;
     }
     return views.find(view => view.editor === this.remembered) ?? null;
+  }
+
+  /** Pure focus transfer: keep the selection and never change the note or the runner step. */
+  focus(): boolean {
+    const target = this.resolve();
+    if (!target) return false;
+    this.app.workspace.setActiveLeaf(target.leaf, { focus: false });
+    // Activating a leaf can synchronously switch the file or editor.
+    if (this.resolve()?.editor !== target.editor) return false;
+    target.editor.focus();
+    return true;
   }
 
   clear(): void { this.remembered = null; }

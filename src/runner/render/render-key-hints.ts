@@ -8,15 +8,14 @@ const MAX_NUMBERED_OPTIONS = 9;
 /** Hiding hints keeps the shortcuts. A draft write suspends them on the existing question. */
 export function applyOptionBadges(options: readonly RunnerOptionTarget[], enabled: boolean): void {
   options.slice(0, MAX_NUMBERED_OPTIONS).forEach((option, index) => {
-    const target = option.keyboardElement ?? option.element;
     if (!enabled) {
       option.element.removeAttribute('data-rp-key');
-      target.removeAttribute('aria-keyshortcuts');
+      option.element.removeAttribute('aria-keyshortcuts');
       return;
     }
     const key = String(index + 1);
     option.element.setAttribute('data-rp-key', key);
-    target.setAttribute('aria-keyshortcuts', key);
+    option.element.setAttribute('aria-keyshortcuts', key);
   });
 }
 
@@ -46,7 +45,7 @@ export function createKeyHints(footer: HTMLElement, t: Translator): (context: Ru
       if (context.canRedo) hint(shortcut('redo', overrides), t('protocolRunner.hintRedo'));
       if (context.canSkip) hint(shortcut('skip', overrides), t('protocolRunner.hintSkip'));
       if (context.canEdit) hint(shortcut('edit', overrides), t('runnerEdit.title'));
-      if (context.hasFreeTextOption) hint(shortcut('focus-free-text', overrides), t('protocolRunner.hintFreeText'));
+      hint(shortcut('focus-note', overrides), t('protocolRunner.hintNote'));
       if (context.hasConclusionDraft) hint(shortcut('focus-conclusion', overrides), t('protocolRunner.hintConclusion'));
       if (context.canInsertConclusion) hint(shortcut('insert-conclusion', overrides), t('protocolRunner.hintInsert'));
       hint(shortcut('toggle-hints', overrides), t('protocolRunner.hintHints'));

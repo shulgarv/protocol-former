@@ -346,7 +346,6 @@ describe('protocol editor helper functions', () => {
       expect(fieldsForProtocolEditorNodeKind('question')).toEqual({ questionText: '' });
       expect(fieldsForProtocolEditorNodeKind('answer')).toEqual({
         answerText: '',
-        freeText: false,
       });
       expect(fieldsForProtocolEditorNodeKind('text-block')).toEqual({ content: '' });
       expect(fieldsForProtocolEditorNodeKind('snippet')).toEqual({});

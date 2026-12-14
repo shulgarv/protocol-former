@@ -10,7 +10,7 @@ export interface ShortcutRow {
 
 const labels: Record<Shortcut, string> = {
   back: 'protocolRunner.hintBack', redo: 'protocolRunner.hintRedo', skip: 'hotkeys.skip',
-  edit: 'runnerEdit.title', 'focus-free-text': 'hotkeys.input', 'focus-conclusion': 'hotkeys.draft',
+  edit: 'runnerEdit.title', 'focus-note': 'hotkeys.input', 'focus-conclusion': 'hotkeys.draft',
   'insert-conclusion': 'runnerDraft.insert', 'toggle-hints': 'hotkeys.hints', close: 'hotkeys.close',
   'previous-line': 'hotkeys.previousLine', 'next-line': 'hotkeys.nextLine',
   'move-up': 'hotkeys.moveUp', 'move-down': 'hotkeys.moveDown',

@@ -1,20 +1,5 @@
-// One keyboard-selectable option as rendered for the current runner state.
-// Renderers register options in display order and project their badges. The host
-// owns numbered dispatch and the availability snapshot handed to the keymap.
-
+/** One numbered choice. The number key and button click share an action. */
 export interface RunnerOptionTarget {
-  /** Element that carries the numeric badge (`data-rp-key`). */
   element: HTMLElement;
-  /**
-   * Runs the option's action for its numeric key. A free-text option focuses its
-   * field instead of submitting, matching the "press the number, then type" flow.
-   */
   activate(): void;
-  /** Interactive element that receives `aria-keyshortcuts`; defaults to `element`. */
-  keyboardElement?: HTMLElement;
-  /**
-   * Submits the option's current value for Ctrl+Space. Only free-text options
-   * set it; the host uses it to confirm the field that owns the event target.
-   */
-  submit?: () => void;
 }

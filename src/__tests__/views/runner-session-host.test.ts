@@ -44,7 +44,8 @@ vi.mock('../../views/snippet-fill-in-modal', async () => {
 
 import { TFile } from 'obsidian';
 import type { ProtocolGraph, RPEdge, RPNode } from '../../graph/graph-model';
-import { ProtocolRunner } from '../../runner/protocol-runner';
+import { ProtocolDocumentParser } from '../../protocol/protocol-document-parser';
+import { createEmptyProtocolDocument } from '../../protocol/protocol-document';
 import { RunnerSessionHost, type RunnerSessionHostOptions } from '../../views/runner-session-host';
 import { WriteMutex } from '../../utils/write-mutex';
 
@@ -90,76 +91,6 @@ function answerWithDownstreamTextGraph(answerText = 'Finding'): ProtocolGraph {
     { id: 'start-question', fromNodeId: 'start', toNodeId: 'question' },
     { id: 'question-answer', fromNodeId: 'question', toNodeId: 'answer' },
     { id: 'answer-tail', fromNodeId: 'answer', toNodeId: 'tail' },
-  ]);
-}
-
-function freeTextDraftGraph(includePreset = false): ProtocolGraph {
-  return graph([
-    { ...base, id: 'start', kind: 'start' },
-    { ...base, id: 'question', kind: 'question', questionText: 'Describe' },
-    {
-      ...base,
-      id: 'free-a',
-      kind: 'answer',
-      answerText: 'First free-text prompt',
-      freeText: true,
-    },
-    {
-      ...base,
-      id: 'free-b',
-      kind: 'answer',
-      answerText: 'Second free-text prompt',
-      freeText: true,
-    },
-    ...(includePreset
-      ? [{ ...base, id: 'preset', kind: 'answer' as const, answerText: 'Preset' }]
-      : []),
-  ], [
-    { id: 'start-question', fromNodeId: 'start', toNodeId: 'question' },
-    { id: 'question-free-a', fromNodeId: 'question', toNodeId: 'free-a' },
-    { id: 'question-free-b', fromNodeId: 'question', toNodeId: 'free-b' },
-    ...(includePreset
-      ? [{ id: 'question-preset', fromNodeId: 'question', toNodeId: 'preset' }]
-      : []),
-  ]);
-}
-
-function freeTextWithDownstreamGraph(): ProtocolGraph {
-  return graph([
-    { ...base, id: 'start', kind: 'start' },
-    { ...base, id: 'question', kind: 'question', questionText: 'Describe' },
-    {
-      ...base,
-      id: 'free',
-      kind: 'answer',
-      answerText: 'Authored prompt only',
-      freeText: true,
-      radiprotocol_separator: 'space',
-    },
-    { ...base, id: 'tail', kind: 'text-block', content: 'Tail' },
-  ], [
-    { id: 'start-question', fromNodeId: 'start', toNodeId: 'question' },
-    { id: 'question-free', fromNodeId: 'question', toNodeId: 'free' },
-    { id: 'free-tail', fromNodeId: 'free', toNodeId: 'tail' },
-  ]);
-}
-
-function freeTextMixedGraph(): ProtocolGraph {
-  return graph([
-    { ...base, id: 'start', kind: 'start' },
-    { ...base, id: 'question', kind: 'question', questionText: 'Describe' },
-    {
-      ...base,
-      id: 'free',
-      kind: 'answer',
-      answerText: 'Free-text prompt',
-      freeText: true,
-    },
-    { ...base, id: 'preset', kind: 'answer', answerText: 'Preset' },
-  ], [
-    { id: 'start-question', fromNodeId: 'start', toNodeId: 'question' },
-    { id: 'question-free', fromNodeId: 'question', toNodeId: 'free' },
-    { id: 'question-preset', fromNodeId: 'question', toNodeId: 'preset' },
   ]);
 }
 
@@ -318,6 +249,7 @@ describe('RunnerSessionHost conclusion draft', () => {
     let text = 'ABCDEF';
     let cursor = { line: 0, ch: 3 };
     const editor = {
+      focus: vi.fn(),
       getValue: () => text,
       getCursor: vi.fn(() => cursor),
       posToOffset: (pos: { line: number; ch: number }) =>
@@ -333,10 +265,11 @@ describe('RunnerSessionHost conclusion draft', () => {
       setCursor: vi.fn((pos: { line: number; ch: number }) => { cursor = pos; }),
     };
     const save = vi.fn(async () => {});
-    h.app.workspace.iterateAllLeaves.mockImplementation((callback: any) => callback({
-      view: { file: h.targetNote, editor, getMode: () => 'source', save },
-    }));
-    return { editor, save, getText: () => text };
+    const leaf = { view: { file: h.targetNote, editor, getMode: () => 'source', save } };
+    const setActiveLeaf = vi.fn();
+    Object.assign(h.app.workspace, { setActiveLeaf });
+    h.app.workspace.iterateAllLeaves.mockImplementation((callback: any) => callback(leaf));
+    return { editor, leaf, setActiveLeaf, save, getText: () => text };
   }
 
   async function insert(h: Harness): Promise<void> {
@@ -439,6 +372,48 @@ describe('RunnerSessionHost conclusion draft', () => {
     expect(home.querySelector('.rp-runner-draft')).toBeNull();
   });
 
+  it.each([true, false])('F focuses only the bound editor without flushing or advancing (floating focus: %s)', async autoFocusOnMount => {
+    const h = harness(answerGraph(), '{}', false, { autoFocusOnMount });
+    const bound = bindEditor(h);
+    const other = { file: makeFile('other.md'), editor: { focus: vi.fn() } };
+    Object.assign(h.app.workspace, { activeEditor: other });
+    await h.host.mount(h.root as unknown as HTMLElement);
+    const before = h.host['runner'].getState();
+    const preventDefault = vi.fn();
+    expect(h.host.checkCommand('focus-note', true)).toBe(true);
+    expect(bound.editor.focus).not.toHaveBeenCalled();
+    expect(h.host.handleKeydown({ code: 'KeyF', key: 'а', preventDefault } as unknown as KeyboardEvent)).toBe(true);
+    expect(preventDefault).toHaveBeenCalledOnce();
+    expect(bound.setActiveLeaf).toHaveBeenCalledWith(bound.leaf, { focus: false });
+    expect(bound.editor.focus).toHaveBeenCalledOnce();
+    expect(other.editor.focus).not.toHaveBeenCalled();
+    expect(bound.editor.setCursor).not.toHaveBeenCalled();
+    expect(h.withTargetNoteLock).not.toHaveBeenCalled();
+    expect(h.host['runner'].getState()).toEqual(before);
+    h.host.dispose();
+  });
+
+  it('does not focus a replacement file after leaf activation', async () => {
+    const h = harness(answerGraph());
+    const bound = bindEditor(h);
+    await h.host.mount(h.root as unknown as HTMLElement);
+    bound.setActiveLeaf.mockImplementation(() => { bound.leaf.view.file = makeFile('other.md'); });
+    expect(h.host.checkCommand('focus-note', false)).toBe(true);
+    expect(bound.editor.focus).not.toHaveBeenCalled();
+    expect(h.notify).toHaveBeenCalledWith(h.plugin.i18n.t('runnerDraft.noEditor'));
+    h.host.dispose();
+  });
+
+  it('F focuses the note without entering manual mode on a non-skippable integrated step', async () => {
+    const { h, bound, surface, press } = integratedPicker();
+    await h.host.mount(h.root as unknown as HTMLElement);
+    expect(press('KeyF')).toBe(true);
+    expect(surface.beginManual).not.toHaveBeenCalled();
+    expect(bound.editor.focus).toHaveBeenCalledOnce();
+    expect(h.root.querySelector('.rp-question-text')?._text).toBe('First');
+    h.host.dispose();
+  });
+
   it('flushes the opening before manual input, advances once without duplicating text and keeps completion visible', async () => {
     const { h, surface, bound, press } = integratedSession();
     await h.host.mount(h.root as unknown as HTMLElement);
@@ -450,6 +425,7 @@ describe('RunnerSessionHost conclusion draft', () => {
     confirm();
     await flushMicrotasks();
     expect(h.root.hasClass('rp-integrated-complete')).toBe(true);
+    expect(h.root.hasClass('rp-integrated-complete-idle')).toBe(true);
     expect(h.root.querySelector('.rp-complete-heading')).toBeNull();
     expect(h.onRequestClose).not.toHaveBeenCalled();
     expect(press('KeyZ')).toBe(true);
@@ -459,6 +435,48 @@ describe('RunnerSessionHost conclusion draft', () => {
     expect(h.root.querySelector('.rp-answer-btn')).not.toBeNull();
     expect(bound.getText()).toBe('ABCDEF\nOpening\nHandwritten');
     h.host.dispose();
+  });
+
+  it('closes a completed integrated session instead of leaving an empty strip in the note', async () => {
+    vi.useFakeTimers();
+    const { h } = integratedSession();
+    try {
+      await h.host.mount(h.root as unknown as HTMLElement);
+      h.root.querySelector('.rp-answer-btn')!.dispatchEvent({ type: 'click' });
+      await flushMicrotasks(20);
+      expect(h.root.hasClass('rp-integrated-complete')).toBe(true);
+      expect(h.root.hasClass('rp-integrated-complete-idle')).toBe(true);
+      expect(h.onRequestClose).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(0);
+      expect(h.onRequestClose).toHaveBeenCalledTimes(1);
+    } finally {
+      h.host.dispose();
+      vi.useRealTimers();
+    }
+  });
+
+  it('hides the empty integrated completion panel while an uninserted draft keeps the session alive', async () => {
+    vi.useFakeTimers();
+    const { h, home, press } = integratedSession();
+    try {
+      await h.host.mount(h.root as unknown as HTMLElement);
+      const draft = home.querySelector('.rp-runner-draft-input')!;
+      draft.value = 'Draft conclusion';
+      draft.dispatchEvent({ type: 'input' });
+      h.root.querySelector('.rp-answer-btn')!.dispatchEvent({ type: 'click' });
+      await flushMicrotasks(20);
+      expect(h.root.hasClass('rp-integrated-complete')).toBe(true);
+      expect(h.root.hasClass('rp-integrated-complete-idle')).toBe(true);
+      vi.advanceTimersByTime(0);
+      expect(h.onRequestClose).not.toHaveBeenCalled();
+      expect(h.host.hasUninsertedDraft()).toBe(true);
+      expect(press('KeyZ')).toBe(true);
+      expect(h.root.hasClass('rp-integrated-complete-idle')).toBe(false);
+      expect(h.root.querySelector('.rp-answer-btn')).not.toBeNull();
+    } finally {
+      h.host.dispose();
+      vi.useRealTimers();
+    }
   });
 
   it('does not enter manual mode after a failed opening write or late save', async () => {
@@ -574,59 +592,6 @@ describe('RunnerSessionHost conclusion draft', () => {
     h.host.dispose();
   });
 
-  it('blocks self-check completion for an unsubmitted alternative answer', async () => {
-    const h = harness(freeTextDraftGraph(true), JSON.stringify({ selfCheckEnabled: true, selfCheckItems: ['Review'] }));
-    await h.host.mount(h.root as unknown as HTMLElement);
-    (h.host as any).handleAnswerDraftChange('free-b', 'Alternative');
-    await (h.host as any).handleAnswerClick((h.host as any).graph.nodes.get('preset'));
-    const checkbox = h.root.querySelector('input')!;
-    checkbox.checked = true;
-    checkbox.dispatchEvent({ type: 'change' });
-    expect(h.onRequestClose).not.toHaveBeenCalled();
-    h.host.dispose();
-  });
-
-  it('retains unsubmitted text through Back and Redo without marking history dirty', async () => {
-    const h = harness(freeTextDraftGraph(true));
-    await h.host.mount(h.root as unknown as HTMLElement);
-    (h.host as any).handleAnswerDraftChange('free-a', 'Alternative');
-    await (h.host as any).handleAnswerClick((h.host as any).graph.nodes.get('preset'));
-    (h.host as any).handleKeyAction({ kind: 'back' });
-    expect((h.host as any).answerDrafts.get('free-a')).toBe('Alternative');
-    expect(h.host.hasCloseProtection()).toBe(true);
-    (h.host as any).handleKeyAction({ kind: 'redo' });
-    expect(h.host.hasCloseProtection()).toBe(true);
-    h.host.dispose();
-  });
-
-  it('does not treat an answer in loop history as unsubmitted work', async () => {
-    const h = harness(freeTextLoopGraph());
-    await h.host.mount(h.root as unknown as HTMLElement);
-    const field = h.root.querySelector('.rp-free-text-answer-textarea')!;
-    field.value = 'Historical';
-    field.dispatchEvent({ type: 'input' });
-    h.root.querySelector('.rp-free-text-answer-submit')!.dispatchEvent({ type: 'click' });
-    await flushMicrotasks();
-    h.root.querySelector('.rp-step-back-btn')!.dispatchEvent({ type: 'click' });
-    expect(h.root.querySelector('.rp-step-redo-btn')).not.toBeNull();
-    expect(h.host.hasCloseProtection()).toBe(false);
-    h.host.requestClose();
-    expect(confirmations).toHaveLength(0);
-    expect(h.onRequestClose).toHaveBeenCalledTimes(1);
-    h.host.dispose();
-  });
-
-  it('clears protection only for the successfully accepted free-text answer', async () => {
-    const h = harness(freeTextDraftGraph());
-    await h.host.mount(h.root as unknown as HTMLElement);
-    (h.host as any).handleAnswerDraftChange('free-a', 'Accepted');
-    await (h.host as any).handleAnswerClick((h.host as any).graph.nodes.get('free-a'), 'Accepted');
-    expect(h.host.hasCloseProtection()).toBe(false);
-    h.host.requestClose();
-    expect(confirmations).toHaveLength(0);
-    h.host.dispose();
-  });
-
   it('retains failed output after clipboard failure and cancellable close', async () => {
     const h = harness(answerGraph());
     await h.host.mount(h.root as unknown as HTMLElement);
@@ -652,25 +617,6 @@ describe('RunnerSessionHost conclusion draft', () => {
       expect(h.host.hasCloseProtection()).toBe(true);
       expect(h.onRequestClose).not.toHaveBeenCalled();
     } finally { vi.unstubAllGlobals(); h.host.dispose(); }
-  });
-
-  it('protects unsubmitted alternative answers through completion and cancellation', async () => {
-    vi.useFakeTimers();
-    try {
-      const h = harness(freeTextDraftGraph(true));
-      await h.host.mount(h.root as unknown as HTMLElement);
-      (h.host as any).handleAnswerDraftChange('free-a', 'Keep alternative');
-      await (h.host as any).handleAnswerClick((h.host as any).graph.nodes.get('preset'));
-      vi.runAllTimers();
-      expect(h.onRequestClose).not.toHaveBeenCalled();
-      h.host.requestClose();
-      expect(confirmations).toHaveLength(1);
-      confirmations[0]!.resolve('cancel');
-      await flushMicrotasks();
-      expect((h.host as any).answerDrafts.get('free-a')).toBe('Keep alternative');
-      expect(h.onRequestClose).not.toHaveBeenCalled();
-      h.host.dispose();
-    } finally { vi.useRealTimers(); }
   });
 
   it('blocks draft insertion without dimming the button and refuses close during automatic output', async () => {
@@ -1072,6 +1018,26 @@ describe('RunnerSessionHost conclusion draft', () => {
 });
 
 describe('RunnerSessionHost bootstrap and projection', () => {
+  it('blocks legacy answers before an explicit start can write any text', async () => {
+    const doc = createEmptyProtocolDocument('test', 'Test', new Date(0), 'start');
+    const rect = { x: 0, y: 0, width: 100, height: 60 };
+    doc.nodes.push(
+      { ...rect, id: 'opening', kind: 'text-block', fields: { content: 'Opening' } },
+      { ...rect, id: 'legacy', kind: 'answer', fields: { radiprotocol_freeText: true, answerText: 'Prompt' } },
+    );
+    doc.edges.push(
+      { id: 's', fromNodeId: 'start', toNodeId: 'opening' },
+      { id: 'a', fromNodeId: 'opening', toNodeId: 'legacy' },
+    );
+    const h = harness(answerGraph(), JSON.stringify(doc), false, {
+      protocolDocumentParser: new ProtocolDocumentParser(), startNodeId: 'opening',
+    });
+    expect(await h.host.mount(h.root as unknown as HTMLElement)).toBe(false);
+    expect(h.notify).toHaveBeenCalledWith(expect.stringContaining('"legacy"'));
+    expect(h.withTargetNoteLock).not.toHaveBeenCalled();
+    expect(h.onRequestClose).toHaveBeenCalledOnce();
+  });
+
   it('has an inert constructor and crosses migration read before raw read and parse', async () => {
     const h = harness(answerGraph());
     const order: string[] = [];
@@ -1312,48 +1278,6 @@ describe('RunnerSessionHost note deltas and snippets', () => {
       h.host.dispose();
       vi.useRealTimers();
     }
-  });
-
-  it('offers clickable Redo after Back returns to an explicit free-text start without rewriting the note', async () => {
-    const h = harness(graph([
-      { ...base, id: 'start', kind: 'start' },
-      { ...base, id: 'entry', kind: 'answer', answerText: 'Entry prompt', freeText: true },
-      { ...base, id: 'loop', kind: 'question', questionText: 'Repeat?', loop: true },
-      { ...base, id: 'body', kind: 'answer', answerText: 'Body' },
-      { ...base, id: 'exit', kind: 'text-block', content: 'End' },
-    ], [
-      { id: 'start-entry', fromNodeId: 'start', toNodeId: 'entry' },
-      { id: 'entry-loop', fromNodeId: 'entry', toNodeId: 'loop' },
-      { id: 'loop-body', fromNodeId: 'loop', toNodeId: 'body' },
-      { id: 'body-loop', fromNodeId: 'body', toNodeId: 'loop' },
-      { id: 'loop-exit', fromNodeId: 'loop', toNodeId: 'exit', isLoopExit: true },
-    ]), '{}', false, { startNodeId: 'entry' });
-    expect(await h.host.mount(h.root as unknown as HTMLElement)).toBe(true);
-    expect(h.root.querySelector('.rp-step-redo-btn')).toBeNull();
-    const answer = h.root.querySelector('.rp-free-text-answer-textarea')!;
-    answer.value = 'Synthetic answer';
-    answer.dispatchEvent({ type: 'input' });
-    h.root.querySelector('.rp-free-text-answer-submit')!.dispatchEvent({ type: 'click' });
-    await flushMicrotasks();
-    expect(h.app.vault.modify).toHaveBeenCalledExactlyOnceWith(h.targetNote, 'Seed\nSynthetic answer');
-
-    // The loop-entry boundary and the submitted answer have separate snapshots.
-    for (let i = 0; i < 2; i++) {
-      h.root.querySelector('.rp-step-back-btn')!.dispatchEvent({ type: 'click' });
-      await flushMicrotasks();
-    }
-    expect(h.root.querySelector('.rp-free-text-answer-prompt')?._text).toBe('Entry prompt');
-    expect(h.root.querySelector('.rp-skip-btn')).toBeNull();
-    const redo = h.root.querySelector('.rp-step-redo-btn');
-    expect(redo).not.toBeNull();
-    redo!.dispatchEvent({ type: 'click' });
-    await flushMicrotasks();
-    expect(h.root.querySelector('.rp-loop-picker-list')).not.toBeNull();
-    h.root.querySelector('.rp-step-redo-btn')!.dispatchEvent({ type: 'click' });
-    expect(h.root.querySelector('.rp-loop-picker-list')).not.toBeNull();
-    expect(h.root.querySelector('.rp-step-redo-btn')).toBeNull();
-    expect(h.app.vault.modify).toHaveBeenCalledTimes(1);
-    h.host.dispose();
   });
 
   it('writes an append-only accumulator delta to the fixed note through the path mutex', async () => {
@@ -1924,419 +1848,6 @@ describe('RunnerSessionHost output after a textless loop exit', () => {
   });
 });
 
-describe('RunnerSessionHost free-text drafts and submission', () => {
-  it('retains independent Answer-ID drafts across destructive rerenders', async () => {
-    const h = harness(freeTextDraftGraph());
-    expect(await h.host.mount(h.root as unknown as HTMLElement)).toBe(true);
-    let textareas = h.root.querySelectorAll('.rp-free-text-answer-textarea');
-    expect(textareas).toHaveLength(2);
-
-    textareas[0]!.value = 'first draft';
-    textareas[0]!.dispatchEvent({ type: 'input' });
-    textareas[1]!.value = 'second draft';
-    textareas[1]!.dispatchEvent({ type: 'input' });
-
-    (h.host as any).render();
-    textareas = h.root.querySelectorAll('.rp-free-text-answer-textarea');
-    expect(textareas.map((textarea) => textarea.value)).toEqual([
-      'first draft',
-      'second draft',
-    ]);
-
-    textareas[1]!.value = '   ';
-    textareas[1]!.dispatchEvent({ type: 'input' });
-    h.root.querySelectorAll('.rp-free-text-answer-submit')[1]!
-      .dispatchEvent({ type: 'click' });
-
-    textareas = h.root.querySelectorAll('.rp-free-text-answer-textarea');
-    expect(textareas.map((textarea) => textarea.value)).toEqual([
-      'first draft',
-      '   ',
-    ]);
-    expect(h.root.querySelector('.rp-free-text-answer-error')).not.toBeNull();
-    expect(h.app.vault.modify).not.toHaveBeenCalled();
-  });
-
-  it('forwards exact whitespace through the actual runner and writes submitted plus downstream output', async () => {
-    const raw = JSON.stringify({
-      selfCheckEnabled: true,
-      selfCheckItems: ['Review'],
-    });
-    const h = harness(freeTextWithDownstreamGraph(), raw);
-    h.app.vault.read.mockImplementation((file: { path: string }) =>
-      Promise.resolve(file.path === h.protocolFile.path ? raw : ''));
-    const chooseAnswer = vi.spyOn(ProtocolRunner.prototype, 'chooseAnswer');
-    try {
-      expect(await h.host.mount(h.root as unknown as HTMLElement)).toBe(true);
-      const textarea = h.root.querySelector('.rp-free-text-answer-textarea')!;
-      textarea.value = '  custom\nvalue  ';
-      textarea.dispatchEvent({ type: 'input' });
-      h.root.querySelector('.rp-free-text-answer-submit')!
-        .dispatchEvent({ type: 'click' });
-      await flushMicrotasks();
-
-      expect(chooseAnswer).toHaveBeenCalledWith('free', '  custom\nvalue  ');
-      expect(h.app.vault.modify).toHaveBeenCalledTimes(1);
-      expect(h.app.vault.modify).toHaveBeenCalledWith(
-        h.targetNote,
-        '  custom\nvalue  \nTail',
-      );
-      expect(h.root.querySelector('.rp-runner-session-self-check')).not.toBeNull();
-    } finally {
-      chooseAnswer.mockRestore();
-    }
-  });
-
-  it('preserves an authored leading separator on the first free-text chunk', async () => {
-    const h = harness(freeTextWithDownstreamGraph(), JSON.stringify({
-      selfCheckEnabled: true,
-      selfCheckItems: ['Review'],
-    }));
-    h.app.vault.read.mockImplementation((file: { path: string }) =>
-      Promise.resolve(file.path === h.protocolFile.path ? '{}' : 'Existing\n'));
-    expect(await h.host.mount(h.root as unknown as HTMLElement)).toBe(true);
-
-    const textarea = h.root.querySelector('.rp-free-text-answer-textarea')!;
-    textarea.value = '\nleading';
-    textarea.dispatchEvent({ type: 'input' });
-    h.root.querySelector('.rp-free-text-answer-submit')!
-      .dispatchEvent({ type: 'click' });
-    await flushMicrotasks();
-
-    expect(h.app.vault.modify).toHaveBeenCalledWith(
-      h.targetNote,
-      'Existing\n\nleading\nTail',
-    );
-  });
-
-  it('uses the first emitting node’s separator when one action produces several chunks', async () => {
-    const h = harness(freeTextWithDownstreamGraph());
-    h.app.vault.read.mockImplementation(async (file: { path: string }) =>
-      file.path === h.protocolFile.path ? '{}' : 'Existing.');
-    expect(await h.host.mount(h.root as unknown as HTMLElement)).toBe(true);
-    const textarea = h.root.querySelector('.rp-free-text-answer-textarea')!;
-    textarea.value = 'Custom text';
-    textarea.dispatchEvent({ type: 'input' });
-    h.root.querySelector('.rp-free-text-answer-submit')!.dispatchEvent({ type: 'click' });
-    await flushMicrotasks();
-    expect(h.app.vault.modify).toHaveBeenCalledExactlyOnceWith(h.targetNote, 'Existing. Custom text\nTail');
-    h.host.dispose();
-  });
-
-  it('rejects blank text without runner state/history, lock, note-read, or note-write mutation', async () => {
-    const h = harness(freeTextMixedGraph());
-    expect(await h.host.mount(h.root as unknown as HTMLElement)).toBe(true);
-    const runner = (h.host as any).runner as ProtocolRunner;
-    const stateBefore = runner.getState();
-    const historyBefore = runner.getSerializableState();
-
-    h.root.querySelector('.rp-free-text-answer-submit')!
-      .dispatchEvent({ type: 'click' });
-
-    expect(runner.getState()).toEqual(stateBefore);
-    expect(runner.getSerializableState()).toEqual(historyBefore);
-    expect(h.withTargetNoteLock).not.toHaveBeenCalled();
-    expect(h.app.vault.read.mock.calls.filter(
-      ([file]) => (file as { path: string }).path === h.targetNote.path,
-    )).toHaveLength(0);
-    expect(h.app.vault.modify).not.toHaveBeenCalled();
-  });
-
-  it('renders a localized mixed-question alert, restores focus, and clears error state on exact input', async () => {
-    vi.useFakeTimers();
-    try {
-      const h = harness(freeTextMixedGraph());
-      expect(await h.host.mount(h.root as unknown as HTMLElement)).toBe(true);
-      expect(h.root.querySelector('.rp-free-text-answer-textarea')!.focusCount).toBe(0);
-
-      h.root.querySelector('.rp-free-text-answer-submit')!
-        .dispatchEvent({ type: 'click' });
-      const rejectedTextarea = h.root.querySelector('.rp-free-text-answer-textarea')!;
-      const alert = h.root.querySelector('.rp-free-text-answer-error')!;
-      expect(alert._text).toBe('Введите текст перед отправкой.');
-      expect(alert.getAttribute('role')).toBe('alert');
-      expect(rejectedTextarea.getAttribute('aria-invalid')).toBe('true');
-
-      vi.advanceTimersByTime(0);
-      expect(rejectedTextarea.focusCount).toBe(1);
-
-      rejectedTextarea.value = '  сохранено точно  ';
-      rejectedTextarea.dispatchEvent({ type: 'input' });
-      expect(rejectedTextarea.getAttribute('aria-invalid')).toBeNull();
-      expect(h.root.querySelector('.rp-free-text-answer-error')).toBeNull();
-
-      (h.host as any).render();
-      const rerenderedTextarea = h.root.querySelector('.rp-free-text-answer-textarea')!;
-      expect(rerenderedTextarea.value).toBe('  сохранено точно  ');
-      vi.advanceTimersByTime(0);
-      expect(rerenderedTextarea.focusCount).toBe(0);
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
-  it.each([
-    ['question', freeTextWithDownstreamGraph, undefined],
-    ['explicit Answer start', freeTextWithDownstreamGraph, 'free'],
-    ['loop', freeTextLoopGraph, undefined],
-  ] as const)('restores focus after a blank submission (%s), even after prior input', async (_, makeGraph, startNodeId) => {
-    vi.useFakeTimers();
-    const h = harness(makeGraph(), '{}', false, { startNodeId });
-    try {
-      await h.host.mount(h.root as unknown as HTMLElement);
-      vi.runAllTimers();
-      const field = h.root.querySelector('.rp-free-text-answer-textarea')!;
-      field.value = '  \n';
-      field.dispatchEvent({ type: 'input' });
-      h.root.querySelector('.rp-free-text-answer-submit')!.dispatchEvent({ type: 'click' });
-      const rejected = h.root.querySelector('.rp-free-text-answer-textarea')!;
-      expect(rejected.value).toBe('  \n');
-      expect(rejected.getAttribute('aria-invalid')).toBe('true');
-      expect(h.host.hasCloseProtection()).toBe(false);
-      expect(h.withTargetNoteLock).not.toHaveBeenCalled();
-      vi.runAllTimers();
-      expect(rejected.focusCount).toBe(1);
-    } finally { h.host.dispose(); vi.useRealTimers(); }
-  });
-
-  it('transfers pending validation focus to the replacement field exactly once', async () => {
-    vi.useFakeTimers();
-    const h = harness(freeTextDraftGraph());
-    try {
-      await h.host.mount(h.root as unknown as HTMLElement);
-      h.root.querySelectorAll('.rp-free-text-answer-submit')[1]!.dispatchEvent({ type: 'click' });
-      const detached = h.root.querySelectorAll('.rp-free-text-answer-textarea')[1]!;
-      (h.host as any).render();
-      vi.runAllTimers();
-      expect(detached.focusCount).toBe(0);
-      expect(h.root.querySelectorAll('.rp-free-text-answer-textarea').map(el => el.focusCount)).toEqual([0, 1]);
-      (h.host as any).render();
-      vi.runAllTimers();
-      expect(h.root.querySelectorAll('.rp-free-text-answer-textarea').map(el => el.focusCount)).toEqual([0, 0]);
-    } finally { h.host.dispose(); vi.useRealTimers(); }
-  });
-
-  it('cancels pending error focus on input without losing resize or another draft', async () => {
-    vi.useFakeTimers();
-    const h = harness(freeTextDraftGraph());
-    try {
-      await h.host.mount(h.root as unknown as HTMLElement);
-      const detached = h.root.querySelectorAll('.rp-free-text-answer-textarea');
-      h.root.querySelectorAll('.rp-free-text-answer-submit')[1]!.dispatchEvent({ type: 'click' });
-      const [first, second] = h.root.querySelectorAll('.rp-free-text-answer-textarea');
-      first!.value = 'Alternative';
-      first!.dispatchEvent({ type: 'input' });
-      vi.runAllTimers();
-      expect(detached.map(field => field.style.height)).toEqual([undefined, undefined]);
-      expect(second!.style.height).toBe(`${second!.scrollHeight}px`);
-      expect(second!.focusCount).toBe(0);
-      expect(second!.getAttribute('aria-invalid')).toBe('true');
-      second!.value = 'Accepted';
-      second!.dispatchEvent({ type: 'input' });
-      h.root.querySelectorAll('.rp-free-text-answer-submit')[1]!.dispatchEvent({ type: 'click' });
-      await flushMicrotasks();
-      expect(h.app.vault.modify).toHaveBeenCalledExactlyOnceWith(h.targetNote, 'Seed\nAccepted');
-      expect(h.host.hasCloseProtection()).toBe(true);
-    } finally { h.host.dispose(); vi.useRealTimers(); }
-  });
-
-  it('ignores input and submission events from controls detached by disposal', async () => {
-    const h = harness(freeTextMixedGraph());
-    expect(await h.host.mount(h.root as unknown as HTMLElement)).toBe(true);
-    const textarea = h.root.querySelector('.rp-free-text-answer-textarea')!;
-    const submit = h.root.querySelector('.rp-free-text-answer-submit')!;
-    const runner = (h.host as any).runner as ProtocolRunner;
-    const stateBefore = runner.getState();
-
-    h.host.dispose();
-    textarea.value = 'late detached value';
-    textarea.dispatchEvent({ type: 'input' });
-    submit.dispatchEvent({ type: 'click' });
-    await flushMicrotasks();
-
-    expect(h.host.hasCloseProtection()).toBe(false);
-    expect(runner.getState()).toEqual(stateBefore);
-    expect(h.withTargetNoteLock).not.toHaveBeenCalled();
-    expect(h.app.vault.modify).not.toHaveBeenCalled();
-    await h.host.mount(h.root as unknown as HTMLElement);
-    expect(h.root.querySelector('.rp-free-text-answer-textarea')?.value).toBe('');
-    expect(h.root.querySelector('.rp-free-text-answer-error')).toBeNull();
-    h.host.dispose();
-  });
-
-  it('applies sole-answer focus only on the initial projection, not every rerender', async () => {
-    vi.useFakeTimers();
-    try {
-      const sole = graph([
-        { ...base, id: 'start', kind: 'start' },
-        { ...base, id: 'question', kind: 'question', questionText: 'Describe' },
-        {
-          ...base,
-          id: 'free',
-          kind: 'answer',
-          answerText: 'Free-text prompt',
-          freeText: true,
-        },
-      ], [
-        { id: 'start-question', fromNodeId: 'start', toNodeId: 'question' },
-        { id: 'question-free', fromNodeId: 'question', toNodeId: 'free' },
-      ]);
-      const h = harness(sole);
-      expect(await h.host.mount(h.root as unknown as HTMLElement)).toBe(true);
-      const initialTextarea = h.root.querySelector('.rp-free-text-answer-textarea')!;
-
-      vi.advanceTimersByTime(0);
-      expect(initialTextarea.focusCount).toBe(1);
-
-      (h.host as any).render();
-      const rerenderedTextarea = h.root.querySelector('.rp-free-text-answer-textarea')!;
-      vi.advanceTimersByTime(0);
-      expect(rerenderedTextarea.focusCount).toBe(0);
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
-  it('cancels a deferred sole-answer focus when the session is disposed', async () => {
-    vi.useFakeTimers();
-    try {
-      const sole = graph([
-        { ...base, id: 'start', kind: 'start' },
-        { ...base, id: 'question', kind: 'question', questionText: 'Describe' },
-        {
-          ...base,
-          id: 'free',
-          kind: 'answer',
-          answerText: 'Free-text prompt',
-          freeText: true,
-        },
-      ], [
-        { id: 'start-question', fromNodeId: 'start', toNodeId: 'question' },
-        { id: 'question-free', fromNodeId: 'question', toNodeId: 'free' },
-      ]);
-      const h = harness(sole);
-      expect(await h.host.mount(h.root as unknown as HTMLElement)).toBe(true);
-      const textarea = h.root.querySelector('.rp-free-text-answer-textarea')!;
-
-      h.host.dispose();
-      vi.advanceTimersByTime(0);
-
-      expect(textarea.focusCount).toBe(0);
-      expect(h.root.contains(textarea)).toBe(false);
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-});
-
-function freeTextLoopGraph(): ProtocolGraph {
-  return graph([
-    { ...base, id: 'start', kind: 'start' },
-    { ...base, id: 'loop', kind: 'question', questionText: 'Repeat?', loop: true },
-    {
-      ...base,
-      id: 'free',
-      kind: 'answer',
-      answerText: 'Describe finding',
-      freeText: true,
-      radiprotocol_separator: 'space',
-    },
-    { ...base, id: 'end', kind: 'text-block', content: 'End' },
-  ], [
-    { id: 'start-loop', fromNodeId: 'start', toNodeId: 'loop' },
-    { id: 'loop-free', fromNodeId: 'loop', toNodeId: 'free' },
-    { id: 'free-loop', fromNodeId: 'free', toNodeId: 'loop' },
-    { id: 'loop-exit', fromNodeId: 'loop', toNodeId: 'end', label: 'Finish', isLoopExit: true },
-  ]);
-}
-
-describe('RunnerSessionHost free-text Answer as a direct loop branch target', () => {
-  it('renders the free-text row inside the loop picker and writes the submitted text to the bound note', async () => {
-    const h = harness(freeTextLoopGraph());
-    expect(await h.host.mount(h.root as unknown as HTMLElement)).toBe(true);
-
-    // Loop picker with a free-text body branch: no dead body button, real row.
-    expect(h.root.querySelectorAll('.rp-loop-body-btn')).toHaveLength(0);
-    expect(h.root.querySelectorAll('.rp-loop-exit-btn')).toHaveLength(1);
-    const textarea = h.root.querySelector('.rp-free-text-answer-textarea')!;
-    expect(h.root.querySelector('.rp-free-text-answer-prompt')?._text).toBe('Describe finding');
-
-    textarea.value = 'custom finding';
-    textarea.dispatchEvent({ type: 'input' });
-    h.root.querySelector('.rp-free-text-answer-submit')!
-      .dispatchEvent({ type: 'click' });
-    await flushMicrotasks();
-
-    expect(h.app.vault.modify).toHaveBeenCalledTimes(1);
-    expect(h.app.vault.modify).toHaveBeenCalledWith(h.targetNote, 'Seed\ncustom finding');
-    // Back-edge re-entry returns to the picker; the draft was consumed.
-    expect(h.root.querySelector('.rp-loop-exit-btn')).not.toBeNull();
-    expect(h.root.querySelector('.rp-free-text-answer-textarea')?.value).toBe('');
-  });
-
-  it('retries an accepted loop answer from the output queue without restoring its draft', async () => {
-    const h = harness(freeTextLoopGraph());
-    await h.host.mount(h.root as unknown as HTMLElement);
-    h.app.vault.process.mockRejectedValueOnce(new Error('Synthetic failure'));
-    const field = h.root.querySelector('.rp-free-text-answer-textarea')!;
-    field.value = 'Queued answer';
-    field.dispatchEvent({ type: 'input' });
-    h.root.querySelector('.rp-free-text-answer-submit')!.dispatchEvent({ type: 'click' });
-    await flushMicrotasks();
-    expect(h.host.hasCloseProtection()).toBe(true);
-    expect(h.root.querySelector('pre')?.textContent).toBe('Queued answer');
-    const retry = h.root.querySelectorAll('.rp-answer-btn').find(el =>
-      el.textContent === h.plugin.i18n.t('inlineRunner.retryNoteWrite'))!;
-    retry.dispatchEvent({ type: 'click' });
-    await flushMicrotasks();
-    expect(h.app.vault.modify).toHaveBeenCalledExactlyOnceWith(h.targetNote, 'Seed\nQueued answer');
-    expect(h.root.querySelector('.rp-free-text-answer-textarea')?.value).toBe('');
-    expect(h.host.hasCloseProtection()).toBe(false);
-    h.host.dispose();
-  });
-
-  it('rejects blank loop free-text without runner mutation, lock, read, or write', async () => {
-    const h = harness(freeTextLoopGraph());
-    expect(await h.host.mount(h.root as unknown as HTMLElement)).toBe(true);
-    const runner = (h.host as any).runner as ProtocolRunner;
-    const stateBefore = runner.getState();
-    const historyBefore = runner.getSerializableState();
-
-    h.root.querySelector('.rp-free-text-answer-submit')!
-      .dispatchEvent({ type: 'click' });
-    await flushMicrotasks();
-
-    const alert = h.root.querySelector('.rp-free-text-answer-error')!;
-    expect(alert._text).toBe('Введите текст перед отправкой.');
-    expect(alert.getAttribute('role')).toBe('alert');
-    expect(h.root.querySelector('.rp-free-text-answer-textarea')!
-      .getAttribute('aria-invalid')).toBe('true');
-    expect(runner.getState()).toEqual(stateBefore);
-    expect(runner.getSerializableState()).toEqual(historyBefore);
-    expect(h.withTargetNoteLock).not.toHaveBeenCalled();
-    expect(h.app.vault.modify).not.toHaveBeenCalled();
-  });
-
-  it('retains the loop free-text draft across a destructive rerender and clears it after acceptance', async () => {
-    const h = harness(freeTextLoopGraph());
-    expect(await h.host.mount(h.root as unknown as HTMLElement)).toBe(true);
-
-    const textarea = h.root.querySelector('.rp-free-text-answer-textarea')!;
-    textarea.value = 'kept draft';
-    textarea.dispatchEvent({ type: 'input' });
-
-    (h.host as any).render();
-    expect(h.root.querySelector('.rp-free-text-answer-textarea')?.value).toBe('kept draft');
-
-    h.root.querySelector('.rp-free-text-answer-submit')!
-      .dispatchEvent({ type: 'click' });
-    await flushMicrotasks();
-
-    expect(h.app.vault.modify).toHaveBeenCalledTimes(1);
-    expect(h.root.querySelector('.rp-free-text-answer-textarea')?.value).toBe('');
-  });
-});
-
 describe('RunnerSessionHost keyboard model', () => {
   function keyboard(
     init: { code?: string; key?: string; ctrlKey?: boolean; altKey?: boolean; target?: unknown },
@@ -2415,36 +1926,26 @@ describe('RunnerSessionHost keyboard model', () => {
     h.host.dispose();
   });
 
-  it('keeps loop shortcuts in authored order and ignores the old field after re-entry', async () => {
-    const runtimeGraph = freeTextLoopGraph();
+  it('keeps loop shortcuts in authored order and ignores the old button after re-entry', async () => {
+    const runtimeGraph = loopGraph();
     const loop = runtimeGraph.nodes.get('loop');
     if (loop?.kind !== 'question') throw new Error('Missing loop fixture');
-    loop.optionOrder = ['loop-exit', 'loop-free'];
+    loop.optionOrder = ['loop-exit', 'loop-body'];
     const h = harness(runtimeGraph);
     await h.host.mount(h.root as unknown as HTMLElement);
-    const field = h.root.querySelector('.rp-free-text-answer-textarea')!;
-    const oldSubmit = h.root.querySelector('.rp-free-text-answer-submit')!;
+    const body = h.root.querySelector('.rp-loop-body-btn')!;
     expect(h.root.querySelector('.rp-loop-exit-btn')?.getAttribute('data-rp-key')).toBe('1');
-    expect(h.root.querySelector('.rp-free-text-answer')?.getAttribute('data-rp-key')).toBe('2');
-    expect(field.getAttribute('aria-keyshortcuts')).toBe('2');
+    expect(body.getAttribute('data-rp-key')).toBe('2');
+    expect(body.getAttribute('aria-keyshortcuts')).toBe('2');
     expect(hintKeys(h.root)).toEqual(['1–2', 'Z', 'F', 'H', 'Esc']);
     expect(h.host.handleKeydown(keyboard({ code: 'Digit2' }).event)).toBe(true);
-    expect(field.focusCount).toBe(1);
-    field.value = 'Loop input';
-    field.dispatchEvent({ type: 'input' });
-    const confirm = keyboard({ code: 'Space', ctrlKey: true, target: field });
-    expect(h.host.handleKeydown(confirm.event)).toBe(true);
     await flushMicrotasks();
-    expect(h.app.vault.modify).toHaveBeenCalledExactlyOnceWith(h.targetNote, 'Seed\nLoop input');
+    expect(h.app.vault.modify).toHaveBeenCalledExactlyOnceWith(h.targetNote, 'Seed\nBody');
 
-    field.value = 'Detached';
-    field.dispatchEvent({ type: 'input' });
-    oldSubmit.dispatchEvent({ type: 'click' });
-    expect(h.host.handleKeydown(confirm.event)).toBe(false);
+    body.dispatchEvent({ type: 'click' });
     await flushMicrotasks();
     expect(h.host.hasCloseProtection()).toBe(false);
     expect(h.app.vault.modify).toHaveBeenCalledTimes(1);
-    expect(h.root.querySelector('.rp-free-text-answer-textarea')?.value).toBe('');
     h.host.dispose();
   });
 
@@ -2458,41 +1959,8 @@ describe('RunnerSessionHost keyboard model', () => {
     h.host.dispose();
   });
 
-  it('focuses a free-text option instead of submitting it', async () => {
-    const h = harness(freeTextMixedGraph());
-    await h.host.mount(h.root as unknown as HTMLElement);
-    const { event } = keyboard({ code: 'Digit1', key: '1' });
-    expect(h.host.handleKeydown(event)).toBe(true);
-
-    expect(h.root.querySelector('.rp-free-text-answer-textarea')?.focusCount).toBe(1);
-    expect(h.app.vault.modify).not.toHaveBeenCalled();
-    h.host.dispose();
-  });
-
-  it('submits the free-text field that owns the event target on Ctrl+Space', async () => {
-    const h = harness(freeTextMixedGraph());
-    await h.host.mount(h.root as unknown as HTMLElement);
-    const textarea = h.root.querySelector('.rp-free-text-answer-textarea')!;
-    textarea.value = 'typed answer';
-    textarea.dispatchEvent({ type: 'input' });
-
-    const { event, preventDefault } = keyboard({
-      code: 'Space',
-      key: ' ',
-      ctrlKey: true,
-      target: textarea,
-    });
-    expect(h.host.handleKeydown(event)).toBe(true);
-    expect(preventDefault).toHaveBeenCalledTimes(1);
-    await flushMicrotasks();
-
-    expect(h.app.vault.modify).toHaveBeenCalledTimes(1);
-    expect(h.app.vault.modify).toHaveBeenCalledWith(h.targetNote, 'Seed\ntyped answer');
-    h.host.dispose();
-  });
-
-  it('keeps Ctrl+Space inert when the target is not a free-text field', async () => {
-    const h = harness(freeTextMixedGraph());
+  it('keeps Ctrl+Space inert in the runner', async () => {
+    const h = harness(twoOptionGraph());
     await h.host.mount(h.root as unknown as HTMLElement);
 
     const { event, preventDefault } = keyboard({
@@ -2538,7 +2006,7 @@ describe('RunnerSessionHost keyboard model', () => {
   });
 
   it('never intercepts keys typed inside a field', async () => {
-    const h = harness(freeTextMixedGraph());
+    const h = harness(twoOptionGraph());
     await h.host.mount(h.root as unknown as HTMLElement);
     const { event, preventDefault } = keyboard({
       code: 'KeyZ',
@@ -2575,7 +2043,7 @@ describe('RunnerSessionHost keyboard model', () => {
 
     expect(h.host.handleKeydown(keyboard({ code: 'KeyH', key: 'h' }).event)).toBe(true);
     expect(hints.hasClass('is-hidden')).toBe(false);
-    expect(hintKeys(h.root)).toEqual(['1', 'Z', 'S', 'H', 'Esc']);
+    expect(hintKeys(h.root)).toEqual(['1', 'Z', 'S', 'F', 'H', 'Esc']);
     h.host.dispose();
   });
 
@@ -2604,7 +2072,7 @@ describe('RunnerSessionHost keyboard model', () => {
     expect(hintKeys(h.root)).toEqual([]);
     expect(optionKeys(h.root)).toEqual(['1']);
     expect(h.host.handleKeydown(keyboard({ code: 'KeyH' }).event)).toBe(true);
-    expect(hintKeys(h.root)).toEqual(['1', 'Z', 'S', 'C', 'V', 'H', 'Esc']);
+    expect(hintKeys(h.root)).toEqual(['1', 'Z', 'S', 'F', 'C', 'V', 'H', 'Esc']);
     h.host.dispose();
   });
 
@@ -2703,29 +2171,13 @@ describe('RunnerSessionHost keyboard model', () => {
     expect(h.host.handleKeydown(keyboard({ code: 'KeyV' }).event)).toBe(false);
     await flushMicrotasks();
     expect(text).toBe('SeedDrafted conclusion');
-    expect(hintKeys(h.root)).toEqual(['1–2', 'S', 'C', 'H', 'Esc']);
+    expect(hintKeys(h.root)).toEqual(['1–2', 'S', 'F', 'C', 'H', 'Esc']);
     expect(optionKeys(h.root)).toEqual(['1', '2']);
     expect(h.root.querySelector('.rp-answer-btn')?.getAttribute('aria-keyshortcuts')).toBe('1');
     edit('Changed');
     expect(hintKeys(h.root)).toContain('V');
     edit('Drafted conclusion');
     expect(hintKeys(h.root)).not.toContain('V');
-    h.host.dispose();
-  });
-
-  it('focuses the first blank free-text field with F', async () => {
-    const h = harness(freeTextDraftGraph());
-    await h.host.mount(h.root as unknown as HTMLElement);
-    const [first, second] = h.root.querySelectorAll('.rp-free-text-answer-textarea');
-    expect(first).toBeDefined();
-    expect(second).toBeDefined();
-
-    first!.value = 'already typed';
-    first!.dispatchEvent({ type: 'input' });
-
-    expect(h.host.handleKeydown(keyboard({ code: 'KeyF', key: 'f' }).event)).toBe(true);
-    expect(second!.focusCount).toBe(1);
-    expect(first!.focusCount).toBe(0);
     h.host.dispose();
   });
 
@@ -2773,7 +2225,7 @@ describe('RunnerSessionHost keyboard model', () => {
     h.root.querySelector('.rp-answer-btn')!.dispatchEvent({ type: 'click' });
     expect(hintKeys(h.root)).toEqual([]);
     await flushMicrotasks();
-    expect(hintKeys(h.root)).toEqual(['1', 'Z', 'S', 'C', 'V', 'H', 'Esc']);
+    expect(hintKeys(h.root)).toEqual(['1', 'Z', 'S', 'F', 'C', 'V', 'H', 'Esc']);
     h.host.dispose();
   });
 
