@@ -20,6 +20,11 @@ export function manualAnswerExtension(): Extension {
   });
 }
 
+interface PanelBounds {
+  top: number;
+  height: number;
+}
+
 interface Attachment {
   view: MarkdownView;
   cm: EditorView;
@@ -34,6 +39,8 @@ export class IntegratedRunnerSurface {
   private frame: number | null = null;
   private observer: ResizeObserver | null = null;
   private followNext = false;
+  private placement: PanelBounds | null = null;
+  private motion: Animation | null = null;
   private disposed = false;
   private manual: { before: Text; confirm: () => void; onEnd?: () => void } | null = null;
 
@@ -91,7 +98,10 @@ export class IntegratedRunnerSurface {
     this.root.addEventListener('keydown', this.keydown);
     cm.scrollDOM.addEventListener('scroll', this.onScroll, { passive: true });
     cm.scrollDOM.addEventListener('keydown', this.onEditorKey, true);
-    this.observer = new ResizeObserver(() => this.schedule());
+    this.observer = new ResizeObserver(entries => {
+      // The panel's animated height is not a new layout request.
+      if (!this.motion || entries.some(entry => entry.target !== this.root)) this.schedule();
+    });
     this.observer.observe(cm.scrollDOM);
     this.observer.observe(cm.contentDOM);
     this.observer.observe(this.root);
@@ -109,12 +119,15 @@ export class IntegratedRunnerSurface {
       const a = this.current();
       if (!a) { this.sync(); return; }
       if (a.cm.scrollDOM.clientHeight === 0) return;
-      this.place(a.cm, this.followNext);
+      // The note can grow before the save is acknowledged. Keep the old
+      // question still until we can move and resize the new one together.
+      if (this.placement && this.root.querySelector('.rp-runner-session-actions')?.getAttribute('aria-busy') === 'true') return;
+      this.placement = this.place(a.cm, this.followNext);
       this.followNext = false;
     });
   }
 
-  private place(cm: EditorView, reveal: boolean): void {
+  private place(cm: EditorView, reveal: boolean): PanelBounds {
     const viewport = cm.scrollDOM.getBoundingClientRect();
     const box = cm.dom.getBoundingClientRect();
     const content = cm.contentDOM.getBoundingClientRect();
@@ -124,7 +137,8 @@ export class IntegratedRunnerSurface {
     this.root.setCssProps({
       left: `${left - box.left}px`, width: `${Math.max(0, width)}px`, 'max-height': `${viewport.height * 0.48}px`,
     });
-    const height = this.root.offsetHeight;
+    // Reserve the final space in CodeMirror once, never the interpolated height.
+    const height = this.motion && this.placement ? this.placement.height : this.root.getBoundingClientRect().height;
     const limit = viewport.bottom - height - gap;
     const desired = this.follow ? Math.min(limit, viewport.top + viewport.height * 0.56) : limit;
     // Reserve room only in the attached editor, leaving all Markdown untouched.
@@ -133,15 +147,55 @@ export class IntegratedRunnerSurface {
     const before = cm.scrollDOM.scrollTop;
     if (reveal && (this.follow || end > limit)) cm.scrollDOM.scrollTop += end - desired;
     const natural = end - (cm.scrollDOM.scrollTop - before);
-    const top = Math.max(viewport.top, Math.min(natural, limit));
-    this.root.setCssProps({ top: `${top - box.top}px` });
+    const top = Math.max(viewport.top, Math.min(natural, limit)) - box.top;
+    this.root.setCssProps({ top: `${top}px` });
     this.root.toggleClass('rp-pinned', natural > limit + 1);
+    // A user scroll takes precedence over the step animation.
+    if (this.motion && this.placement && Math.abs(this.placement.top - top) >= 1) this.stopMotion();
+    return { top, height };
   }
 
   afterRender(): void {
     this.cancelManual();
     this.root.scrollTop = 0;
-    this.schedule(!this.current()?.cm.hasFocus);
+    const cm = this.current()?.cm;
+    let from = this.placement;
+    if (!cm || !from || !cm.scrollDOM.clientHeight) {
+      this.schedule(!cm?.hasFocus);
+      return;
+    }
+    if (this.motion) {
+      // A quick second answer starts where the previous transition is now.
+      const current = this.root.getBoundingClientRect();
+      from = { top: current.top - cm.dom.getBoundingClientRect().top, height: current.height };
+      this.stopMotion();
+    }
+    // Install the first keyframe in the same turn as the DOM replacement,
+    // even if the answer arrived inside an animation frame.
+    this.placement = this.place(cm, this.followNext || !cm.hasFocus);
+    this.followNext = false;
+    const { top, height } = this.placement;
+    if (!from.height || !height || (Math.abs(from.top - top) < 1 && Math.abs(from.height - height) < 1)
+      || !window.matchMedia('(prefers-reduced-motion: no-preference)').matches) return;
+
+    // Interpolate both edges on the same timeline without scaling the text.
+    // A growing list that fits at rest must not briefly acquire a scrollbar.
+    const overflow = this.root.scrollHeight > this.root.clientHeight ? 'auto' : 'hidden';
+    this.motion = this.root.animate([
+      { top: `${from.top}px`, height: `${from.height}px`, overflow },
+      { top: `${top}px`, height: `${height}px`, overflow },
+    ], { duration: 200, easing: 'cubic-bezier(0.25, 0.1, 0.25, 1)' });
+    this.motion.onfinish = () => {
+      this.motion = null;
+      this.schedule();
+    };
+  }
+
+  private stopMotion(): void {
+    if (!this.motion) return;
+    this.motion.onfinish = null;
+    this.motion.cancel();
+    this.motion = null;
   }
 
   focus(): void {
@@ -168,6 +222,7 @@ export class IntegratedRunnerSurface {
     if (!a) { new Notice(this.t('runnerDraft.noEditor')); return; }
     this.workspace.setActiveLeaf(a.view.leaf, { focus: false });
     if (this.current() !== a) return;
+    this.stopMotion();
     const before = a.cm.state.doc;
     this.manual = { before, confirm, onEnd };
     manualStarts.set(a.cm, { before, separator: this.separator, current: () => this.current() === a });
@@ -221,6 +276,8 @@ export class IntegratedRunnerSurface {
     if (this.frame !== null) window.cancelAnimationFrame(this.frame);
     this.frame = null;
     this.followNext = false;
+    this.stopMotion();
+    this.placement = null;
     cm.scrollDOM.removeEventListener('scroll', this.onScroll);
     cm.scrollDOM.removeEventListener('keydown', this.onEditorKey, true);
     cm.dom.style.removeProperty('--rp-integrated-space');
