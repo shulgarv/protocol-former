@@ -91,6 +91,54 @@ beforeEach(() => { resetPickerMockInstances(); vi.useFakeTimers(); });
 afterEach(() => { vi.useRealTimers(); });
 
 describe('editing the current Runner question', () => {
+  it('opens with E, removes only a confirmed node and edges, and clears stale redo without writing the note', async () => {
+    const h = await mount();
+    click(h.root.querySelector('.rp-answer-btn')!);
+    await vi.advanceTimersByTimeAsync(0);
+    click(h.root.querySelector('.rp-step-back-btn')!);
+    expect(h.host.checkCommand('edit', true)).toBe(true);
+    expect(h.host.hasOpenChildModal()).toBe(false);
+    expect(h.host.handleKeydown({ code: 'KeyE', preventDefault() {} } as KeyboardEvent)).toBe(true);
+    expect(h.host.checkCommand('skip', true)).toBe(false);
+    const body = h.host['questionModal']!.contentEl as unknown as MockEl;
+    const action = body.querySelector('select')!;
+    action.value = 'remove';
+    action.dispatchEvent({ type: 'change' });
+    body.querySelector('.rp-remove-node')!.value = 'a';
+    click(body.querySelector('.mod-cta')!);
+    expect(h.write).not.toHaveBeenCalled();
+    body.querySelector('.rp-confirm-remove')!.checked = true;
+    click(body.querySelector('.mod-cta')!);
+    await vi.advanceTimersByTimeAsync(0);
+    const saved = h.saved();
+    expect(saved.nodes.some(n => n.id === 'a')).toBe(false);
+    expect(saved.edges.some(edge => edge.fromNodeId === 'a' || edge.toNodeId === 'a')).toBe(false);
+    expect(saved.nodes.find(n => n.id === 'q')!.fields['optionOrder']).toEqual(['free', 'stale']);
+    expect(h.root.querySelector('.rp-answer-btn')).toBeNull();
+    expect(h.root.querySelector('.rp-step-redo-btn')).toBeNull();
+    expect(h.app.vault.modify).toHaveBeenCalledOnce();
+    expect(h.refresh).toHaveBeenCalledExactlyOnceWith(h.path);
+    h.host.dispose();
+  });
+
+  it('protects typed answers and refuses deletion that would orphan a downstream question', async () => {
+    const doc = protocol();
+    doc.edges = doc.edges.filter(edge => edge.id !== 'next-f');
+    const h = await mount(doc);
+    type(h.root.querySelector('.rp-free-text-answer-textarea')!, 'Pending');
+    const edit = h.edit('remove');
+    for (const id of ['f', 'a', 'q']) {
+      edit.body.querySelector('.rp-remove-node')!.value = id;
+      edit.body.querySelector('.rp-confirm-remove')!.checked = true;
+      edit.save();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(edit.body.querySelector('.rp-question-edit-error')!._text).not.toBe('');
+      expect(h.write).not.toHaveBeenCalled();
+    }
+    expect(h.root.querySelector('.rp-free-text-answer-textarea')!.value).toBe('Pending');
+    h.host.dispose();
+  });
+
   it('saves an ordered answer and prompt in one update without flushing the opening or leaking drafts', async () => {
     const h = await mount();
     type(h.root.querySelector('.rp-free-text-answer-textarea')!, 'Private answer');

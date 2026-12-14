@@ -4,10 +4,13 @@ import { attachTextExpansion } from '../expansion/textarea';
 import { normalizeUiScale } from '../utils/ui-scale';
 import { formatConclusion, type ConclusionBlock } from '../protocol/conclusion-blocks';
 import { createBlockHeading } from './conclusion-block-heading';
+import { chord, draftActions, shortcut, type ShortcutOverrides } from '../runner/shortcuts';
 
 interface Block extends ConclusionBlock { pending: string; folded?: boolean }
 interface BlockView {
   block: Block;
+  section: HTMLElement;
+  title: HTMLInputElement;
   list: HTMLElement;
   rows: HTMLElement[];
   input: HTMLTextAreaElement;
@@ -46,9 +49,33 @@ export class RunnerConclusionDraft {
     onInsert: () => void,
     private readonly onChange: () => void = () => {},
     initialScale?: number,
+    getShortcuts?: () => ShortcutOverrides | undefined,
   ) {
     this.root = container.createDiv({ cls: 'rp-runner-draft' });
     this.sections = this.root.createDiv({ cls: 'rp-draft-sections' });
+    this.sections.addEventListener('keydown', event => {
+      if (this.destroyed || event.defaultPrevented || event.isComposing || event.keyCode === 229) return;
+      const key = chord(event);
+      const action = draftActions.find(id => shortcut(id, getShortcuts?.()) === key);
+      if (!action) return;
+      const index = this.views.findIndex(view => view.section.contains(event.target as Node));
+      if (index < 0) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const delta = action.startsWith('previous') ? -1 : 1;
+      const view = this.views[index]!;
+      if (action.endsWith('line') && !view.block.folded) {
+        const fields = [view.title, ...view.list.querySelectorAll<HTMLTextAreaElement>('textarea'), view.input];
+        const current = fields.findIndex(field => field === event.target);
+        const next = fields[current + delta];
+        if (next) { next.focus(); return; }
+      }
+      const target = this.views[index + delta];
+      if (!target) return;
+      if (target.block.folded) target.section.querySelector<HTMLButtonElement>('.rp-draft-fold')?.click();
+      if (delta < 0 && action === 'previous-line') target.input.focus();
+      else (target.list.querySelector('textarea') ?? target.input).focus();
+    });
     this.root.addEventListener('dragover', event => {
       if (!event.defaultPrevented) this.edgeDrop(event, false);
     });
@@ -202,7 +229,7 @@ export class RunnerConclusionDraft {
         cls: 'rp-runner-draft-input', placeholder: this.t('runnerDraft.inputPlaceholder'), attr: { rows: '1' },
       });
       input.value = block.pending;
-      const view: BlockView = { block, list, rows: [], input, remove: heading.remove };
+      const view: BlockView = { block, section, title: heading.input, list, rows: [], input, remove: heading.remove };
       attachTextExpansion(input);
       this.labelControl(section, input, 'runnerDraft.inputLabel');
       input.addEventListener('input', () => {

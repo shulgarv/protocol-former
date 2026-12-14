@@ -2,6 +2,8 @@
 import type { App } from 'obsidian';
 import { PluginSettingTab, Setting, Notice } from 'obsidian';
 import type RadiProtocolPlugin from './main';
+import type { ShortcutOverrides } from './runner/shortcuts';
+import { keyLabel, localShortcuts } from './views/shortcut-reference';
 import { FolderSuggest } from './views/folder-suggest';
 import { getHiddenMenuCommands, PLUGIN_MENU_ACTIONS, type PluginMenuCommandId } from './views/plugin-menu-actions';
 import { DONATE_WALLETS } from './donate/wallets';
@@ -59,6 +61,7 @@ export interface RadiProtocolSettings {
   runnerDraftScale?: number;
   /** Start each runner session with the keyboard hint row visible. Absent = enabled. */
   showRunnerKeyHints?: boolean;
+  runnerShortcuts?: ShortcutOverrides;
   /** Phase 60 (D-01): Last dragged inline runner position; Phase 67 (D-05/D-06) extended with optional width/height. */
   inlineRunnerPosition?: InlineRunnerLayout | null;
   /** Phase 84 (I18N-01): UI language. Default 'en' for new installs; existing installs without this key default to 'ru' for backward compat. */
@@ -804,33 +807,14 @@ export class RadiProtocolSettingsTab extends PluginSettingTab {
       cls: 'rp-runner-keys-summary',
     });
 
+    details.createEl('button', { text: t('hotkeys.title') }).addEventListener('click', () => this.plugin.openHotkeys());
     const table = details.createEl('table', { cls: 'rp-runner-keys-table' });
     const body = table.createEl('tbody');
-    const rows: Array<[string, string]> = [
-      ['1–9', t('protocolRunner.hintChoose')],
-      ['Z / Backspace', t('protocolRunner.hintBack')],
-      ['X', t('protocolRunner.hintRedo')],
-      ['Ctrl+← / Alt+←', t('settings.runnerKeyLegacyBack')],
-      ['Ctrl+→ / Alt+→', t('settings.runnerKeyLegacyRedo')],
-      ['S', t('protocolRunner.hintSkip')],
-      ['F', t('protocolRunner.hintFreeText')],
-      ['C', t('protocolRunner.hintConclusion')],
-      ['V', t('protocolRunner.hintInsert')],
-      ['Ctrl+Space', t('settings.runnerKeyConfirm')],
-      ['Shift+Enter', t('settings.runnerKeyOldConfirm')],
-      ['Enter', t('settings.runnerKeyDraftEnter')],
-      ['Shift+Enter', t('settings.runnerKeyDraftNewline')],
-      ['Tab / Shift+Tab', t('settings.runnerKeyTab')],
-      ['j / k / Tab / Shift+Tab', t('settings.runnerKeyPicker')],
-      ['H', t('protocolRunner.hintHints')],
-      ['Esc', t('protocolRunner.hintClose')],
-    ];
-
-    for (const [keys, action] of rows) {
+    for (const { keys, name } of localShortcuts(t, this.plugin.settings.runnerShortcuts)) {
       const row = body.createEl('tr');
       const keyCell = row.createEl('td', { cls: 'rp-runner-keys-key' });
-      keyCell.createEl('kbd', { text: keys });
-      row.createEl('td', { text: action, cls: 'rp-runner-keys-action' });
+      keyCell.createEl('kbd', { text: keyLabel(keys) });
+      row.createEl('td', { text: name, cls: 'rp-runner-keys-action' });
     }
   }
 }

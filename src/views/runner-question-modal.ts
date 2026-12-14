@@ -3,7 +3,7 @@ import type { ProtocolGraph, QuestionNode } from '../graph/graph-model';
 import { nodeLabel } from '../graph/node-label';
 import type { Translator } from '../i18n';
 import type { SnippetService } from '../snippets/snippet-service';
-import { questionContinuations, type QuestionEdit } from './protocol-editor/question-edit';
+import { questionContinuations, removableNodes, type QuestionEdit } from './protocol-editor/question-edit';
 import { SnippetTreePicker, type SnippetTreePickerResult } from './snippet-tree-picker';
 
 interface QuestionModalOptions {
@@ -72,6 +72,19 @@ export class RunnerQuestionModal extends Modal {
     });
     next.value = needsChoice ? '' : '0';
 
+    const candidates = removableNodes(graph, question);
+    if (candidates.length) action.createEl('option', { text: t('runnerEdit.remove'), attr: { value: 'remove' } });
+    const removal = form.createDiv();
+    const selected = field(removal, t('runnerEdit.node')).createEl('select', { cls: 'rp-remove-node' });
+    selected.createEl('option', { text: t('runnerEdit.selectNode'), attr: { value: '' } });
+    for (const node of candidates) {
+      selected.createEl('option', { text: `${nodeLabel(node)} (${node.id})`, attr: { value: node.id } });
+    }
+    const warning = removal.createEl('label');
+    const confirm = warning.createEl('input', { type: 'checkbox', cls: 'rp-confirm-remove' });
+    warning.createSpan({ text: t('runnerEdit.confirmRemove') });
+    selected.addEventListener('change', () => { confirm.checked = false; });
+
     const error = form.createDiv({ cls: 'rp-question-edit-error', attr: { role: 'alert' } });
     const buttons = form.createDiv({ cls: 'modal-button-container' });
     const cancel = buttons.createEl('button', { text: t('protocolEditor.cancel') });
@@ -83,6 +96,8 @@ export class RunnerQuestionModal extends Modal {
       answerFields.hidden = !answer;
       snippetFields.hidden = !snippet;
       nextField.hidden = !answer && !snippet;
+      removal.hidden = action.value !== 'remove';
+      confirm.checked = false;
       if (!snippet || this.picker !== null || this.closed) return;
       this.picker = new SnippetTreePicker({
         app: this.app, snippetService, container, t, rootPath: snippetFolderPath, mode: 'both',
@@ -104,7 +119,10 @@ export class RunnerQuestionModal extends Modal {
       if (this.closed || this.saving) return;
       const changed = prompt.value !== initialPrompt;
       const edit: QuestionEdit = { questionText: changed ? prompt.value : question.questionText };
-      if (action.value !== '') {
+      if (action.value === 'remove') {
+        if (!selected.value || !confirm.checked) return error.setText(t('runnerEdit.selectNode'));
+        edit.removeId = selected.value;
+      } else if (action.value !== '') {
         const nextId = next.value === '' ? undefined : routes[Number(next.value)];
         if (nextId === undefined) return error.setText(t('runnerEdit.choose'));
         if (action.value === 'answer') {

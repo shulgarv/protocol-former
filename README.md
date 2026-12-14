@@ -82,11 +82,17 @@ Protocol Former adds the following commands. No command has a default global hot
 | **Open community library** | Open the community library view. |
 | **Export protocol as library package** | Choose a protocol and open the export modal: save a release bundle to the vault, or submit it to the community library. |
 | **Open plugin menu** | Reveal the persistent Protocol Former menu in the right sidebar. |
+| **Find and customize hotkeys** | Search by action or press a shortcut. Change or reset runner and draft shortcuts, or open Obsidian’s hotkeys for a global command. |
+| **Edit current question** | Edit the question or its options (`E`). |
+| **Skip the current question** | Advance without a preset answer (`S`). |
+| **Answer in the note or focus free text** | Start a manual answer or focus a field (`F`). |
+| **Focus the conclusion draft** | Reveal the bound draft (`C`). |
+| **Close the runner** | Request close, checking for pending work (`Esc`). |
 | **Switch focus between note and sidebar** | Toggle between the Markdown editor and its sidebar runner, or the plugin menu when the note has no sidebar runner. Assign a shortcut, e.g. `Ctrl+Shift+J` (`Cmd+Shift+J` on macOS), if it is free. |
 
 To assign a hotkey, open **Settings → Hotkeys**, search for the command name (for example, `Run protocol`), and click the **+** button. Obsidian stores hotkeys separately for each vault.
 
-The accent outline follows keyboard focus, including when you click a text field. Switching back to the note keeps the caret or selection. The shortcut does not open a closed note or switch it out of reading mode.
+The accent outline follows keyboard focus except in the integrated note, where the runner background indicates focus. Switching back to the note keeps the caret or selection. The shortcut does not open a closed note or switch it out of reading mode.
 
 ### Using the plugin menu
 
@@ -106,7 +112,9 @@ The runner takes focus when it opens and returns focus to itself after each acti
 | `Ctrl+←` or `Alt+←` | Back one step (legacy alias). |
 | `Ctrl+→` or `Alt+→` | Redo the undone step (legacy alias). |
 | `F` | Focus the free-text answer field; when a question has several, the first blank one. |
+| `E` | Edit the current question. |
 | `C` | Focus the conclusion draft. |
+| `Alt+↑` / `Alt+↓` | Move between draft fields and lines. Add `Shift` to move between blocks, opening folded blocks. |
 | `V` | Insert the conclusion draft into the bound note. |
 | `H` | Show or hide the hint row. |
 | `Esc` | Close the runner when focus is not in a text field. If the conclusion draft contains uninserted text, Protocol Former asks before discarding it. |
@@ -117,7 +125,7 @@ The runner takes focus when it opens and returns focus to itself after each acti
 | `Tab` / `Shift+Tab` | Move focus forward or backward. |
 | `j` / `k` / `Tab` / `Shift+Tab` | Move through snippet picker results when the result list has focus. `Tab` from the last row and `Shift+Tab` from the first row leave the list for the next control (the first row hands focus back to the search field). |
 
-Only the first nine options of a step are numbered; longer lists stay reachable with `Tab` and the mouse. Keys with `Ctrl`, `Alt` or `Cmd` are left to Obsidian except for the arrow aliases and `Ctrl+Space`. The hint row is shown by default: turn it off in **Settings → Protocol Former → Show keyboard hints in the runner**, and open the full shortcut reference from the same place. `H` still toggles the row for the current session.
+Only the first nine options of a step are numbered; longer lists stay reachable with `Tab` and the mouse. The table lists defaults. Open **Find and customize hotkeys** to change local bindings. Native navigation and legacy aliases are listed for reference. The hint row is shown by default: turn it off in **Settings → Protocol Former → Show keyboard hints in the runner**, and open the full shortcut reference from the same place. `H` still toggles the row for the current session.
 
 Inside the snippet fill-in modal the caret starts in the first question, so no `Tab` is needed to begin typing. Each question is a single `Tab` stop: `Tab`/`Shift+Tab` move between whole questions, and the active question — including a free-text field — is outlined as the focus indicator. Inside a choice question the arrow keys move between its options and the `✎` Custom toggle, `1`–`9` toggle the numbered option without leaving the question (each pill shows its number, and digits still type themselves inside a text field), and `0` opens the Custom override and places the caret in its field. Selecting an option adds no extra stop: the next `Tab` goes straight to the next question. `Ctrl+Space` confirms from anywhere in the modal; `Shift+Enter` keeps working as a legacy alias.
 
@@ -133,13 +141,15 @@ Choose **Settings → Protocol Former → Runner position** for new sessions. Ex
 
 **Manual answers in the integrated runner.** On steps that allow skipping, `F` moves the caret to the end of the bound note. Write the answer there, then press `Ctrl+Space` to follow the normal skip path without inserting it again. `Esc` in manual mode keeps both the text and the current question. Ordinary note edits do not advance the runner. Authored free-text fields are still reachable by number or click.
 
-The focus switch command also toggles between editor and integrated runner. Use `Z` to go back without removing note text, `C` to focus the draft and `Esc` in the draft to return. Hints start hidden (`H`). At completion the background changes color and the session stays open until you close it with the X or `Esc` in the runner.
+The focus switch command also toggles between editor and integrated runner. Use `Z` to go back without removing note text, `C` to focus the draft and `Esc` in the draft to return. Hints start hidden (`H`). The integrated runner puts answers on the same row when possible and omits the action toolbar. Folder snippets open a searchable dialog scoped to that folder. After insertion you can immediately choose the next answer. At completion the background changes color; press `Esc` in the runner or use the close command.
 
 Runner sessions are transient: they are not restored after Obsidian restarts, and their state is not saved in plugin settings.
 
 ### Editing a question during a run
 
-Click the **pencil** at the bottom of the runner. Change the question text or add an answer or snippet button (file or folder). If the options lead to different steps, choose where to continue. In a loop, the new option returns to the current question.
+Press `E` (or click the **pencil** in floating/sidebar mode). Change the question text or add an answer or snippet button (file or folder). If the options lead to different steps, choose where to continue. In a loop, the new option returns to the current question.
+
+**Delete node** removes a selected, unshared child and its edges after confirmation, without deleting subtrees or snippet files. Deletion is blocked if the graph would become invalid, a draft answer would be lost or the session needs the node for Back. Deletion clears Redo, not previously inserted text.
 
 **Save** updates the `.rp.json` file and shows the changes immediately at the same step. Your answers, history and draft stay in the session. Back undoes a step, not a protocol edit. Do not enter patient data in the template. Installed library protocols are read-only.
 

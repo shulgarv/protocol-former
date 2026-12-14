@@ -1,5 +1,7 @@
 // main.ts
-import { ItemView, Plugin, Notice, TFile, SuggestModal, MarkdownView, WorkspaceLeaf } from 'obsidian';
+import { ItemView, Plugin, Notice, TFile, SuggestModal, MarkdownView, WorkspaceLeaf, type Command } from 'obsidian';
+import { HotkeysModal } from './views/hotkeys-modal';
+import { defaults, type RunnerShortcut, type Shortcut } from './runner/shortcuts';
 import { RadiProtocolSettings, DEFAULT_SETTINGS, RadiProtocolSettingsTab, runnerPresentation, type ButtonScaleSetting, type InlineRunnerLayout } from './settings';
 import { ProtocolDocumentParser } from './protocol/protocol-document-parser';
 import { ProtocolDocumentStore } from './protocol/protocol-document-store';
@@ -75,6 +77,14 @@ export default class RadiProtocolPlugin extends Plugin {
   private protocolStartModal: ProtocolStartModal | null = null;
   private pickerModal: SuggestModal<ProtocolPickerSuggestion | ProtocolEditorPickerSuggestion> | null = null;
   private readonly inlineRunners = new Set<InlineRunnerModal>();
+  private hotkeysModal: HotkeysModal | null = null;
+  readonly commandNames: Pick<Command, 'id' | 'name'>[] = [];
+
+  override addCommand(command: Command): Command {
+    // Capture the local id before Obsidian prefixes it with the manifest id.
+    this.commandNames.push({ id: command.id, name: command.name });
+    return super.addCommand(command);
+  }
 
   /**
    * Sidebar runners keyed by bound note path. Parallel runners each live in
@@ -259,6 +269,37 @@ export default class RadiProtocolPlugin extends Plugin {
       callback: () => { void this.activatePluginMenuView(true); },
     });
 
+    this.addCommand({
+      id: 'open-hotkeys',
+      name: this.i18n.t('hotkeys.title'),
+      callback: () => this.openHotkeys(),
+    });
+    this.addCommand({
+      id: 'runner-edit-question',
+      name: this.i18n.t('runnerEdit.title'),
+      checkCallback: checking => this.checkRunnerCommand('edit', checking),
+    });
+    this.addCommand({
+      id: 'runner-skip',
+      name: this.i18n.t('hotkeys.skip'),
+      checkCallback: checking => this.checkRunnerCommand('skip', checking),
+    });
+    this.addCommand({
+      id: 'runner-answer',
+      name: this.i18n.t('hotkeys.input'),
+      checkCallback: checking => this.checkRunnerCommand('focus-free-text', checking),
+    });
+    this.addCommand({
+      id: 'runner-close',
+      name: this.i18n.t('hotkeys.close'),
+      checkCallback: checking => this.checkRunnerCommand('close', checking),
+    });
+    this.addCommand({
+      id: 'runner-focus-draft',
+      name: this.i18n.t('hotkeys.draft'),
+      checkCallback: checking => this.checkRunnerCommand('focus-conclusion', checking),
+    });
+
     // Settings tab
     this.addSettingTab(new RadiProtocolSettingsTab(this.app, this));
 
@@ -275,6 +316,8 @@ export default class RadiProtocolPlugin extends Plugin {
 
   // eslint-disable-next-line obsidianmd/detach-leaves -- runner leaves are intentionally transient and must not survive plugin unload
   async onunload(): Promise<void> {
+    this.hotkeysModal?.close();
+    this.hotkeysModal = null;
     this.protocolStartModal?.close();
     this.protocolStartModal = null;
     if (this.pickerModal !== null) {
@@ -368,6 +411,45 @@ export default class RadiProtocolPlugin extends Plugin {
   refreshMenuVisibility(): void {
     for (const { view } of this.app.workspace.getLeavesOfType(PLUGIN_MENU_VIEW_TYPE)) {
       if (view instanceof PluginMenuView) view.updateMenuVisibility();
+    }
+  }
+
+  openHotkeys(): void {
+    this.hotkeysModal?.close();
+    const modal = new HotkeysModal(this, () => {
+      if (this.hotkeysModal === modal) this.hotkeysModal = null;
+    });
+    this.hotkeysModal = modal;
+    modal.open();
+  }
+
+  private checkRunnerCommand(kind: RunnerShortcut, checking: boolean): boolean {
+    const floating = this.getOpenInlineRunners();
+    const focused = floating.find(modal => modal.ownsFocus());
+    if (focused) return focused.checkRunnerCommand(kind, checking);
+    const active = this.app.workspace.getActiveViewOfType(ItemView);
+    if (active instanceof SidebarRunnerView) return active.checkRunnerCommand(kind, checking);
+    if (!(active instanceof MarkdownView) || !active.file) return false;
+    const file = active.file;
+    const sidebar = this.sidebarRunnersByNote.get(file.path)?.view;
+    const candidates = floating.filter(modal => modal.getTargetNote() === file);
+    // Never guess between simultaneous sessions for the same note.
+    if (sidebar instanceof SidebarRunnerView && sidebar.boundNote === file && !sidebar.isClosed) {
+      return !candidates.length && sidebar.checkRunnerCommand(kind, checking);
+    }
+    return candidates.length === 1 && candidates[0]!.checkRunnerCommand(kind, checking);
+  }
+
+  async saveShortcut(action: Shortcut, key: string): Promise<void> {
+    await this.settingsWriteMutex.runExclusive('settings', async () => {
+      const runnerShortcuts = { ...this.settings.runnerShortcuts, [action]: key };
+      if (key === defaults[action]) delete runnerShortcuts[action];
+      await this.saveData({ ...this.settings, runnerShortcuts });
+      this.settings.runnerShortcuts = runnerShortcuts;
+    });
+    for (const runner of this.inlineRunners) runner.refreshShortcuts();
+    for (const { view } of this.sidebarRunnersByNote.values()) {
+      if (view instanceof SidebarRunnerView) view.refreshShortcuts();
     }
   }
 

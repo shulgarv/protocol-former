@@ -12,13 +12,13 @@
 //     reports `key: "я"` for the physical Z key).
 //   * Every mapped key bails out while an IME composition is active.
 //   * Plain keys never fire from a text-entry target; fields keep native meaning.
-//   * Only the legacy arrow aliases accept Ctrl/Meta/Alt; a held modifier makes
-//     every other mapped key inert instead of ambiguous. Shift stays allowed for
-//     letters and digits because no text field can be focused when they resolve.
+//   * Only legacy arrow aliases and explicitly configured shortcuts use modifiers.
 //   * Unavailable actions resolve to `null`, so callers neither act nor call
 //     preventDefault().
 //   * Ctrl+Space is the one chord that still resolves from a text-entry target:
 //     it submits the focused free-text field and must not insert a character.
+
+import { chord, runnerActions, shortcut, type RunnerShortcut, type ShortcutOverrides } from './shortcuts';
 
 /** Writes suspend all shortcuts except a protected request to close. */
 export type RunnerKeyContext = ReadyKeys | { mode: 'writing' | 'recovery' };
@@ -30,6 +30,7 @@ interface ReadyKeys {
   canStepBack: boolean;
   canRedo: boolean;
   canSkip: boolean;
+  canEdit?: boolean;
   /** At least one free-text answer is currently projected. */
   hasFreeTextOption: boolean;
   /** The conclusion draft exists for this session. */
@@ -57,6 +58,7 @@ export type RunnerKeyAction =
   | { kind: 'back' }
   | { kind: 'redo' }
   | { kind: 'skip' }
+  | { kind: 'edit' }
   | { kind: 'focus-free-text' }
   | { kind: 'submit-free-text' }
   | { kind: 'focus-conclusion' }
@@ -121,24 +123,18 @@ function resolveArrow(code: string, context: ReadyKeys): RunnerKeyAction | null 
   return null;
 }
 
-function resolveLetter(code: string, context: ReadyKeys): RunnerKeyAction | null {
-  switch (code) {
-    case 'KeyZ':
-      return context.canStepBack ? { kind: 'back' } : null;
-    case 'KeyX':
-      return context.canRedo ? { kind: 'redo' } : null;
-    case 'KeyS':
-      return context.canSkip ? { kind: 'skip' } : null;
-    case 'KeyF':
-      return context.hasFreeTextOption ? { kind: 'focus-free-text' } : null;
-    case 'KeyC':
-      return context.hasConclusionDraft ? { kind: 'focus-conclusion' } : null;
-    case 'KeyV':
-      return context.canInsertConclusion ? { kind: 'insert-conclusion' } : null;
-    case 'KeyH':
-      return { kind: 'toggle-hints' };
-    default:
-      return null;
+export function actionAvailable(kind: RunnerShortcut, context: RunnerKeyContext): boolean {
+  if (kind === 'close') return true;
+  if (context.mode !== 'ready') return false;
+  switch (kind) {
+    case 'back': return context.canStepBack;
+    case 'redo': return context.canRedo;
+    case 'skip': return context.canSkip;
+    case 'edit': return context.canEdit === true;
+    case 'focus-free-text': return context.hasFreeTextOption;
+    case 'focus-conclusion': return context.hasConclusionDraft;
+    case 'insert-conclusion': return context.canInsertConclusion;
+    case 'toggle-hints': return true;
   }
 }
 
@@ -149,12 +145,18 @@ function resolveLetter(code: string, context: ReadyKeys): RunnerKeyAction | null
 export function resolveRunnerKey(
   input: RunnerKeyInput,
   context: RunnerKeyContext,
+  overrides?: ShortcutOverrides,
 ): RunnerKeyAction | null {
   if (input.isComposing === true || input.keyCode === 229) return null;
 
   const code = resolveCode(input);
   const modified = hasNavigationModifier(input);
-  if (code === 'Escape' && !modified && !isTextEntryTarget(input.target)) return { kind: 'close' };
+  if (!isTextEntryTarget(input.target)) {
+    const key = chord(input);
+    const match = (value: string) => runnerActions.find(action => shortcut(action, overrides) === value);
+    const kind = match(key) ?? (/^Shift\+[A-Z]$/.test(key) ? match(key.slice(6)) : undefined);
+    if (kind) return actionAvailable(kind, context) ? { kind } : null;
+  }
   if (context.mode !== 'ready') return null;
 
   // Resolved before the text-entry guard: the chord is only useful while the
@@ -166,7 +168,7 @@ export function resolveRunnerKey(
   if (isTextEntryTarget(input.target)) return null;
 
   if (modified) {
-    // Legacy aliases only: Ctrl/Alt/Mod + arrows. No modifier-plus-letter chords.
+    // Legacy aliases: Ctrl/Alt/Mod + arrows.
     return resolveArrow(code, context);
   }
 
@@ -180,7 +182,7 @@ export function resolveRunnerKey(
     return context.canStepBack ? { kind: 'back' } : null;
   }
 
-  return resolveLetter(code, context);
+  return null;
 }
 
 /** Stable identifier for tests and debug tooling. */

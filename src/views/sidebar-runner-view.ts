@@ -12,6 +12,7 @@ import { RunnerSessionHost, type RunnerSessionHostOptions } from './runner-sessi
 import { isConfirmChord, isTextEntryTarget } from '../runner/keymap';
 import { guardRunnerTabClose } from './runner-tab-close-guard';
 import { IntegratedRunnerSurface } from './integrated-runner-surface';
+import type { RunnerShortcut } from '../runner/shortcuts';
 
 export const SIDEBAR_RUNNER_VIEW_TYPE = 'radiprotocol-sidebar-runner';
 export const SIDEBAR_RUNNER_LAUNCH_MARKER = 'radiprotocol-sidebar-runner-launch';
@@ -98,6 +99,12 @@ export class SidebarRunnerView extends ItemView {
     if (this.integrated) this.integrated.focus();
     else this.sessionEl?.focus({ preventScroll: true });
   }
+
+  checkRunnerCommand(kind: RunnerShortcut, checking: boolean): boolean {
+    return !this.closed && !!this.sessionHost?.checkCommand(kind, checking);
+  }
+
+  refreshShortcuts(): void { this.sessionHost?.renderShortcuts(); }
 
   toggleIntegratedFocus(view: MarkdownView): boolean {
     return this.integrated?.toggleFocus(view) ?? false;
@@ -227,6 +234,7 @@ export class SidebarRunnerView extends ItemView {
       isRunnerDraftEnabled: () => this.plugin.settings.enableRunnerDraft !== false,
       getRunnerDraftScale: () => this.plugin.settings.runnerDraftScale,
       keyHintsVisibleByDefault: this.plugin.settings.showRunnerKeyHints !== false,
+      getShortcuts: () => this.plugin.settings.runnerShortcuts,
       autoFocusOnMount: false,
       withTargetNoteLock: (path, operation) =>
         this.plugin['insertMutex'].runExclusive(path, operation),
@@ -416,7 +424,7 @@ export class SidebarRunnerView extends ItemView {
     // Escape and every runner shortcut resolve in the shared host; the shell
     // closes the leaf itself only when the host is missing or not mounted yet.
     if (this.sessionHost?.handleKeydown(event) === true) return;
-    if (event.key === 'Escape') {
+    if (event.key === 'Escape' && !this.sessionHost?.isMounted?.()) {
       event.preventDefault();
       this.requestClose();
     }

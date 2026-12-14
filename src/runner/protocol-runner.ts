@@ -482,6 +482,13 @@ export class ProtocolRunner {
     this.snippetNodeId = null;
   }
 
+  /** A live edit must not strand the current step or a Back destination. */
+  needsNode(id: string): boolean {
+    return this.currentNodeId === id || this.snippetNodeId === id
+      || this.loopContextStack.some(frame => frame.loopNodeId === id)
+      || this.undoStack.some(entry => entry.nodeId === id || entry.loopContextStack.some(frame => frame.loopNodeId === id));
+  }
+
   /**
    * Redo the last undone action.
    * Restores the runner to the state that existed immediately before the most recent stepBack().
@@ -754,6 +761,9 @@ export class ProtocolRunner {
    *   3. render the host
    */
   setGraph(graph: ProtocolGraph): void {
+    // Deleting an option invalidates forward paths even when the redo snapshot
+    // points past the removed option. Already accepted output stays untouched.
+    if (this.graph && graph.nodes.size < this.graph.nodes.size) this.redoStack = [];
     this.graph = graph;
   }
 

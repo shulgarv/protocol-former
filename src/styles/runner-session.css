@@ -250,6 +250,15 @@
   min-width: 0;
 }
 
+.rp-question-edit .rp-remove-node {
+  text-overflow: ellipsis;
+}
+
+.rp-question-edit .rp-confirm-remove + span {
+  margin-inline-start: var(--size-4-1);
+  color: var(--text-error);
+}
+
 .rp-question-edit-field textarea {
   resize: vertical;
 }
@@ -768,8 +777,7 @@
 
 .rp-draft-heading input.rp-draft-title:not(:focus),
 .rp-draft-heading button.rp-draft-arrange:not(:hover),
-button.rp-draft-add-block:not(:hover),
-.rp-integrated-runner button.rp-manual-answer:not(:hover) {
+button.rp-draft-add-block:not(:hover) {
   border-color: transparent;
   box-shadow: none;
   background: transparent;
@@ -888,17 +896,28 @@ button.rp-draft-add-block {
 }
 
 .rp-integrated-runner .rp-runner-session-actions {
+  flex-flow: row wrap;
+  gap: var(--size-2-2);
   padding-top: 0;
   border-top: 0;
 }
 
+/* Pack different option kinds together, retaining DOM/numbering order. */
 .rp-integrated-runner .rp-runner-session-actions :is(.rp-option-list, .rp-answer-list, .rp-question-transition-list, .rp-snippet-branch-list, .rp-loop-picker-list) {
-  flex-flow: row wrap;
+  display: contents;
+}
+
+.rp-integrated-runner .rp-free-text-answer {
+  flex-basis: 100%;
 }
 
 .rp-integrated-runner .rp-runner-session-actions :is(.rp-answer-btn, .rp-question-transition-btn, .rp-snippet-branch-btn, .rp-loop-body-btn, .rp-loop-exit-btn) {
-  width: auto;
+  flex: 1 1 auto;
+  width: max-content;
+  min-width: 0;
   min-height: var(--input-height);
+  align-items: center;
+  padding-block: var(--size-2-2);
 }
 
 .rp-integrated-runner .rp-runner-session-footer {
@@ -907,27 +926,7 @@ button.rp-draft-add-block {
   background: transparent;
 }
 
-.rp-integrated-runner .rp-runner-session-footer-btn-row {
-  justify-content: flex-end;
-  flex-wrap: wrap;
-}
-
-.rp-integrated-runner .rp-runner-session-close-btn {
-  order: 1;
-}
-
-.rp-integrated-runner button.rp-manual-answer {
-  margin-inline-end: auto;
-  height: auto;
-  padding: var(--size-2-2);
-  color: var(--text-accent);
-  font-size: var(--font-ui-smaller);
-  white-space: normal;
-}
-
-.rp-integrated-runner:not(.rp-manual-active) .rp-manual-finish,
-.rp-integrated-runner.rp-manual-active .rp-manual-start,
-.rp-integrated-runner.rp-manual-active .rp-runner-footer-row,
+.rp-integrated-runner .rp-runner-session-footer:has(.rp-runner-key-hints.is-hidden),
 .rp-integrated-runner.rp-manual-active .rp-runner-session-actions,
 .rp-integrated-complete .rp-runner-session-content:empty {
   display: none;
@@ -968,7 +967,7 @@ button.rp-draft-add-block {
 
 .rp-runner-keys-key {
   width: 12em;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .rp-runner-keys-key kbd {
@@ -981,4 +980,45 @@ button.rp-draft-add-block {
 
 .rp-runner-keys-action {
   color: var(--text-normal);
+}
+
+.modal.rp-hotkeys {
+  width: min(760px, 90vw);
+}
+
+.rp-hotkeys .modal-content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-2);
+}
+
+.rp-hotkey-controls,
+.rp-hotkey-row {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-2);
+}
+
+.rp-hotkey-controls input,
+.rp-hotkey-row span {
+  flex: 1 1 40%;
+  min-width: 0;
+}
+
+.rp-hotkey-list {
+  max-height: 60vh;
+  overflow-y: auto;
+}
+
+.rp-hotkey-row {
+  flex-wrap: wrap;
+  padding: var(--size-4-2) var(--size-2-2);
+  border-bottom: 1px solid var(--background-modifier-border);
+  font-size: var(--font-ui-small);
+}
+
+.rp-hotkey-row kbd {
+  color: var(--text-muted);
+  white-space: normal;
+  overflow-wrap: anywhere;
 }

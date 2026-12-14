@@ -343,19 +343,76 @@ describe('RunnerSessionHost conclusion draft', () => {
     await (h.host as any).insertConclusionDraft();
   }
 
-  function integratedSession(raw = '{}') {
+  function integratedSession(raw = '{}', protocol = answerGraph()) {
     const home = makeEl();
     const surface = {
       afterRender: vi.fn(), answering: false, available: true,
       beginManual: vi.fn<(_confirm: () => void) => void>(), finishManual: vi.fn(),
     };
-    const h = harness(answerGraph(), raw, true, { integrated: {
+    const h = harness(protocol, raw, true, { integrated: {
       surface, draftParent: home as unknown as HTMLElement, revealDraft: async focus => focus(),
     } });
     const bound = bindEditor(h);
     const press = (code: string) => h.host.handleKeydown({ code, target: h.root, preventDefault() {} } as unknown as KeyboardEvent);
     return { h, home, surface, bound, press };
   }
+
+  function integratedPicker() {
+    return integratedSession('{}', graph([
+      { ...base, id: 'start', kind: 'start' },
+      { ...base, id: 'q', kind: 'question', questionText: 'First' },
+      { ...base, id: 'folder', kind: 'snippet', subfolderPath: 'Chest' },
+      { ...base, id: 'next', kind: 'question', questionText: 'Next' },
+      { ...base, id: 'done', kind: 'answer', answerText: 'Done' },
+    ], [
+      { id: 'start-q', fromNodeId: 'start', toNodeId: 'q' },
+      { id: 'select', fromNodeId: 'q', toNodeId: 'folder' },
+      { id: 'continue', fromNodeId: 'folder', toNodeId: 'next' },
+      { id: 'finish', fromNodeId: 'next', toNodeId: 'done' },
+    ]));
+  }
+
+  it.each([true, false])('opens the scoped picker in a modal and restores keyboard focus after insertion (fill=%s)', async fill => {
+    const { h, bound, press } = integratedPicker();
+    h.plugin.snippetService.load.mockResolvedValue(fill ? reportTemplate : { ...reportTemplate, template: 'Plain', placeholders: [] });
+    await h.host.mount(h.root as unknown as HTMLElement);
+    expect(press('Digit1')).toBe(true);
+    expect(h.host.hasOpenChildModal()).toBe(true);
+    expect(h.root.querySelector('.rp-stp-runner-session-host')).toBeNull();
+    expect(getPickerMockInstances()[0]!.options.rootPath).toBe('Snippets/Chest');
+    expect(press('KeyZ')).toBe(false);
+    const before = h.root.focusCount;
+    selectReport();
+    await flushMicrotasks(20);
+    if (fill) {
+      getFillModalInstances()[0]!.__resolve('Filled');
+      await flushMicrotasks(20);
+    }
+    expect(getPickerMockInstances()[0]!.unmounted).toBe(true);
+    expect(h.host.hasOpenChildModal()).toBe(false);
+    expect(h.root.focusCount).toBeGreaterThan(before);
+    expect(h.root.querySelector('.rp-question-text')!._text).toBe('Next');
+    expect(press('Digit1')).toBe(true);
+    await flushMicrotasks(20);
+    expect(bound.getText()).toBe(`ABCDEF\n${fill ? 'Filled' : 'Plain'}\nDone`);
+    h.host.dispose();
+  });
+
+  it('cancels the modal back to its question, ignoring a late selection', async () => {
+    const { h, bound, press } = integratedPicker();
+    const pending = deferred<typeof reportTemplate>();
+    h.plugin.snippetService.load.mockReturnValue(pending.promise);
+    await h.host.mount(h.root as unknown as HTMLElement);
+    press('Digit1');
+    selectReport();
+    h.host['snippetModal']!.close();
+    pending.resolve(reportTemplate);
+    await flushMicrotasks();
+    expect(h.root.querySelector('.rp-question-text')!._text).toBe('First');
+    expect(getFillModalInstances()).toHaveLength(0);
+    expect(bound.save).not.toHaveBeenCalled();
+    h.host.dispose();
+  });
 
   it('integrates a minimal question and separate block draft, inserting at the bound end, not the cursor', async () => {
     const { h, home, bound, press } = integratedSession(JSON.stringify({ conclusionDraftBlocks: [
@@ -364,6 +421,8 @@ describe('RunnerSessionHost conclusion draft', () => {
     await h.host.mount(h.root as unknown as HTMLElement);
     expect(h.root.querySelector('.rp-runner-draft')).toBeNull();
     expect(h.root.querySelector('.rp-runner-session-header')).toBeNull();
+    expect(h.root.querySelector('.rp-runner-session-footer-btn-row')).toBeNull();
+    expect(h.root.querySelector('.rp-runner-session-footer')!.querySelector('button')).toBeNull();
     expect(hintKeys(h.root)).toEqual([]);
     expect(h.host.hasUninsertedDraft()).toBe(false);
     const fields = home.querySelectorAll('.rp-runner-draft-input');

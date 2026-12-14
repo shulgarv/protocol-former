@@ -3,6 +3,7 @@ import { App, Notice, TFile, type EventRef } from 'obsidian';
 import type RadiProtocolPlugin from '../main';
 import type { OpenRunnerSessionOptions } from '../main';
 import type { InlineRunnerLayout } from '../settings';
+import type { RunnerShortcut } from '../runner/shortcuts';
 import { InlineRunnerLayoutManager } from './inline-runner-layout';
 import { RunnerSessionHost } from './runner-session-host';
 import { isConfirmChord, isTextEntryTarget } from '../runner/keymap';
@@ -70,6 +71,16 @@ export class InlineRunnerModal {
     this.isHidden = false;
   }
 
+  ownsFocus(): boolean {
+    return !!this.containerEl?.contains(this.containerEl.ownerDocument.activeElement);
+  }
+
+  checkRunnerCommand(kind: RunnerShortcut, checking: boolean): boolean {
+    return !this.isHidden && !!this.sessionHost?.checkCommand(kind, checking);
+  }
+
+  refreshShortcuts(): void { this.sessionHost?.renderShortcuts(); }
+
   updateDraftScale(value: number): void {
     this.sessionHost?.updateDraftScale(value);
   }
@@ -95,6 +106,7 @@ export class InlineRunnerModal {
       isRunnerDraftEnabled: () => this.plugin.settings.enableRunnerDraft !== false,
       getRunnerDraftScale: () => this.plugin.settings.runnerDraftScale,
       keyHintsVisibleByDefault: this.plugin.settings.showRunnerKeyHints !== false,
+      getShortcuts: () => this.plugin.settings.runnerShortcuts,
       withTargetNoteLock: (path, operation) =>
         this.plugin['insertMutex'].runExclusive(path, operation),
       t,
@@ -261,7 +273,7 @@ export class InlineRunnerModal {
     // runs the uninserted-draft confirmation). The shell keeps a close fallback
     // for the window where the host is gone but the container still listens.
     if (this.sessionHost?.handleKeydown(event) === true) return;
-    if (event.key === 'Escape') {
+    if (event.key === 'Escape' && !this.sessionHost?.isMounted?.()) {
       event.preventDefault();
       this.close();
     }

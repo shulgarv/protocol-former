@@ -40,6 +40,27 @@ function transfer() {
 }
 
 describe('RunnerConclusionDraft', () => {
+  it('moves between lines and blocks without changing the preset or stealing ordinary arrows', () => {
+    const s = setup();
+    s.draft.setPresetBlocks([{ title: 'Result', items: ['One', 'Two'] }, { title: 'Next', items: ['Three'] }]);
+    const sections = s.container.querySelector('.rp-draft-sections')!;
+    const [one, two, three] = s.container.querySelectorAll('.rp-runner-draft-line');
+    const move = (target: MockEl, code: string, shiftKey = false, altKey = true) => {
+      const preventDefault = vi.fn();
+      sections.dispatchEvent({ type: 'keydown', target, code, shiftKey, altKey, preventDefault, stopPropagation: vi.fn() } as MockEvent);
+      return preventDefault;
+    };
+    expect(move(s.find('input'), 'ArrowUp', false, false)).not.toHaveBeenCalled();
+    expect(move(s.find('input'), 'ArrowUp')).toHaveBeenCalledOnce();
+    expect(two!.focusCount).toBe(1);
+    move(two!, 'ArrowDown', true);
+    expect(three!.focusCount).toBe(1);
+    move(three!, 'ArrowUp', true);
+    expect(one!.focusCount).toBe(1);
+    expect(s.draft.hasUninsertedText()).toBe(false);
+    s.draft.destroy();
+  });
+
   it('uses one theme-based control height and centers the insert button', () => {
     const css = readFileSync(new URL('../../styles/runner-session.css', import.meta.url), 'utf8');
     expect(css).toMatch(/--rp-runner-draft-control-height:[^;]*var\(--input-height,\s*30px\)[^;]*var\(--rp-draft-scale,\s*1\)/);

@@ -6,6 +6,7 @@ import { appendEdgeIdToOptionOrder, createEditorNode, edgeUid } from './node-cre
 
 export interface QuestionEdit {
   questionText: string;
+  removeId?: string;
   option?: (
     | { kind: 'answer'; answerText: string; freeText: boolean }
     | { kind: 'snippet'; target: 'file' | 'folder'; relativePath: string }
@@ -46,7 +47,16 @@ function placeOption(doc: ProtocolDocumentV1, source: ProtocolNodeRecord, option
   }
 }
 
-/** Only rename the current question and append branches. Never replace or delete history targets. */
+/** Only direct, unshared children may be removed. Never prune a subtree implicitly. */
+export function removableNodes(graph: ProtocolGraph, question: QuestionNode) {
+  const incoming = new Map<string, number>();
+  for (const edge of graph.edges) incoming.set(edge.toNodeId, (incoming.get(edge.toNodeId) ?? 0) + 1);
+  return orderedOutgoingEdges(graph, question.id).flatMap(edge => {
+    const node = graph.nodes.get(edge.toNodeId);
+    return node && node.id !== question.id && node.kind !== 'start' && incoming.get(node.id) === 1 ? [node] : [];
+  });
+}
+
 export function applyQuestionEdit(
   doc: ProtocolDocumentV1, graph: ProtocolGraph, question: QuestionNode, edit: QuestionEdit,
 ): ProtocolDocumentV1 {
@@ -57,6 +67,18 @@ export function applyQuestionEdit(
     ...n, text: questionText, fields: { ...n.fields, questionText },
   });
   const updated = { ...doc, nodes, updatedAt: new Date().toISOString() };
+  const removeId = edit.removeId;
+  if (removeId !== undefined) {
+    if (option || !removableNodes(graph, question).some(node => node.id === removeId)) throw new Error('Invalid deletion');
+    const removed = new Set(doc.edges.filter(e => e.toNodeId === removeId || e.fromNodeId === removeId).map(e => e.id));
+    updated.edges = doc.edges.filter(edge => !removed.has(edge.id));
+    updated.nodes = nodes.filter(node => node.id !== removeId).map(node => {
+      const order = node.fields['optionOrder'];
+      if (node.id !== question.id || !Array.isArray(order)) return node;
+      return { ...node, fields: { ...node.fields, optionOrder: order.filter(id => !removed.has(id)) } };
+    });
+    return updated;
+  }
   if (option === undefined) return updated;
   if (option.nextId !== null && !questionContinuations(graph, question).includes(option.nextId)) {
     throw new Error('Invalid continuation');

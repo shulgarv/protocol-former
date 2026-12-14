@@ -13,7 +13,8 @@ type AwaitingSnippetPickState = Extract<RunnerState, { status: 'awaiting-snippet
 
 type SnippetPickerHostClass =
   | typeof CSS_CLASS.STP_RUNNER_SESSION_HOST
-  | typeof CSS_CLASS.STP_INLINE_HOST;
+  | typeof CSS_CLASS.STP_INLINE_HOST
+  | 'rp-insert-snippet-picker-host';
 
 /** Host-supplied copy for async errors surfaced by the picker. */
 interface SnippetPickerCopy {
@@ -69,6 +70,8 @@ export function renderSnippetPicker(
     questionZone.createEl('p', { cls: CSS_CLASS.EMPTY_STATE_BODY, text: message });
   });
 
+  const modal = hostClass === 'rp-insert-snippet-picker-host';
+  let selection = 0;
   const picker = new SnippetTreePicker({
     app,
     snippetService,
@@ -78,8 +81,12 @@ export function renderSnippetPicker(
     // Keyboard-first runner picker: the caret starts in the search field so the
     // radiologist can type to filter / arrow through snippets right away.
     autoFocusSearch: true,
+    hideSearchResultPath: modal,
+    t: options.t,
     onSelect: (result) => {
       if (!isCurrent()) return;
+      // The modal stays open on load failure; only its latest selection can win.
+      const attempt = modal ? ++selection : selection;
       void (async () => {
         const absPath = result.relativePath === ''
           ? nodeRootAbs
@@ -88,10 +95,10 @@ export function renderSnippetPicker(
         try {
           snippet = await snippetService.load(absPath);
         } catch {
-          if (isCurrent()) presentAsyncError((options.t ?? defaultT)('inlineRunner.snippetLoadFailed'));
+          if (attempt === selection && isCurrent()) presentAsyncError((options.t ?? defaultT)('inlineRunner.snippetLoadFailed'));
           return;
         }
-        if (!isCurrent()) return;
+        if (attempt !== selection || !isCurrent()) return;
         if (snippet === null) {
           presentAsyncError(copy.notFound(result.relativePath));
           return;
@@ -100,9 +107,11 @@ export function renderSnippetPicker(
       })();
     },
   });
-  void picker.mount();
+  void picker.mount().catch(() => {
+    if (isCurrent()) presentAsyncError((options.t ?? defaultT)('inlineRunner.snippetLoadFailed'));
+  });
 
-  renderRunnerFooter(questionZone, options, {
+  if (!modal) renderRunnerFooter(questionZone, options, {
     showBack: state.canStepBack,
     onBack: options.onBack,
     showRedo: state.canRedo,
