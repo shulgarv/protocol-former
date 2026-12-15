@@ -287,7 +287,8 @@ vi.mock('obsidian', () => {
 });
 
 // Import after the mock is installed.
-import { SnippetFillInModal } from '../../views/snippet-fill-in-modal';
+import { SnippetFillForm, SnippetFillInModal } from '../../views/snippet-fill-in-modal';
+import { defaultT } from '../../i18n';
 import { parseMarkdownTemplate, serializeMarkdownTemplate } from '../../snippets/md-template';
 import type { MdTemplateSnippet } from '../../snippets/snippet-model';
 
@@ -306,6 +307,26 @@ function makeSnippet(
     validationError: null,
   };
 }
+
+it('rehearses an unsaved snippet with no insertion action or preselected answer, and resets cleanly', () => {
+  const snippet = makeSnippet([{ id: 'f', label: 'Side', type: 'choice', options: ['Left', 'Right'] }]);
+  const root = makeEl();
+  const mount = () => {
+    const form = new SnippetFillForm(root as unknown as HTMLElement, snippet, defaultT);
+    form.mount(null);
+    return form;
+  };
+  const form = mount();
+  expect(root.querySelectorAll('.rp-snippet-modal-btn-row')).toHaveLength(0);
+  expect(root.querySelectorAll('.rp-snippet-preview-placeholder')).toHaveLength(1);
+  root.querySelectorAll('.rp-snippet-fill-option-row')[1]!.dispatchEvent({ type: 'click' });
+  expect(root.querySelectorAll('.rp-snippet-preview-value')[0]!._text).toBe('Right');
+  form.destroy();
+  const reset = mount();
+  expect(root.querySelectorAll('.rp-snippet-preview-value')).toHaveLength(0);
+  expect(snippet.template).toBe('R: {{f}}');
+  reset.destroy();
+});
 
 function findConfirmButton(root: MockEl): MockEl {
   const buttons = root.querySelectorAll('button');

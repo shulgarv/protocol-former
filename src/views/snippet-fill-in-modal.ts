@@ -45,20 +45,50 @@ function isInside(root: HTMLElement, target: EventTarget | null): boolean {
  * snippet and resolves its promise. The caller decides what to do with the result.
  */
 export class SnippetFillInModal extends Modal {
-  private readonly snippet: MdTemplateSnippet;
-  private readonly segments: MdTemplateSegment[];
+  private form?: SnippetFillForm;
   private resolve!: (value: string | null) => void;
   /** Double-resolve guard (T-5-11, RESEARCH.md Pitfall 3) */
   private resolved = false;
   /** Awaitable promise resolved on Confirm or null on Cancel/Escape */
   readonly result: Promise<string | null>;
 
+  constructor(app: App, private readonly snippet: MdTemplateSnippet, private readonly t: Translator = defaultT) {
+    super(app);
+    this.result = new Promise<string | null>(res => { this.resolve = res; });
+  }
+
+  onOpen(): void {
+    this.titleEl.setText(this.snippet.name);
+    if (this.modalEl?.addClass) this.modalEl.addClass('rp-snippet-fill-modal');
+    if (this.containerEl?.addClass) this.containerEl.addClass('rp-snippet-fill-modal-backdrop');
+    this.form = new SnippetFillForm(this.contentEl, this.snippet, this.t, value => {
+      this.safeResolve(value);
+      this.close();
+    });
+    this.form.mount(this.modalEl?.querySelector?.<HTMLElement>('.modal-close-button') ?? null);
+  }
+
+  onClose(): void {
+    this.form?.destroy();
+    this.safeResolve(null);
+  }
+
+  private safeResolve(value: string | null): void {
+    if (this.resolved) return;
+    this.resolved = true;
+    this.resolve(value);
+  }
+}
+
+/** Without a submit callback this is a disposable, read-only rehearsal of insertion. */
+export class SnippetFillForm {
+  private readonly segments: MdTemplateSegment[];
+  private destroyed = false;
   /** One entry per declared placeholder, including blanks. */
   private readonly values = new Map<string, string>();
 
   /** Live preview container reference for updatePreview() calls */
   private previewEl: HTMLDivElement | null = null;
-  private readonly t: Translator;
   /** Monotonic seed for label↔field id pairs (accessible naming without
    *  `aria-label`, which Obsidian turns into a hover tooltip). */
   private fieldIdSeed = 0;
@@ -97,7 +127,7 @@ export class SnippetFillInModal extends Modal {
       return;
     }
     const shiftEnter = event.key === 'Enter' && event.shiftKey;
-    if (!shiftEnter && !isConfirmChord(event)) return;
+    if (!this.submit || (!shiftEnter && !isConfirmChord(event))) return;
     event.preventDefault();
     this.confirm();
   };
@@ -122,39 +152,18 @@ export class SnippetFillInModal extends Modal {
     target.focus();
   }
 
-  constructor(app: App, snippet: MdTemplateSnippet, t?: Translator) {
-    super(app);
-    this.snippet = snippet;
+  constructor(
+    private readonly contentEl: HTMLElement,
+    private readonly snippet: MdTemplateSnippet,
+    private readonly t: Translator,
+    private readonly submit?: (value: string | null) => void,
+  ) {
     this.segments = Array.from(tokenizeMdTemplate(snippet.template));
-    this.t = t ?? defaultT;
-    this.result = new Promise<string | null>(res => {
-      this.resolve = res;
-    });
   }
 
-  onOpen(): void {
-    this.titleEl.setText(this.snippet.name);
+  mount(previous: HTMLElement | null): void {
     this.contentEl.addClass('rp-snippet-modal');
-
-    // D-07: wide Obsidian modal (same pattern as snippet-editor-modal)
-    const modalEl = (this as unknown as {
-      modalEl?: {
-        addClass?: (cls: string) => void;
-        querySelector?: (selector: string) => Element | null;
-      };
-    }).modalEl;
-    if (typeof modalEl?.addClass === 'function') {
-      modalEl.addClass('rp-snippet-fill-modal');
-    }
-    this.modalCloseEl = (modalEl?.querySelector?.('.modal-close-button') as HTMLElement | null) ?? null;
-
-    // Darken the entire workspace behind the modal (.modal-bg lives inside
-    // containerEl) so attention stays on placeholder filling. containerEl is
-    // torn down with the modal — no explicit cleanup needed.
-    const containerEl = this.containerEl as HTMLElement | undefined;
-    if (containerEl && typeof containerEl.addClass === 'function') {
-      containerEl.addClass('rp-snippet-fill-modal-backdrop');
-    }
+    this.modalCloseEl = previous;
 
     this.values.clear();
     for (const p of this.snippet.placeholders) {
@@ -174,7 +183,7 @@ export class SnippetFillInModal extends Modal {
     this.renderPreview();
 
     // Button row — [Confirm] is last tab stop (D-12)
-    this.renderButtonRow();
+    if (this.submit) this.renderButtonRow();
 
     // Start in the first placeholder instead of the modal container: the
     // preview is a non-interactive div, so without this the first key a user
@@ -185,22 +194,10 @@ export class SnippetFillInModal extends Modal {
     this.contentEl.addEventListener('keydown', this.onContentKeydown);
   }
 
-  onClose(): void {
+  destroy(): void {
+    this.destroyed = true;
     this.contentEl.removeEventListener('keydown', this.onContentKeydown);
-    // Escape key or external close — resolve with null if not already resolved (T-5-11)
-    this.safeResolve(null);
     this.contentEl.empty();
-  }
-
-  /**
-   * Resolve the result promise at most once (T-5-11).
-   * Guards against null overwriting a prior Confirm resolution.
-   */
-  private safeResolve(value: string | null): void {
-    if (!this.resolved) {
-      this.resolved = true;
-      this.resolve(value);
-    }
   }
 
   /**
@@ -215,8 +212,7 @@ export class SnippetFillInModal extends Modal {
     if (first === null) return;
     first.focus();
     globalThis.setTimeout(() => {
-      if (this.resolved) return;
-      this.firstFieldEl?.focus();
+      if (!this.destroyed) this.firstFieldEl?.focus();
     }, 0);
   }
 
@@ -539,8 +535,7 @@ export class SnippetFillInModal extends Modal {
    */
   private confirm(): void {
     const rendered = renderMdTemplateSnippet(this.segments, this.values);
-    this.safeResolve(rendered);
-    this.close();
+    this.submit?.(rendered);
   }
 
   /** Render the Cancel / Confirm button row. Confirm is the last tab stop (D-12). */
@@ -551,8 +546,7 @@ export class SnippetFillInModal extends Modal {
     cancelBtn.textContent = this.t('snippetEditor.cancel');
     this.cancelBtnEl = cancelBtn;
     cancelBtn.addEventListener('click', () => {
-      this.safeResolve(null);
-      this.close();
+      this.submit?.(null);
     });
 
     const confirmBtn = row.createEl('button', { cls: 'mod-cta' });

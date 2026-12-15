@@ -1,514 +1,291 @@
-// views/snippet-chip-editor.ts
-// Phase 33 (MODAL-06): Reusable placeholder chip editor extracted from legacy
-// SnippetManagerView. This module owns ZERO plugin/view state — the caller
-// passes a Markdown template draft, which is mutated in place, and an onChange
-// callback invoked after every user-visible mutation so the consumer can
-// track `hasUnsavedChanges` for the modal guard (MODAL-08).
-//
-// Transformation contract (per 33-PATTERNS.md):
-//   - No plugin or app references (pure DOM + draft mutation)
-//   - No `registerDomEvent` — bare `addEventListener` tracked in a listeners
-//     array so destroy() can detach everything and empty the container.
-//   - No path derivation — the modal save handler (Plan 03) owns path logic.
-//   - insertAtCursor and PH_COLOR are module-local helpers (not exported).
-
+import { setIcon } from 'obsidian';
+import { EditorState, StateField } from '@codemirror/state';
+import { Decoration, type DecorationSet, EditorView, keymap, placeholder, WidgetType } from '@codemirror/view';
+import { historyKeymap, redo, redoDepth, standardKeymap, undo, undoDepth } from '@codemirror/commands';
 import type { MdTemplateSnippet, SnippetPlaceholder } from '../snippets/snippet-model';
-import { tokenizeMdTemplate } from '../snippets/snippet-model';
-import { defaultT, type Translator } from '../i18n';
-
-// --- Module-local helpers (copied verbatim from legacy snippet-manager-view.ts) ---
-
-function insertAtCursor(textarea: HTMLTextAreaElement, text: string): void {
-  const start = textarea.selectionStart ?? textarea.value.length;
-  const end = textarea.selectionEnd ?? start;
-  textarea.value = textarea.value.substring(0, start) + text + textarea.value.substring(end);
-  textarea.selectionStart = start + text.length;
-  textarea.selectionEnd = start + text.length;
-  textarea.dispatchEvent(new Event('input'));
-}
-
-// Phase 27 D-02 / Phase 52 D-01: fixed colour bar per placeholder type (narrowed to 2)
-const PH_COLOR: Record<SnippetPlaceholder['type'], string> = {
-  'free-text':    'var(--color-cyan)',
-  'choice':       'var(--color-orange)',
-};
-
-// --- Public surface ---------------------------------------------------------
+import type { Translator } from '../i18n';
+import { SnippetFillForm } from './snippet-fill-in-modal';
+import {
+  authoringHistory, choiceLines, definitions, fieldCaption, fieldSelection, fieldTransaction,
+  readTemplate, type FieldRange,
+} from './snippet-authoring';
 
 export interface ChipEditorHandle {
-  /** Detach event listeners and clear the container. Called on modal close. */
   destroy(): void;
+  dismiss(): boolean;
+  canSave(): boolean;
 }
 
-interface MountChipEditorOptions {
-  /**
-   * Phase 33 gap-fix: when mounted inside SnippetEditorModal the modal owns
-   * the Name field. Set true to skip the chip editor's own Name section so
-   * there's no duplicated input.
-   */
-  skipName?: boolean;
-  /**
-   * Phase 84 (I18N-02): translator used for any user-facing copy emitted by
-   * the chip editor (currently the choice-placeholder separator label).
-   * Optional so existing standalone callers keep working with English.
-   */
-  t?: Translator;
+type Kind = SnippetPlaceholder['type'];
+
+class FieldWidget extends WidgetType {
+  constructor(private range: FieldRange, private open: (range: FieldRange) => void) { super(); }
+
+  eq(other: FieldWidget): boolean {
+    return this.range.from === other.range.from && this.range.to === other.range.to
+      && this.range.field === other.range.field;
+  }
+
+  toDOM(view: EditorView): HTMLElement {
+    const field = this.range.field!;
+    const chip = view.dom.ownerDocument.createElement('button');
+    chip.type = 'button';
+    chip.className = 'rp-inline-field';
+    chip.dataset.kind = field.type;
+    chip.setAttribute('aria-label', field.label);
+    chip.createSpan({ text: fieldCaption(field) });
+    setIcon(chip.createSpan(), field.type === 'choice' ? 'chevron-down' : 'pencil');
+    chip.addEventListener('mousedown', event => event.preventDefault());
+    chip.addEventListener('click', () => this.open(this.range));
+    return chip;
+  }
 }
 
-type ListenerTuple = {
-  el: EventTarget;
-  type: string;
-  handler: EventListenerOrEventListenerObject;
-};
-
-/**
- * Phase 33 (MODAL-06): Reusable placeholder chip editor.
- *
- * The caller owns the `draft` — this helper mutates it in-place as the user
- * edits, and calls `onChange()` after every mutation so the caller can track
- * `hasUnsavedChanges`.
- *
- * The container is emptied on mount; the returned handle's `destroy()`
- * removes all listeners and empties the container again.
- */
-type EditableTemplateSnippet = MdTemplateSnippet;
-
+/** CodeMirror owns selection, composition, clipboard and undo. Only the saved
+ * Markdown sees the underlying tokens; each occurrence is one atomic widget. */
 export function mountChipEditor(
-  container: HTMLElement,
-  draft: EditableTemplateSnippet,
-  onChange: () => void,
-  options: MountChipEditorOptions = {},
+  container: HTMLElement, draft: MdTemplateSnippet, onChange: () => void,
+  { root, t }: { root: HTMLElement; t: Translator },
 ): ChipEditorHandle {
-  container.empty();
-  const listeners: ListenerTuple[] = [];
-  const skipName = options.skipName === true;
-  const t: Translator = options.t ?? defaultT;
+  const win = root.ownerDocument.defaultView!;
+  const paper = container.createDiv({ cls: 'rp-template-paper' });
+  const toolbar = container.createDiv({ cls: 'rp-template-tools' });
+  const warning = container.createDiv({ cls: 'rp-template-warning', attr: { role: 'alert' } });
+  let popup: HTMLElement | null = null;
+  let editing = false;
+  let rehearsal: SnippetFillForm | null = null;
+  let frame = 0;
+  let valid = true;
 
-  // Local helper: track listeners for destroy()
-  const on = <K extends keyof HTMLElementEventMap>(
-    el: HTMLElement,
-    type: K,
-    handler: (ev: HTMLElementEventMap[K]) => void,
-  ): void => {
-    el.addEventListener(type, handler as EventListener);
-    listeners.push({ el, type, handler: handler as EventListener });
-  };
-  const onRaw = (el: EventTarget, type: string, handler: EventListener): void => {
-    el.addEventListener(type, handler);
-    listeners.push({ el, type, handler });
-  };
-
-  // --- Name section ---
-  // Phase 33 gap-fix: skipped when mounted inside SnippetEditorModal (the modal
-  // owns the Name field). Standalone callers still get the Name input.
-  if (!skipName) {
-    const nameSection = container.createDiv({ cls: 'rp-snippet-form-section rp-stack' });
-    const nameLabel = nameSection.createEl('label');
-    nameLabel.textContent = t('snippetEditor.name');
-    nameLabel.htmlFor = 'rp-snippet-name-input';
-    const nameInput = nameSection.createEl('input', { type: 'text' });
-    nameInput.id = 'rp-snippet-name-input';
-    nameInput.value = draft.name;
-    nameInput.placeholder = t('snippetEditor.namePlaceholder');
-    on(nameInput, 'input', () => {
-      draft.name = nameInput.value;
-      onChange();
-    });
+  function button(parent: HTMLElement, label: string, icon: string, action: () => void, iconOnly = false) {
+    const btn = parent.createEl('button', { type: 'button', cls: 'clickable-icon' });
+    setIcon(btn.createSpan(), icon);
+    if (iconOnly) btn.setAttribute('aria-label', label);
+    else btn.createSpan({ text: label });
+    btn.addEventListener('click', action);
+    return btn;
   }
 
-  // --- Template section ---
-  const templateSection = container.createDiv({ cls: 'rp-snippet-form-section rp-stack' });
-  const templateLabel = templateSection.createEl('label');
-  templateLabel.textContent = t('snippetEditor.template');
-  templateLabel.htmlFor = 'rp-snippet-template-input';
-  const templateArea = templateSection.createEl('textarea');
-  templateArea.id = 'rp-snippet-template-input';
-  templateArea.value = draft.template;
-  templateArea.placeholder = t('snippetEditor.templatePlaceholder');
-  on(templateArea, 'input', () => {
-    draft.template = templateArea.value;
-    refreshOrphanBadges(draft, placeholderList, t);
-    onChange();
+  const add = button(toolbar, t('snippetEditor.addPlaceholder'), 'plus', () => showTools(true));
+  const back = button(toolbar, t('snippetEditor.undo'), 'undo-2', () => { undo(view); view.focus(); }, true);
+  const forward = button(toolbar, t('snippetEditor.redo'), 'redo-2', () => { redo(view); view.focus(); }, true);
+  const hint = toolbar.createSpan({ cls: 'rp-field-hint', text: t('snippetEditor.hint') });
+  const preview = button(toolbar, t('snippetEditor.preview'), 'eye', showPreview);
+
+  function buildWidgets(state: EditorState) {
+    return Decoration.set(readTemplate(state).ranges.filter(range => range.field).map(range =>
+      Decoration.replace({ widget: new FieldWidget(range, editField) }).range(range.from, range.to)));
+  }
+  const widgets = StateField.define<DecorationSet>({
+    create: buildWidgets,
+    update: (previous, tr) => tr.docChanged || tr.startState.field(definitions) !== tr.state.field(definitions)
+      ? buildWidgets(tr.state) : previous,
+    provide: field => [EditorView.decorations.from(field), EditorView.atomicRanges.of(v => v.state.field(field))],
   });
+  const view = new EditorView({
+    parent: paper,
+    state: EditorState.create({
+      doc: draft.template,
+      extensions: [
+        authoringHistory(draft.placeholders), widgets,
+        EditorView.lineWrapping, placeholder(t('snippetEditor.templatePlaceholder')),
+        EditorView.contentAttributes.of({ 'aria-label': t('snippetEditor.template'), spellcheck: 'false' }),
+        EditorState.readOnly.of(!!draft.validationError), EditorView.editable.of(!draft.validationError),
+        keymap.of([{ key: 'Mod-z', run: undo, shift: redo, preventDefault: true }, ...historyKeymap, ...standardKeymap]),
+        EditorView.updateListener.of(update => {
+          const changed = update.docChanged || update.startState.field(definitions) !== update.state.field(definitions);
+          if (changed) {
+            sync(update.state);
+            onChange();
+          }
+          if (changed || update.selectionSet) {
+            win.cancelAnimationFrame(frame);
+            frame = win.requestAnimationFrame(() => showTools(false));
+          }
+        }),
+      ],
+    }),
+  });
+  sync(view.state);
 
-  // --- [+ add placeholder] button and inline mini-form (D-04) ---
-  const addPlaceholderBtn = templateSection.createEl('button', { text: t('snippetEditor.addPlaceholder') });
-  addPlaceholderBtn.setAttribute('type', 'button');
-  const addPlaceholderForm = templateSection.createDiv({ cls: 'rp-add-placeholder-form' });
-  addPlaceholderForm.toggleClass('rp-chip-form-hidden', true);
-
-  const miniLabelEl = addPlaceholderForm.createEl('label');
-  miniLabelEl.textContent = t('snippetEditor.placeholderLabel');
-  miniLabelEl.htmlFor = 'rp-add-ph-label';
-  const miniLabelInput = addPlaceholderForm.createEl('input', { type: 'text' });
-  miniLabelInput.id = 'rp-add-ph-label';
-  miniLabelInput.placeholder = t('snippetEditor.placeholderLabelPlaceholder');
-
-  const miniTypeLabel = addPlaceholderForm.createEl('label');
-  miniTypeLabel.textContent = t('snippetEditor.type');
-  miniTypeLabel.htmlFor = 'rp-add-ph-type';
-  const miniTypeSelect = addPlaceholderForm.createEl('select');
-  miniTypeSelect.id = 'rp-add-ph-type';
-  const phTypes: Array<{ value: SnippetPlaceholder['type']; label: string }> = [
-    { value: 'free-text', label: t('snippetEditor.placeholderTypeFreeText') },
-    { value: 'choice', label: t('snippetEditor.placeholderTypeChoice') },
-  ];
-  for (const { value, label } of phTypes) {
-    const opt = miniTypeSelect.createEl('option', { text: label });
-    opt.value = value;
+  function sync(state: EditorState) {
+    const { template, ranges, placeholders } = readTemplate(state);
+    draft.template = template;
+    draft.placeholders = placeholders;
+    valid = !draft.validationError && !ranges.some(range => !range.field);
+    warning.setText(valid || draft.validationError ? '' : t('snippetEditor.orphanBadge'));
+    hint.hidden = placeholders.length > 0 || !template.trim();
+    back.disabled = undoDepth(state) === 0;
+    forward.disabled = redoDepth(state) === 0;
+    preview.disabled = !valid;
   }
 
-  const miniChoiceSection = addPlaceholderForm.createDiv({ cls: 'rp-snippet-form-section rp-stack rp-add-choice-options' });
-  miniChoiceSection.toggleClass('rp-chip-form-hidden', true);
-  miniChoiceSection.createEl('label', { text: t('snippetEditor.optionsLabel') });
-  const miniChoiceList = miniChoiceSection.createDiv({ cls: 'rp-option-list' });
-  let miniChoiceOptions: string[] = [];
-
-  const renderMiniChoiceOptions = (): void => {
-    miniChoiceList.empty();
-    miniChoiceOptions.forEach((opt, oi) => {
-      const optRow = miniChoiceList.createDiv({ cls: 'rp-option-row' });
-      const optLabel = optRow.createEl('label', { cls: 'rp-chip-option-label-hidden' });
-      optLabel.htmlFor = `rp-add-opt-${oi}`;
-      optLabel.textContent = t('snippetEditor.optionNumber', { n: String(oi + 1) });
-      const optInput = optRow.createEl('input', { type: 'text' });
-      optInput.id = `rp-add-opt-${oi}`;
-      optInput.value = opt;
-      optInput.placeholder = t('snippetEditor.optionNumber', { n: String(oi + 1) });
-      on(optInput, 'input', () => {
-        miniChoiceOptions[oi] = optInput.value;
-      });
-      const removeOptBtn = optRow.createEl('button', { text: '×' });
-      removeOptBtn.setAttribute('type', 'button');
-      removeOptBtn.setAttribute('aria-label', t('snippetEditor.removeOptionAria', { label: opt || t('snippetEditor.optionNumber', { n: String(oi + 1) }) }));
-      on(removeOptBtn, 'click', () => {
-        miniChoiceOptions.splice(oi, 1);
-        renderMiniChoiceOptions();
-      });
-    });
-  };
-
-  const miniAddOptionBtn = miniChoiceSection.createEl('button', { text: t('snippetEditor.addOptionBtn') });
-  miniAddOptionBtn.setAttribute('type', 'button');
-  on(miniAddOptionBtn, 'click', () => {
-    miniChoiceOptions.push('');
-    renderMiniChoiceOptions();
-    const inputs = miniChoiceList.querySelectorAll('input');
-    (inputs[inputs.length - 1] as HTMLInputElement | undefined)?.focus();
-  });
-
-  const syncMiniChoiceVisibility = (): void => {
-    miniChoiceSection.toggleClass('rp-chip-form-hidden', miniTypeSelect.value !== 'choice');
-  };
-  on(miniTypeSelect, 'change', () => {
-    if (miniTypeSelect.value === 'choice' && miniChoiceOptions.length === 0) {
-      miniChoiceOptions.push('');
-      renderMiniChoiceOptions();
-    }
-    syncMiniChoiceVisibility();
-  });
-
-  const miniActionRow = addPlaceholderForm.createDiv({ cls: 'rp-chip-row-flex' });
-
-  const miniAddBtn = miniActionRow.createEl('button', { text: t('snippetEditor.addOption') });
-  miniAddBtn.addClass('mod-cta');
-  miniAddBtn.setAttribute('type', 'button');
-  const miniCancelBtn = miniActionRow.createEl('button', { text: t('snippetEditor.cancel') });
-  miniCancelBtn.setAttribute('type', 'button');
-
-  // Placeholder list (built/rebuilt below)
-  const placeholderSection = container.createDiv({ cls: 'rp-snippet-form-section rp-stack' });
-  const placeholderHeading = placeholderSection.createEl('label');
-  placeholderHeading.textContent = t('snippetEditor.placeholders');
-  const placeholderList = placeholderSection.createDiv({ cls: 'rp-placeholder-list' });
-
-  // Wire [+ add placeholder] button: show mini-form
-  on(addPlaceholderBtn, 'click', () => {
-    addPlaceholderForm.toggleClass('rp-chip-form-hidden', false);
-    miniLabelInput.value = '';
-    miniTypeSelect.value = 'free-text';
-    miniChoiceOptions = [];
-    renderMiniChoiceOptions();
-    syncMiniChoiceVisibility();
-    miniLabelInput.focus();
-  });
-
-  // Wire [Add] in mini-form
-  on(miniAddBtn, 'click', () => {
-    const rawLabel = miniLabelInput.value.trim();
-    if (!rawLabel) { miniLabelInput.focus(); return; }
-    // Inline slugify to avoid importing slugifyLabel — keeps module lean and
-    // matches the legacy behaviour (the same regex used by snippet-model).
-    const slug = rawLabel
-      .toLowerCase()
-      .trim()
-      .replace(/[^\p{L}\p{N}]+/gu, '-')
-      .replace(/^-+|-+$/g, '');
-    if (!slug) { miniLabelInput.focus(); return; }
-
-    const phType = miniTypeSelect.value as SnippetPlaceholder['type'];
-    const newPh: SnippetPlaceholder = {
-      id: slug,
-      label: rawLabel,
-      type: phType,
-      ...(phType === 'choice' ? { options: miniChoiceOptions.slice() } : {}),
-    };
-
-    draft.placeholders.push(newPh);
-    insertAtCursor(templateArea, `{{${slug}}}`);
-    draft.template = templateArea.value;
-
-    addPlaceholderForm.toggleClass('rp-chip-form-hidden', true);
-    renderPlaceholderList();
-    onChange();
-  });
-
-  // Wire [Cancel] in mini-form
-  on(miniCancelBtn, 'click', () => {
-    addPlaceholderForm.toggleClass('rp-chip-form-hidden', true);
-  });
-
-  // --- Placeholder list rendering ------------------------------------------
-  //
-  // These are closures (not methods) so destroy() can sever them cleanly.
-  // Chip-level listeners are added via onRaw() so they land in the
-  // tracked-listeners array just like top-level ones.
-
-  function renderPlaceholderList(): void {
-    placeholderList.empty();
-    for (let i = 0; i < draft.placeholders.length; i++) {
-      const ph = draft.placeholders[i];
-      if (!ph) continue;
-      renderPlaceholderChip(ph, i);
-    }
-    refreshOrphanBadges(draft, placeholderList, t);
-  }
-
-  function renderPlaceholderChip(ph: SnippetPlaceholder, index: number): void {
-    const chip = placeholderList.createDiv({ cls: 'rp-placeholder-chip' });
-    chip.style.borderLeftColor = PH_COLOR[ph.type] ?? 'transparent';
-    chip.setAttribute('draggable', 'true');
-
-    const handle = chip.createSpan({ cls: 'rp-placeholder-chip-handle' });
-    handle.textContent = '⠿'; // Non-translatable drag-handle symbol
-    handle.setAttribute('aria-label', t('snippetEditor.dragReorderAria', { label: ph.label }));
-
-    const labelSpan = chip.createSpan({ cls: 'rp-placeholder-chip-label' });
-    labelSpan.textContent = ph.label; // User-authored content, not a UI string
-
-    const badge = chip.createSpan({ cls: 'rp-placeholder-chip-badge' });
-    badge.textContent = ph.type; // Internal enum value, not a UI label
-
-    const removeBtn = chip.createEl('button', {
-      cls: 'rp-placeholder-chip-remove',
-      text: '×', // Non-translatable removal symbol
-    });
-    removeBtn.setAttribute('type', 'button');
-    removeBtn.setAttribute('aria-label', t('snippetEditor.removePlaceholderAria', { label: ph.label }));
-
-    chip.dataset['dragIndex'] = String(index);
-
-    onRaw(chip, 'dragstart', ((e: DragEvent) => {
-      e.dataTransfer?.setData('text/plain', chip.dataset['dragIndex'] ?? String(index));
-    }) as EventListener);
-    onRaw(chip, 'dragover', ((e: DragEvent) => {
-      e.preventDefault();
-      chip.addClass('drag-over');
-    }) as EventListener);
-    onRaw(chip, 'dragenter', ((e: DragEvent) => {
-      e.preventDefault();
-      chip.addClass('drag-over');
-    }) as EventListener);
-    onRaw(chip, 'dragleave', ((e: DragEvent) => {
-      if (chip.contains(e.relatedTarget as Node | null)) return;
-      chip.removeClass('drag-over');
-    }) as EventListener);
-    onRaw(chip, 'drop', ((e: DragEvent) => {
-      e.preventDefault();
-      chip.removeClass('drag-over');
-      const fromStr = e.dataTransfer?.getData('text/plain');
-      const from = fromStr !== undefined ? parseInt(fromStr, 10) : -1;
-      const to = parseInt(chip.dataset['dragIndex'] ?? '-1', 10);
-      if (isNaN(from) || isNaN(to) || from === to || from < 0 || to < 0) return;
-      if (from >= draft.placeholders.length || to >= draft.placeholders.length) return;
-      const [moved] = draft.placeholders.splice(from, 1);
-      if (moved) draft.placeholders.splice(to, 0, moved);
-      renderPlaceholderList();
-      onChange();
-    }) as EventListener);
-    onRaw(chip, 'dragend', (() => {
-      placeholderList.querySelectorAll('.drag-over').forEach(el => (el as HTMLElement).removeClass('drag-over'));
-    }) as EventListener);
-
-    on(chip, 'click', (e: MouseEvent) => {
-      const target = e.target as HTMLElement;
-      if (
-        target === removeBtn ||
-        target.closest('.rp-placeholder-chip-handle') ||
-        target.closest('.rp-placeholder-expanded')
-      ) return;
-      chip.toggleClass('is-expanded', !chip.hasClass('is-expanded'));
-      if (chip.hasClass('is-expanded')) {
-        renderExpandedPlaceholder(ph, chip, labelSpan, badge);
-      } else {
-        chip.querySelector('.rp-placeholder-expanded')?.remove();
-      }
-    });
-
-    on(removeBtn, 'click', (e: MouseEvent) => {
-      e.stopPropagation();
-      draft.placeholders.splice(index, 1);
-      renderPlaceholderList();
-      onChange();
-    });
-  }
-
-  function renderExpandedPlaceholder(
-    ph: SnippetPlaceholder,
-    row: HTMLElement,
-    labelSpan: HTMLElement,
-    badge: HTMLElement,
-  ): void {
-    const existing = row.querySelector('.rp-placeholder-expanded');
-    if (existing) existing.remove();
-
-    const expanded = row.createDiv({ cls: 'rp-placeholder-expanded' });
-    on(expanded, 'click', (e: MouseEvent) => { e.stopPropagation(); });
-
-    // Label field
-    const labelSec = expanded.createDiv({ cls: 'rp-snippet-form-section rp-stack' });
-    const labelLbl = labelSec.createEl('label');
-    labelLbl.textContent = t('snippetEditor.placeholderLabel');
-    labelLbl.htmlFor = `rp-ph-label-${ph.id}`;
-    const labelInput = labelSec.createEl('input', { type: 'text' });
-    labelInput.id = `rp-ph-label-${ph.id}`;
-    labelInput.value = ph.label;
-    on(labelInput, 'input', () => {
-      ph.label = labelInput.value;
-      labelSpan.textContent = ph.label; // User-authored content, not a UI string
-      onChange();
-    });
-
-    // Type dropdown
-    const typeSec = expanded.createDiv({ cls: 'rp-snippet-form-section rp-stack' });
-    const typeLbl = typeSec.createEl('label');
-    typeLbl.textContent = t('snippetEditor.type');
-    typeLbl.htmlFor = `rp-ph-type-${ph.id}`;
-    const typeSelect = typeSec.createEl('select');
-    typeSelect.id = `rp-ph-type-${ph.id}`;
-    const phTypesLocal: Array<{ value: SnippetPlaceholder['type']; label: string }> = [
-      { value: 'free-text', label: t('snippetEditor.placeholderTypeFreeText') },
-      { value: 'choice', label: t('snippetEditor.placeholderTypeChoice') },
-    ];
-    for (const { value, label } of phTypesLocal) {
-      const opt = typeSelect.createEl('option', { text: label });
-      opt.value = value;
-    }
-    typeSelect.value = ph.type;
-    on(typeSelect, 'change', () => {
-      ph.type = typeSelect.value as SnippetPlaceholder['type'];
-      badge.textContent = ph.type; // Internal enum value, not a UI label
-      if (ph.type === 'choice') {
-        if (!ph.options) ph.options = [];
-      } else {
-        // free-text: drop choice-only fields
-        ph.options = undefined;
-        ph.separator = undefined;
-      }
-      renderExpandedPlaceholder(ph, row, labelSpan, badge);
-      onChange();
-    });
-
-    // Options list (D-06)
-    const optionsSec = expanded.createDiv({ cls: 'rp-snippet-form-section rp-stack' });
-    const optionsLbl = optionsSec.createEl('label');
-    optionsLbl.textContent = t('snippetEditor.optionsLabel');
-    const optionList = optionsSec.createDiv({ cls: 'rp-option-list' });
-
-    if (!ph.options) ph.options = [];
-
-    const renderOptionRows = (): void => {
-      optionList.empty();
-      const options = ph.options ?? [];
-      options.forEach((opt, oi) => {
-        const optRow = optionList.createDiv({ cls: 'rp-option-row' });
-        const optLabel = optRow.createEl('label', { cls: 'rp-chip-option-label-hidden' });
-        optLabel.htmlFor = `rp-opt-${ph.id}-${oi}`;
-        optLabel.textContent = t('snippetEditor.optionNumber', { n: String(oi + 1) });
-        const optInput = optRow.createEl('input', { type: 'text' });
-        optInput.id = `rp-opt-${ph.id}-${oi}`;
-        optInput.value = opt;
-        optInput.placeholder = t('snippetEditor.optionNumber', { n: String(oi + 1) });
-        on(optInput, 'input', () => {
-          if (ph.options) ph.options[oi] = optInput.value;
-          onChange();
-        });
-        const removeOptBtn = optRow.createEl('button', { text: '×' });
-        removeOptBtn.setAttribute('type', 'button');
-        removeOptBtn.setAttribute('aria-label', t('snippetEditor.removeOptionAria', { label: opt || t('snippetEditor.optionNumber', { n: String(oi + 1) }) }));
-        on(removeOptBtn, 'click', () => {
-          ph.options?.splice(oi, 1);
-          renderOptionRows();
-          onChange();
-        });
-      });
-    };
-    renderOptionRows();
-
-    const addOptionBtn = optionsSec.createEl('button', { text: t('snippetEditor.addOptionBtn') });
-    addOptionBtn.setAttribute('type', 'button');
-    on(addOptionBtn, 'click', () => {
-      if (!ph.options) ph.options = [];
-      ph.options.push('');
-      renderOptionRows();
-      onChange();
-    });
-
-    // Phase 52 D-02/D-05: separator label rendered for all choice placeholders
-    if (ph.type === 'choice') {
-      const sepSec = expanded.createDiv({ cls: 'rp-snippet-form-section rp-stack' });
-      const sepLabel = sepSec.createEl('label');
-      sepLabel.textContent = t('snippetChip.separator');
-      sepLabel.htmlFor = `rp-ph-sep-${ph.id}`;
-      const sepInput = sepSec.createEl('input', { type: 'text' });
-      sepInput.id = `rp-ph-sep-${ph.id}`;
-      sepInput.value = ph.separator ?? ', ';
-      sepInput.placeholder = ', ';
-      on(sepInput, 'input', () => {
-        ph.separator = sepInput.value;
-        onChange();
-      });
+  function clearPopup() {
+    popup?.remove();
+    popup = null;
+    if (editing) {
+      for (const child of Array.from(root.children)) (child as HTMLElement).inert = false;
+      editing = false;
     }
   }
 
-  // Initial placeholder list render
-  renderPlaceholderList();
+  function dismiss(): boolean {
+    if (!popup && !rehearsal) return false;
+    if (rehearsal) {
+      rehearsal.destroy();
+      rehearsal = null;
+      root.removeClass('rp-rehearsing');
+    }
+    clearPopup();
+    view.focus();
+    return true;
+  }
 
+  function place(el: HTMLElement, range: FieldRange) {
+    const bounds = root.getBoundingClientRect();
+    const anchor = view.coordsAtPos(range.from, 1) ?? paper.getBoundingClientRect();
+    const rightEdge = Math.max(0, bounds.width - el.offsetWidth);
+    let left = Math.max(0, Math.min(anchor.left - bounds.left, rightEdge));
+    const above = anchor.top - bounds.top - el.offsetHeight - 8;
+    const below = anchor.bottom - bounds.top + 8;
+    const bottomEdge = Math.max(0, bounds.height - el.offsetHeight);
+    const top = above >= 0 ? above : Math.max(0, Math.min(below, bottomEdge));
+    // When the settings don't fit vertically, keep the selected words visible.
+    if (above < 0 && below > bottomEdge) {
+      const end = view.coordsAtPos(range.to, -1) ?? anchor;
+      if (end.right - bounds.left + 12 < rightEdge) left = rightEdge;
+      else if (anchor.left - bounds.left > el.offsetWidth + 12) left = 0;
+    }
+    el.setCssProps({ top: `${top}px`, left: `${left}px` });
+  }
+
+  function showTools(explicit: boolean) {
+    if (editing || rehearsal || draft.validationError) return;
+    clearPopup();
+    const range = fieldSelection(view.state);
+    add.disabled = !range;
+    if (!range || (!explicit && (!view.hasFocus || range.from === range.to))) return;
+    popup = root.createDiv({ cls: 'rp-field-popover rp-field-tools' });
+    const text = button(popup, t('snippetEditor.shortText'), 'pencil', () => editField(range, 'free-text'));
+    button(popup, t('snippetEditor.placeholderTypeChoice'), 'list', () => editField(range, 'choice'));
+    place(popup, range);
+    if (explicit) text.focus();
+  }
+
+  function editField(range: FieldRange, kind: Kind = 'free-text') {
+    if (draft.validationError) return;
+    win.cancelAnimationFrame(frame);
+    clearPopup();
+    editing = true;
+    for (const child of Array.from(root.children)) (child as HTMLElement).inert = true;
+    const form = popup = root.createDiv({ cls: 'rp-field-popover rp-field-settings', attr: { role: 'group', 'aria-label': t('snippetEditor.placeholderLabel') } });
+    const field = range.field;
+    let type = field?.type ?? kind;
+    const types = form.createDiv({ cls: 'rp-field-types' });
+    const free = button(types, t('snippetEditor.shortText'), 'pencil', () => switchType('free-text'));
+    const choice = button(types, t('snippetEditor.placeholderTypeChoice'), 'list', () => switchType('choice'));
+    button(types, t('snippetEditor.close'), 'x', dismiss, true);
+    const name = form.createEl('label', { text: t('snippetEditor.placeholderLabel') }).createEl('input', { type: 'text' });
+    name.placeholder = t('snippetEditor.placeholderLabelPlaceholder');
+    name.value = field?.label ?? '';
+    const choices = form.createDiv({ cls: 'rp-field-choices' });
+    const options = choices.createEl('label', { text: t('snippetEditor.optionsLabel') }).createEl('textarea', { attr: { rows: 4 } });
+    options.value = field ? (field.options ?? []).join('\n') : view.state.sliceDoc(range.from, range.to);
+    const settings = form.createDiv({ cls: 'rp-field-details' });
+    const separatorRow = settings.createEl('label', { text: t('snippetChip.separator') });
+    const separator = separatorRow.createEl('input', { type: 'text' });
+    separator.value = field?.separator ?? ', ';
+    let order: HTMLSelectElement | undefined;
+    if (field && draft.placeholders.length > 1) {
+      order = settings.createEl('label', { text: t('snippetEditor.position') }).createEl('select');
+      draft.placeholders.forEach((item, i) => {
+        const option = order!.createEl('option', { text: String(i + 1) });
+        option.selected = field === item;
+      });
+    }
+    const actions = form.createDiv({ cls: 'rp-field-actions' });
+    function replace(insert: string) {
+      clearPopup();
+      view.dispatch({ changes: { from: range.from, to: range.to, insert }, selection: { anchor: range.from + insert.length } });
+      view.focus();
+    }
+    if (field) {
+      button(actions, t('snippetEditor.asText'), 'unlink', () => replace(fieldCaption(field)));
+      button(actions, t('snippetEditor.removePlaceholderAria', { label: field.label }), 'trash-2', () => replace(''), true);
+    } else button(actions, t('snippetEditor.cancel'), 'x', dismiss);
+    const done = actions.createEl('button', { cls: 'mod-cta', type: 'button', text: t('snippetEditor.done') });
+    function validate() {
+      done.disabled = !name.value.trim() || (type === 'choice' && !choiceLines(options.value).length);
+    }
+    function switchType(next: Kind) {
+      type = next;
+      free.setAttribute('aria-pressed', String(type === 'free-text'));
+      choice.setAttribute('aria-pressed', String(type === 'choice'));
+      choices.hidden = type !== 'choice';
+      separatorRow.hidden = choices.hidden;
+      validate();
+      place(form, range);
+    }
+    form.addEventListener('input', validate);
+    form.addEventListener('keydown', event => {
+      if (event.isComposing || event.key !== 'Enter') return;
+      if (event.target === options && !event.ctrlKey && !event.metaKey) return;
+      if (event.target !== name && event.target !== options && event.target !== separator) return;
+      event.preventDefault();
+      if (event.target === name && type === 'choice' && !event.ctrlKey && !event.metaKey) {
+        options.focus();
+        if (options.value && !options.value.endsWith('\n')) options.value += '\n';
+        options.setSelectionRange(options.value.length, options.value.length);
+      } else done.click();
+    });
+    done.addEventListener('click', () => {
+      const spec = fieldTransaction(view.state, range, {
+        label: name.value.trim(), type,
+        ...(type === 'choice' ? { options: choiceLines(options.value), separator: separator.value || undefined } : {}),
+      }, order?.selectedIndex);
+      clearPopup();
+      view.dispatch(spec);
+      view.focus();
+    });
+    switchType(type);
+    name.focus();
+    name.select();
+  }
+
+  function showPreview() {
+    if (!valid || editing) return;
+    clearPopup();
+    root.addClass('rp-rehearsing');
+    popup = root.createDiv({ cls: 'rp-template-rehearsal' });
+    const controls = popup.createDiv({ cls: 'rp-template-tools' });
+    const leave = button(controls, t('snippetEditor.back'), 'arrow-left', dismiss);
+    button(controls, t('snippetEditor.reset'), 'rotate-ccw', mount);
+    const body = popup.createDiv();
+    function mount() {
+      rehearsal?.destroy();
+      rehearsal = new SnippetFillForm(body, draft, t);
+      rehearsal.mount(leave);
+      if (!draft.placeholders.length) leave.focus();
+    }
+    mount();
+  }
+
+  function outside(event: Event) {
+    if (!editing && !rehearsal && popup && !popup.contains(event.target as Node)) clearPopup();
+  }
+  root.addEventListener('pointerdown', outside);
+  root.addEventListener('scroll', outside, true);
   return {
-    destroy(): void {
-      for (const { el, type, handler } of listeners) {
-        el.removeEventListener(type, handler);
-      }
-      listeners.length = 0;
+    dismiss,
+    canSave: () => valid && !editing && !rehearsal,
+    destroy() {
+      win.cancelAnimationFrame(frame);
+      root.removeEventListener('pointerdown', outside);
+      root.removeEventListener('scroll', outside, true);
+      rehearsal?.destroy();
+      clearPopup();
+      view.destroy();
       container.empty();
     },
   };
-}
-
-// --- Orphan badge refresh --------------------------------------------------
-
-function refreshOrphanBadges(draft: EditableTemplateSnippet, container: HTMLElement, t: Translator = defaultT): void {
-  container.querySelectorAll('.rp-placeholder-orphan-badge').forEach(el => el.remove());
-  const activeIds = new Set(draft.placeholders.map(p => p.id));
-  const missingIds = new Set<string>();
-  for (const segment of tokenizeMdTemplate(draft.template)) {
-    if (segment.kind === 'placeholder' && !activeIds.has(segment.id)) {
-      missingIds.add(segment.id);
-    }
-  }
-  for (const id of missingIds) {
-    const badge = container.createDiv({ cls: 'rp-placeholder-orphan-badge' });
-    badge.setAttribute('role', 'alert');
-    badge.textContent = t('snippetEditor.orphanBadge', { id });
-  }
 }

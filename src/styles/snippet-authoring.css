@@ -1,0 +1,214 @@
+.rp-snippet-editor-modal .modal-title {
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  font-weight: var(--font-normal);
+  margin-bottom: var(--size-4-2);
+}
+
+.radi-snippet-editor-row:not(.rp-snippet-editor-folder-row) {
+  display: block;
+  margin-bottom: var(--size-4-1);
+}
+
+.radi-snippet-editor-row:not(.rp-snippet-editor-folder-row) label {
+  display: none;
+}
+
+.radi-snippet-editor-row input[type="text"] {
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  padding-inline: var(--size-4-1);
+  font-size: var(--font-ui-large);
+  font-weight: var(--font-semibold);
+}
+
+.radi-snippet-editor-row input[type="text"]:focus {
+  background: var(--background-secondary);
+}
+
+.rp-snippet-editor-folder-row input[type="text"],
+.rp-snippet-editor-folder-row label {
+  color: var(--text-muted);
+  font-weight: var(--font-normal);
+  font-size: var(--font-ui-small);
+}
+
+.rp-template-paper .cm-editor {
+  max-height: 40vh;
+  outline: none;
+}
+
+.rp-template-paper .cm-scroller {
+  overflow: auto;
+  font: inherit;
+  font-size: var(--font-text-size);
+  line-height: 1.95;
+}
+
+.rp-template-paper .cm-content {
+  padding: var(--size-4-4) var(--size-4-1);
+  min-height: clamp(150px, 30vh, 300px);
+  caret-color: var(--text-normal);
+}
+
+.rp-template-paper .cm-placeholder {
+  color: var(--text-faint);
+}
+
+.rp-template-paper button.rp-inline-field {
+  --field-color: var(--color-cyan);
+
+  display: inline-flex;
+  vertical-align: baseline;
+  align-items: center;
+  gap: 5px;
+  height: auto;
+  max-width: 100%;
+  padding: 0 6px;
+  font: inherit;
+  line-height: 1.5;
+  color: var(--text-normal);
+  background: color-mix(in srgb, var(--field-color) 14%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--field-color) 30%, transparent);
+  border-radius: var(--radius-m);
+  cursor: pointer;
+}
+
+.rp-template-paper button.rp-inline-field[data-kind="choice"] {
+  --field-color: var(--color-orange);
+}
+
+.rp-template-paper button.rp-inline-field:is(:focus-visible, :hover) {
+  box-shadow: inset 0 0 0 1px var(--field-color);
+}
+
+.rp-inline-field span:first-child {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+
+.rp-inline-field svg {
+  display: block;
+  width: 0.85em;
+  height: 0.85em;
+  color: var(--text-muted);
+}
+
+.rp-template-tools,
+.rp-field-tools,
+.rp-field-actions,
+.rp-field-types {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--size-4-1);
+}
+
+.radi-snippet-editor-modal .clickable-icon {
+  gap: 6px;
+  padding: 6px 8px;
+  font-size: var(--font-ui-small);
+  color: var(--text-muted);
+}
+
+.radi-snippet-editor-modal .clickable-icon svg {
+  display: block;
+  width: 16px;
+  height: 16px;
+}
+
+.rp-template-tools button:last-child,
+.rp-field-actions button:last-child,
+.rp-field-types button:last-child {
+  margin-inline-start: auto;
+}
+
+.rp-template-warning {
+  color: var(--text-error);
+  font-size: var(--font-ui-small);
+}
+
+.rp-field-popover {
+  position: absolute;
+  z-index: 5;
+  max-height: 100%;
+  max-width: 100%;
+  overflow: auto;
+  background: var(--background-primary);
+  border-radius: var(--radius-m);
+  border: 1px solid var(--background-modifier-border);
+  box-shadow: var(--shadow-s);
+  padding: var(--size-4-1);
+}
+
+.rp-field-settings {
+  width: 310px;
+  padding: var(--size-4-3);
+}
+
+.rp-field-hint {
+  font-size: var(--font-ui-small);
+  color: var(--text-muted);
+  margin-inline: auto;
+}
+
+@container (max-width: 610px) {
+  .rp-field-hint {
+    display: none;
+  }
+}
+
+.rp-field-details {
+  display: flex;
+  gap: var(--size-4-3);
+}
+
+.rp-field-details label {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.rp-field-choices[hidden],
+.rp-field-settings label[hidden] {
+  display: none;
+}
+
+.rp-field-settings label:not([hidden]) {
+  display: block;
+  margin-block: 10px;
+  color: var(--text-muted);
+}
+
+.rp-field-details label:not([hidden]) {
+  margin-top: 0;
+  white-space: nowrap;
+}
+
+.rp-field-settings :is(input, textarea, select) {
+  display: block;
+  margin-top: 4px;
+  font-weight: var(--font-normal);
+  color: var(--text-normal);
+  resize: vertical;
+}
+
+.rp-field-types button[aria-pressed="true"] {
+  color: var(--text-normal);
+  background: var(--background-modifier-hover);
+}
+
+.rp-rehearsing > :not(.rp-template-rehearsal) {
+  display: none;
+}
+
+.rp-template-rehearsal {
+  overflow: auto;
+  min-height: min(40vh, 340px);
+  padding: var(--size-4-1);
+}
+
+.rp-template-rehearsal .rp-template-tools {
+  margin-bottom: var(--size-4-4);
+}

@@ -1,22 +1,6 @@
 // views/snippet-editor-modal.ts
-// Phase 33 (MODAL-01..08, D-05..D-12, D-09): Unified create/edit modal for
-// snippets. The single create/edit surface used by the new tree view — every
-// click row, "+ New", and context-menu "Edit / Create snippet here"
-// routes through this class.
-//
-// Responsibilities:
-//   - Create or edit a Snippet (MdSnippet | MdTemplateSnippet)
-//   - JSON ↔ Markdown type toggle (create only; locked in edit mode per D-06)
-//   - Folder dropdown populated from listFolderDescendants(root)
-//   - Name collision pre-flight via snippetService.exists (debounced, D-12)
-//   - Unsaved-changes 3-button guard via ConfirmModal (D-08)
-//   - Phase 34 (MOVE-04 cleanup): move-on-save uses atomic snippetService.moveSnippet
-//     (replaces Phase 33 save+delete+placebo rewriteProtocolSnippetRefs pipeline, D-03/D-10)
-//
-// Not in scope here (deferred to Phase 34):
-//   - Multi-file / folder-level moves
-//   - Drag-and-drop
-//   - Inline F2 rename
+// Shared shell for creating from a selection and editing from the manager.
+// The visual editor owns the template; this modal owns identity and persistence.
 import { App, Modal, Notice } from 'obsidian';
 import type { Snippet, MdSnippet, MdTemplateSnippet } from '../snippets/snippet-model';
 import { mountChipEditor, type ChipEditorHandle } from './snippet-chip-editor';
@@ -179,11 +163,8 @@ export class SnippetEditorModal extends Modal {
     // they remain visible while the form scrolls.
     const scrollBody = contentEl.createDiv({ cls: 'radi-snippet-editor-scroll-body' });
 
-    // Folder input
-    await this.renderFolderDropdown(scrollBody);
-
-    // Name input
     this.renderNameInput(scrollBody);
+    await this.renderFolderDropdown(scrollBody);
 
     // Phase 52 D-04: render validation banner BEFORE content region so the user
     // sees it immediately. Banner is rendered above the chip editor; the form
@@ -197,9 +178,6 @@ export class SnippetEditorModal extends Modal {
     }
 
     // Content region (chip editor or textarea)
-    // Phase 33 gap-fix: no separate content label above — the chip editor
-    // has its own Template/Placeholders sections, and Markdown mode uses a
-    // single textarea whose placeholder text is self-explanatory.
     this.contentRegionEl = scrollBody.createDiv({ cls: 'radi-snippet-editor-content' });
     this.renderContentRegion();
 
@@ -221,6 +199,7 @@ export class SnippetEditorModal extends Modal {
         'title',
         this.plugin.i18n.t('snippetEditor.validationLockTitle'),
       );
+      this.contentRegionEl.inert = true;
       this.contentRegionEl.setAttribute('aria-disabled', 'true');
       this.contentRegionEl.toggleClass('rp-snippet-form-locked', true);
     }
@@ -251,6 +230,7 @@ export class SnippetEditorModal extends Modal {
   // Obsidian's Modal.close() is called by Esc, overlay click, or our own code.
   // We override it to run the guard when there are unsaved changes.
   close(): void {
+    if (this.chipEditorHandle?.dismiss?.()) return;
     if (!this.resolved && this.hasUnsavedChanges) {
       // Fire-and-forget: the guard itself will call super.close() on resolution.
       void this.runUnsavedGuard();
@@ -350,6 +330,7 @@ export class SnippetEditorModal extends Modal {
     row.createEl('label', { text: this.plugin.i18n.t('snippetEditor.name') });
 
     const input = createInput(row, { type: 'text' });
+    input.setAttribute('aria-label', this.plugin.i18n.t('snippetEditor.name'));
     input.placeholder = this.plugin.i18n.t('snippetEditor.namePlaceholder');
     input.value = this.draft.name;
     this.nameInputEl = input;
@@ -380,7 +361,7 @@ export class SnippetEditorModal extends Modal {
         () => {
           this.hasUnsavedChanges = true;
         },
-        { skipName: true, t: this.plugin.i18n.t.bind(this.plugin.i18n) },
+        { root: this.contentEl, t: this.plugin.i18n.t.bind(this.plugin.i18n) },
       );
     } else {
       const mdDraft = this.draft as MdSnippet;
@@ -506,7 +487,7 @@ export class SnippetEditorModal extends Modal {
   // -------------------- Save pipeline (D-09) --------------------
 
   private async handleSave(): Promise<void> {
-    if (this.hasCollision) return;
+    if (this.hasCollision || this.validationBannerEl || this.chipEditorHandle?.canSave?.() === false) return;
     const name = this.draft.name.trim();
     if (name === '') {
       this.showSaveError(this.plugin.i18n.t('snippetEditor.emptyName'));
@@ -640,11 +621,8 @@ export class SnippetEditorModal extends Modal {
 function cloneSnippet(s: Snippet): MdSnippet | MdTemplateSnippet {
   if (s.kind === 'md-template') {
     return {
-      kind: 'md-template',
-      path: s.path,
-      name: s.name,
-      template: s.template,
-      placeholders: s.placeholders.map((p) => ({ ...p })),
+      ...s,
+      placeholders: s.placeholders.map((p) => ({ ...p, options: p.options?.slice() })),
       validationError: s.validationError ?? null,
     };
   }

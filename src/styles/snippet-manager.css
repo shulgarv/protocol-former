@@ -1,154 +1,7 @@
-/* Phase 5: SnippetManagerView (chip editor / form sections — now hosted by
-   snippet-editor-modal.ts via mountChipEditor; master-detail container rules
-   removed in Phase 33 Plan 04 when the legacy layout was deleted). */
-
-.rp-snippet-form-section {
-  /* migrated to .rp-stack utility (Phase 80) */
-}
-
-.rp-snippet-form-section label {
-  font-size: var(--font-smaller); /* 13px */
-  font-weight: var(--font-semibold); /* 600 */
-  line-height: 1.4;
-}
-
-.rp-snippet-form-section textarea {
-  resize: vertical;
-  min-height: 80px;
-  font-family: var(--font-monospace);
-  font-size: var(--font-text-size);
-  line-height: 1.5;
-  padding: var(--size-4-1);
-  box-sizing: border-box;
-  width: 100%;
-}
-
-.rp-add-placeholder-form {
-  display: flex;
-  flex-direction: column;
-  gap: var(--size-2-1); /* 4px */
-  padding: var(--size-4-1);
-  background: var(--background-secondary);
-  border: 1px solid var(--background-modifier-border);
-  border-radius: var(--radius-s);
-}
-
-.rp-placeholder-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--size-2-1); /* 4px */
-}
-
-.rp-placeholder-orphan-badge {
-  font-size: var(--font-smaller);
-  color: var(--text-warning);
-  padding: var(--size-2-1) var(--size-4-1);
-  border: 1px solid var(--text-warning);
-  border-radius: var(--radius-s);
-}
-
-/* —— Phase 27: Chip-based placeholder list —————————————————————————————— */
-
-.rp-placeholder-chip {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  gap: var(--size-4-1);            /* 8px between handle / label / badge / remove */
-  padding: 0 var(--size-4-1);      /* 8px horizontal padding */
-  border-left: 4px solid transparent; /* colour overridden inline per type */
-  border-radius: var(--radius-s);
-  min-height: 32px;
-  cursor: pointer;
-  /* expanded state nested content flows below */
-  flex-wrap: wrap;
-}
-
-.rp-placeholder-chip:hover:not(.is-expanded) {
-  background: var(--background-modifier-hover);
-}
-
-.rp-placeholder-chip.is-expanded {
-  background: var(--background-secondary);
-  cursor: default;
-}
-
-.rp-placeholder-chip.drag-over {
-  background: var(--background-modifier-hover);
-  outline: 1px dashed var(--interactive-accent);
-}
-
-/* Drag handle */
-.rp-placeholder-chip-handle {
-  cursor: grab;
-  width: 24px;
-  flex: 0 0 24px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: var(--font-text-size);
-  color: var(--text-muted);
-  user-select: none;
-}
-
-.rp-placeholder-chip-handle:active {
-  cursor: grabbing;
-}
-
-/* Label — flex-grows to fill available space */
-.rp-placeholder-chip-label {
-  flex: 1 1 auto;
-  font-size: var(--font-text-size);
-  line-height: 1.5;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* Type badge */
-.rp-placeholder-chip-badge {
-  font-size: var(--font-smaller);
-  color: var(--text-muted);
-  flex-shrink: 0;
-}
-
-/* Remove button — matches existing .rp-option-row button 24×24 pattern */
-.rp-placeholder-chip-remove {
-  width: 24px;
-  height: 24px;
-  flex: 0 0 24px;
-  padding: 0;
-  font-size: var(--font-smaller);
-}
-
-/* Expanded inline editor — full-width row below chip header content */
-.rp-placeholder-chip > .rp-placeholder-expanded {
-  flex-basis: 100%;
-  padding: var(--size-4-1) 0 var(--size-2-1) 28px; /* indent to align under label */
-}
-
 .rp-option-list {
   display: flex;
   flex-direction: column;
   gap: var(--size-2-1); /* 4px */
-}
-
-.rp-option-row {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  gap: var(--size-2-1);
-}
-
-.rp-option-row input {
-  flex: 1 1 auto;
-}
-
-.rp-option-row button {
-  width: 24px;
-  height: 24px;
-  flex: 0 0 24px;
-  padding: 0;
-  font-size: var(--font-smaller);
 }
 
 /* ========================================================================
@@ -391,7 +244,8 @@
   flex: 1 1 auto;
   min-height: 0;
   overflow: hidden;
-  padding: var(--size-4-3);
+  position: relative;
+  padding: 0;
 }
 
 .radi-snippet-editor-modal label {
@@ -427,19 +281,13 @@
   gap: var(--size-4-1);
 }
 
-/* Two-column editor: Template (~60%) | Placeholders (~40%). Zero-floor
-   tracks keep nested controls from forcing the columns wider than intended. */
 .radi-snippet-editor-content {
-  display: grid;
-  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-  gap: var(--size-4-3);
-  align-items: start;
+  border-top: 1px solid var(--background-modifier-border);
   min-width: 0;
 }
 
-/* Plain-Markdown branch: a single textarea spans both tracks. */
 .radi-snippet-editor-md-textarea {
-  grid-column: 1 / -1;
+  min-height: 14em;
 }
 
 /* Phase 36: fix spacing between type label and value (CLEAN-02) */
@@ -525,17 +373,6 @@
   display: inline;
 }
 
-/* Phase 77: snippet-chip-editor mini-form + row layout — replaces inline display/gap (LINT-01) */
-.rp-chip-row-flex {
-  display: flex;
-  gap: var(--size-4-1);
-}
-
-.rp-chip-form-hidden,
-.rp-chip-option-label-hidden {
-  display: none;
-}
-
 /* Phase 77: snippet-manager-view tree indent + inline-rename label visibility (LINT-01) */
 .rp-snippet-tree-indent-inline {
   display: inline-block;
@@ -549,21 +386,13 @@
    The banner element retains its Phase 52 base rule `.radi-snippet-editor-validation-banner`; the new
    `.rp-snippet-banner-hidden` class is independent and can coexist with legacy `radi-` classes. */
 .rp-snippet-editor-modal {
-  max-width: 920px;
-  width: min(920px, calc(100vw - 48px));
+  max-width: 800px;
+  width: min(800px, calc(100vw - 32px));
   max-height: calc(100vh - 48px);
   display: flex;
   flex-direction: column;
   overflow: hidden;
   container-type: inline-size;
-}
-
-/* Narrow modal (split panes, narrow Obsidian windows): collapse the
-   two-column editor into a single stacked column below ~640px. */
-@container (max-width: 640px) {
-  .radi-snippet-editor-content {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }
 
 .rp-snippet-editor-save-error {
@@ -606,13 +435,4 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-/* Phase: inline choice-options section in the add-placeholder mini-form */
-.rp-add-choice-options {
-  margin-top: var(--size-4-1);
-  padding: var(--size-4-1);
-  background: var(--background-secondary);
-  border: 1px solid var(--background-modifier-border);
-  border-radius: var(--radius-s);
 }

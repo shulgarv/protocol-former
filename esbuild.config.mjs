@@ -36,6 +36,7 @@ const prod = process.argv[2] === 'production';
 const CSS_FILES = [
   '_utilities',
   'snippet-manager',
+  'snippet-authoring',
   'snippet-fill-modal',
   'loop-support',
   'snippet-tree-picker',

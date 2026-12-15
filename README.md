@@ -245,6 +245,10 @@ The **My submissions** section of the library view shows attempts made from this
 
 ## Snippets
 
+Select a description in a note and run **Create snippet from selection**. In the builder, select the words to replace and choose **Text** or **Choice**. Use **+ Field** to insert a field at the cursor. Paste choices one per line. Remove patient-specific text from the template and its options before saving.
+
+Choice fields display their first option and text fields display their label. These are hints, not default answers. Click a field to edit it, change question order or turn it back into text. **Preview** lets you try filling the draft without saving or inserting anything into the note. **Esc** returns to editing.
+
 Protocol Former supports two Markdown snippet formats, both stored as `.md` files in the snippet folder:
 
 - **Plain Markdown snippets**: the file contents are inserted as written, with no placeholder substitution.
