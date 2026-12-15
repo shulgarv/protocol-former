@@ -1,7 +1,7 @@
 import type { Translator } from '../../i18n';
 import type { RunnerKeyContext } from '../keymap';
 import type { RunnerOptionTarget } from '../option-target';
-import { shortcut, type ShortcutOverrides } from '../shortcuts';
+import { shortcutKeys, type RunnerShortcut, type ShortcutOverrides } from '../shortcuts';
 
 const MAX_NUMBERED_OPTIONS = 9;
 
@@ -26,6 +26,7 @@ export function createKeyHints(footer: HTMLElement, t: Translator): (context: Ru
     attr: { role: 'group', 'aria-label': t('protocolRunner.hintsLabel') },
   });
   function hint(keys: string, label: string): void {
+    if (!keys) return;
     const chip = row.createSpan({ cls: 'rp-runner-key-hint' });
     chip.createEl('kbd', { cls: 'rp-runner-key-hint-key', text: keys });
     chip.createSpan({ cls: 'rp-runner-key-hint-label', text: label });
@@ -38,18 +39,19 @@ export function createKeyHints(footer: HTMLElement, t: Translator): (context: Ru
     row.toggleClass('is-hidden', hidden);
     if (hidden) return;
 
+    const shortcut = (action: RunnerShortcut) => shortcutKeys(action, overrides).join(' / ');
     if (context.mode === 'ready') {
       const last = Math.min(context.optionCount, MAX_NUMBERED_OPTIONS);
       if (last > 0) hint(last === 1 ? '1' : `1–${last}`, t('protocolRunner.hintChoose'));
-      if (context.canStepBack) hint(shortcut('back', overrides), t('protocolRunner.hintBack'));
-      if (context.canRedo) hint(shortcut('redo', overrides), t('protocolRunner.hintRedo'));
-      if (context.canSkip) hint(shortcut('skip', overrides), t('protocolRunner.hintSkip'));
-      if (context.canEdit) hint(shortcut('edit', overrides), t('runnerEdit.title'));
-      hint(shortcut('focus-note', overrides), t('protocolRunner.hintNote'));
-      if (context.hasConclusionDraft) hint(shortcut('focus-conclusion', overrides), t('protocolRunner.hintConclusion'));
-      if (context.canInsertConclusion) hint(shortcut('insert-conclusion', overrides), t('protocolRunner.hintInsert'));
-      hint(shortcut('toggle-hints', overrides), t('protocolRunner.hintHints'));
+      if (context.canStepBack) hint(shortcut('back'), t('protocolRunner.hintBack'));
+      if (context.canRedo) hint(shortcut('redo'), t('protocolRunner.hintRedo'));
+      if (context.canSkip) hint(shortcut('skip'), t('protocolRunner.hintSkip'));
+      if (context.canEdit) hint(shortcut('edit'), t('runnerEdit.title'));
+      hint(shortcut('focus-note'), t('protocolRunner.hintNote'));
+      if (context.hasConclusionDraft) hint(shortcut('focus-conclusion'), t('protocolRunner.hintConclusion'));
+      if (context.canInsertConclusion) hint(shortcut('insert-conclusion'), t('protocolRunner.hintInsert'));
+      hint(shortcut('toggle-hints'), t('protocolRunner.hintHints'));
     }
-    hint(shortcut('close', overrides), t('protocolRunner.hintClose'));
+    hint(shortcut('close'), t('protocolRunner.hintClose'));
   };
 }

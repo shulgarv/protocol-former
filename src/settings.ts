@@ -801,20 +801,25 @@ export class RadiProtocolSettingsTab extends PluginSettingTab {
   /** Inline cheat sheet opened from the same place as the visibility toggle. */
   private renderRunnerKeyReference(containerEl: HTMLElement): void {
     const t = (key: string) => this.plugin.i18n.t(key);
+    const configure = containerEl.createEl('button', { text: t('hotkeys.title') });
     const details = containerEl.createEl('details', { cls: 'rp-runner-keys-reference' });
     details.createEl('summary', {
       text: t('settings.runnerKeysReference'),
       cls: 'rp-runner-keys-summary',
     });
 
-    details.createEl('button', { text: t('hotkeys.title') }).addEventListener('click', () => this.plugin.openHotkeys());
     const table = details.createEl('table', { cls: 'rp-runner-keys-table' });
     const body = table.createEl('tbody');
-    for (const { keys, name } of localShortcuts(t, this.plugin.settings.runnerShortcuts)) {
-      const row = body.createEl('tr');
-      const keyCell = row.createEl('td', { cls: 'rp-runner-keys-key' });
-      keyCell.createEl('kbd', { text: keyLabel(keys) });
-      row.createEl('td', { text: name, cls: 'rp-runner-keys-action' });
-    }
+    const refresh = () => {
+      body.empty();
+      for (const { keys, name } of localShortcuts(t, this.plugin.settings.runnerShortcuts)) {
+        const row = body.createEl('tr');
+        const keyCell = row.createEl('td', { cls: 'rp-runner-keys-key' });
+        keyCell.createEl('kbd', { text: keyLabel(keys) || '—' });
+        row.createEl('td', { text: name, cls: 'rp-runner-keys-action' });
+      }
+    };
+    refresh();
+    configure.addEventListener('click', () => this.plugin.openHotkeys(refresh));
   }
 }

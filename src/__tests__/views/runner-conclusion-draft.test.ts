@@ -4,11 +4,11 @@ import { makeEl, type MockEl, type MockEvent } from '../runner/runner-renderer-h
 import { defaultT } from '../../i18n';
 import { RunnerConclusionDraft } from '../../views/runner-conclusion-draft';
 
-function setup() {
+function setup(getShortcuts?: ConstructorParameters<typeof RunnerConclusionDraft>[5]) {
   const container = makeEl();
   const onInsert = vi.fn();
   const onChange = vi.fn();
-  const draft = new RunnerConclusionDraft(container as unknown as HTMLElement, defaultT, onInsert, onChange);
+  const draft = new RunnerConclusionDraft(container as unknown as HTMLElement, defaultT, onInsert, onChange, undefined, getShortcuts);
   const find = (cls: string) => container.querySelector(`.rp-runner-draft-${cls}`)!;
   const rows = () => container.querySelectorAll('.rp-runner-draft-row');
   const type = (text: string, element = find('input')) => {
@@ -40,6 +40,56 @@ function transfer() {
 }
 
 describe('RunnerConclusionDraft', () => {
+  it('adds one block at a time, focuses the title and uses live alternative shortcuts without committing input', () => {
+    const overrides: { 'add-block'?: string[] } = {};
+    const s = setup(() => overrides);
+    s.commit('One');
+    s.type('pending');
+    const titles = () => s.container.querySelectorAll('.rp-draft-title');
+    const press = (target: MockEl, code: string, extra = {}) => {
+      const preventDefault = vi.fn();
+      s.container.querySelector('.rp-draft-sections')!.dispatchEvent({ type: 'keydown', target, code, altKey: true,
+        ...extra, preventDefault, stopPropagation: vi.fn() } as MockEvent);
+      return preventDefault;
+    };
+    expect(press(s.find('input'), 'Enter', { isComposing: true })).not.toHaveBeenCalled();
+    expect(press(s.find('input'), 'Enter')).toHaveBeenCalledOnce();
+    expect(titles()).toHaveLength(2);
+    expect(titles()[1]!.focusCount).toBe(1);
+    press(titles()[1]!, 'Enter', { repeat: true });
+    expect(titles()).toHaveLength(2);
+    overrides['add-block'] = ['Alt+B', 'Alt+N'];
+    expect(press(titles()[1]!, 'Enter')).not.toHaveBeenCalled();
+    press(titles()[1]!, 'KeyN');
+    press(s.find('line'), 'KeyB');
+    expect(titles()).toHaveLength(4);
+    expect(titles()[3]!.focusCount).toBe(1);
+    expect(s.find('input').value).toBe('pending');
+    expect(s.rows()).toHaveLength(1);
+    expect(s.draft.getText()).toBe('One\npending');
+    expect(s.onInsert).not.toHaveBeenCalled();
+    s.draft.destroy();
+  });
+
+  it('moves only committed items, once per keypress, and respects removed aliases', () => {
+    const s = setup(() => ({ 'move-up': ['Alt+Shift+ArrowUp', 'Alt+Shift+U'] }));
+    s.commit('One\nTwo\nThree');
+    const press = (target: MockEl, code: string, repeat = false) => {
+      s.container.querySelector('.rp-draft-sections')!.dispatchEvent({ type: 'keydown', target, code, altKey: true,
+        shiftKey: true, repeat, preventDefault: vi.fn(), stopPropagation: vi.fn() } as MockEvent);
+    };
+    const line = (index: number) => s.container.querySelectorAll('.rp-runner-draft-line')[index]!;
+    press(s.find('input'), 'ArrowUp');
+    press(line(2), 'KeyK');
+    expect(s.draft.getText()).toBe('One\nTwo\nThree');
+    press(line(2), 'KeyU');
+    press(line(1), 'KeyU', true);
+    expect(s.draft.getText()).toBe('One\nThree\nTwo');
+    press(line(1), 'ArrowUp');
+    expect(s.draft.getText()).toBe('Three\nOne\nTwo');
+    s.draft.destroy();
+  });
+
   it('moves between lines and blocks without changing the preset or stealing ordinary arrows', () => {
     const s = setup();
     s.draft.setPresetBlocks([{ title: 'Result', items: ['One', 'Two'] }, { title: 'Next', items: ['Three'] }]);

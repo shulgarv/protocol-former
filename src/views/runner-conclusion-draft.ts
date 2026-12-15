@@ -4,6 +4,7 @@ import { attachTextExpansion } from '../expansion/textarea';
 import { normalizeUiScale } from '../utils/ui-scale';
 import { formatConclusion, type ConclusionBlock } from '../protocol/conclusion-blocks';
 import { createBlockHeading } from './conclusion-block-heading';
+import { keyLabel, shortcutLabels } from './shortcut-reference';
 import { chord, draftActions, shortcutKeys, type ShortcutOverrides } from '../runner/shortcuts';
 
 interface Block extends ConclusionBlock { pending: string; folded?: boolean }
@@ -49,22 +50,27 @@ export class RunnerConclusionDraft {
     onInsert: () => void,
     private readonly onChange: () => void = () => {},
     initialScale?: number,
-    getShortcuts?: () => ShortcutOverrides | undefined,
+    private readonly getShortcuts?: () => ShortcutOverrides | undefined,
   ) {
     this.root = container.createDiv({ cls: 'rp-runner-draft' });
     this.sections = this.root.createDiv({ cls: 'rp-draft-sections' });
     this.sections.addEventListener('keydown', event => {
       if (this.destroyed || event.defaultPrevented || event.isComposing || event.keyCode === 229) return;
       const key = chord(event);
-      const overrides = getShortcuts?.();
+      const overrides = this.getShortcuts?.();
       const action = draftActions.find(id => shortcutKeys(id, overrides).includes(key));
       if (!action) return;
       const index = this.views.findIndex(view => view.section.contains(event.target as Node));
       if (index < 0) return;
       event.preventDefault();
       event.stopPropagation();
+      if (action === 'add-block') {
+        if (!event.repeat) this.addBlock();
+        return;
+      }
       const view = this.views[index]!;
       if (action === 'move-up' || action === 'move-down') {
+        if (event.repeat) return;
         const line = view.rows.findIndex(row => row.contains(event.target as Node));
         if (line >= 0) this.moveByKey(index, line, action === 'move-up' ? -1 : 1);
         return;
@@ -94,11 +100,8 @@ export class RunnerConclusionDraft {
       event.preventDefault();
     });
     const add = createButton(this.root, { cls: 'rp-draft-add-block', text: t('runnerDraft.addBlock'), attr: { type: 'button' } });
-    add.addEventListener('click', () => {
-      this.blocks.push({ title: '', items: [], pending: '' });
-      this.renderBlocks(this.blocks.length - 1);
-      this.changed();
-    });
+    add.addEventListener('click', () => this.addBlock());
+    add.addEventListener('mouseenter', () => { add.title = keyLabel(shortcutKeys('add-block', this.getShortcuts?.())); });
     this.insert = createButton(this.root, { cls: 'rp-runner-draft-insert', text: t('runnerDraft.insert'), attr: { type: 'button' } });
     this.insert.addEventListener('click', () => {
       if (!this.destroyed && !this.busy && this.getText().trim()) onInsert();
@@ -205,6 +208,13 @@ export class RunnerConclusionDraft {
 
   private growFields(): void {
     this.sections.querySelectorAll<HTMLTextAreaElement>('textarea').forEach(growDraftTextarea);
+  }
+
+  private addBlock(): void {
+    if (this.destroyed) return;
+    this.blocks.push({ title: '', items: [], pending: '' });
+    this.renderBlocks(this.blocks.length - 1);
+    this.changed();
   }
 
   private renderBlocks(focus?: number): void {
@@ -349,6 +359,13 @@ export class RunnerConclusionDraft {
       view.rows.push(row);
       const handle = createButton(row, { cls: 'rp-runner-draft-drag', text: '⠿', attr: { type: 'button', draggable: 'true' } });
       this.labelControl(row, handle, 'runnerDraft.dragLine');
+      handle.addEventListener('mouseenter', () => {
+        const overrides = this.getShortcuts?.();
+        handle.title = (['move-up', 'move-down'] as const).map(action => {
+          const keys = shortcutKeys(action, overrides);
+          return keys.length ? `${this.t(shortcutLabels[action])}: ${keyLabel(keys)}` : '';
+        }).filter(Boolean).join('\n');
+      });
       handle.addEventListener('dragstart', event => {
         if (!event.dataTransfer || this.destroyed) return;
         this.endDrag();

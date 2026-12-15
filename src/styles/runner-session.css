@@ -932,7 +932,7 @@ button.rp-draft-add-block {
 
 /* Settings cheat sheet, opened next to the hint-row visibility toggle. */
 .rp-runner-keys-reference {
-  margin: calc(var(--size-4-1) * -1) 0 var(--size-4-3);
+  margin: var(--size-4-2) 0 var(--size-4-3);
   padding: var(--size-2-3) var(--size-4-2);
   border: 1px solid var(--background-modifier-border);
   border-radius: var(--radius-s);
@@ -1008,6 +1008,29 @@ button.rp-draft-add-block {
   padding: var(--size-4-2) var(--size-2-2);
   border-bottom: 1px solid var(--background-modifier-border);
   font-size: var(--font-ui-small);
+}
+
+.rp-hotkey-chip {
+  display: inline-flex;
+  max-width: 100%;
+}
+
+.rp-hotkey-chip button:first-child {
+  min-width: 0;
+  border-start-end-radius: 0;
+  border-end-end-radius: 0;
+}
+
+.rp-hotkey-chip button:last-child {
+  padding-inline: var(--size-4-2);
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
+}
+
+.rp-hotkey-warning {
+  flex-basis: 100%;
+  color: var(--text-warning);
+  overflow-wrap: anywhere;
 }
 
 .rp-hotkey-row kbd {

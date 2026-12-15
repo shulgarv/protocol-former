@@ -117,6 +117,7 @@ The runner takes focus when it opens and returns focus to itself after each acti
 | `Alt+↑` / `Alt+↓` or `Alt+K` / `Alt+J` | Move focus between draft fields and items. |
 | `Alt+Shift+↑` / `Alt+Shift+↓` or `Alt+Shift+K` / `Alt+Shift+J` | Move the focused item up or down, including into an adjacent block. Focus follows the item. |
 | `Alt+PageUp` / `Alt+PageDown` | Jump to the previous or next draft block, opening it if folded. |
+| `Alt+Enter` | Append a draft block and focus its heading. |
 | `V` | Insert the conclusion draft into the bound note. |
 | `H` | Show or hide the hint row. |
 | `Esc` | Close the runner when focus is not in a text field. If the conclusion draft contains uninserted text, Protocol Former asks before discarding it. |
@@ -127,7 +128,11 @@ The runner takes focus when it opens and returns focus to itself after each acti
 | `Tab` / `Shift+Tab` | Move focus forward or backward. |
 | `j` / `k` / `Tab` / `Shift+Tab` | Move through snippet picker results when the result list has focus. `Tab` from the last row and `Shift+Tab` from the first row leave the list for the next control (the first row hands focus back to the search field). |
 
-Only the first nine options of a step are numbered; longer lists stay reachable with `Tab` and the mouse. The table lists defaults. Open **Find and customize hotkeys** to change local bindings. Native navigation and legacy aliases are listed for reference. The hint row is shown by default: turn it off in **Settings → Protocol Former → Show keyboard hints in the runner**, and open the full shortcut reference from the same place. `H` still toggles the row for the current session.
+Only the first nine options of a step are numbered; longer lists stay reachable with `Tab` and the mouse. The table lists defaults. Native navigation and legacy aliases are listed for reference. The hint row is shown by default: turn it off in **Settings → Protocol Former → Show keyboard hints in the runner**, and open the full shortcut reference from the same place. `H` still toggles the row for the current session.
+
+Under **Settings → Protocol Former → Find and customize hotkeys**, click **+** beside a runner or draft action to add another shortcut. Click a shortcut to replace it, **×** to remove it, or **Reset** to restore the full default set for that action. If another action in the same context uses the shortcut, the plugin names it and prevents reassignment. Overlaps with global shortcuts that Obsidian exposes are shown as warnings. Edit global shortcuts in Obsidian.
+
+To reorder draft items from the keyboard, press `Alt+↑` after `Enter` to focus the last item instead of the new-item field. Each press of `Alt+Shift+↑` / `↓` or `Alt+Shift+K` / `J` moves the item one position.
 
 Inside the snippet fill-in modal the caret starts in the first question, so no `Tab` is needed to begin typing. Each question is a single `Tab` stop: `Tab`/`Shift+Tab` move between whole questions, and the active question — including a free-text field — is outlined as the focus indicator. Inside a choice question the arrow keys move between its options and the `✎` Custom toggle, `1`–`9` toggle the numbered option without leaving the question (each pill shows its number, and digits still type themselves inside a text field), and `0` opens the Custom override and places the caret in its field. Selecting an option adds no extra stop: the next `Tab` goes straight to the next question. `Ctrl+Space` confirms from anywhere in the modal; `Shift+Enter` keeps working as a legacy alias.
 

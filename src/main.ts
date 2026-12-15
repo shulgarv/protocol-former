@@ -1,7 +1,7 @@
 // main.ts
 import { ItemView, Plugin, Notice, TFile, SuggestModal, MarkdownView, WorkspaceLeaf, type Command } from 'obsidian';
 import { HotkeysModal } from './views/hotkeys-modal';
-import { defaults, type RunnerShortcut, type Shortcut } from './runner/shortcuts';
+import { isDefaultShortcut, type RunnerShortcut, type Shortcut } from './runner/shortcuts';
 import { RadiProtocolSettings, DEFAULT_SETTINGS, RadiProtocolSettingsTab, runnerPresentation, type ButtonScaleSetting, type InlineRunnerLayout } from './settings';
 import { ProtocolDocumentParser } from './protocol/protocol-document-parser';
 import { ProtocolDocumentStore } from './protocol/protocol-document-store';
@@ -420,11 +420,11 @@ export default class RadiProtocolPlugin extends Plugin {
     }
   }
 
-  openHotkeys(): void {
+  openHotkeys(onChange?: () => void): void {
     this.hotkeysModal?.close();
     const modal = new HotkeysModal(this, () => {
       if (this.hotkeysModal === modal) this.hotkeysModal = null;
-    });
+    }, onChange);
     this.hotkeysModal = modal;
     modal.open();
   }
@@ -446,10 +446,10 @@ export default class RadiProtocolPlugin extends Plugin {
     return candidates.length === 1 && candidates[0]!.checkRunnerCommand(kind, checking);
   }
 
-  async saveShortcut(action: Shortcut, key: string): Promise<void> {
+  async saveShortcut(action: Shortcut, keys: string[]): Promise<void> {
     await this.settingsWriteMutex.runExclusive('settings', async () => {
-      const runnerShortcuts = { ...this.settings.runnerShortcuts, [action]: key };
-      if (key === defaults[action]) delete runnerShortcuts[action];
+      const runnerShortcuts = { ...this.settings.runnerShortcuts, [action]: [...keys] };
+      if (isDefaultShortcut(action, keys)) delete runnerShortcuts[action];
       await this.saveData({ ...this.settings, runnerShortcuts });
       this.settings.runnerShortcuts = runnerShortcuts;
     });

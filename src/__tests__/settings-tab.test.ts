@@ -58,6 +58,7 @@ function makePlugin(settings: Partial<RadiProtocolSettings> = {}) {
     refreshButtonScale: vi.fn(),
     refreshDraftScale: vi.fn(),
     refreshMenuVisibility: vi.fn(),
+    openHotkeys: vi.fn<(refresh: () => void) => void>(),
     async saveSettings() {
       this.saveSettingsCalls += 1;
       this.lifecycle.push('save:start');
@@ -335,12 +336,17 @@ describe('Settings runner hint row', () => {
   });
 
   it('opens a shortcut reference table in the same section', () => {
-    const { containerEl } = renderSettings();
+    const { containerEl, plugin } = renderSettings();
     const table = containerEl.querySelector('.rp-runner-keys-table');
     expect(table).not.toBeNull();
     const rows = table!.querySelectorAll('tr');
-    expect(Array.from(rows, row => row.querySelector('kbd')!.textContent)).toEqual(expect.arrayContaining(['E', 'C', 'Alt+↑ / Alt+K', 'Alt+Shift+↓ / Alt+Shift+J', 'Alt+PageDown']));
+    expect(Array.from(rows, row => row.querySelector('kbd')!.textContent)).toEqual(expect.arrayContaining(['E', 'C', 'Alt+↑ / Alt+K', 'Alt+Shift+↓ / Alt+Shift+J', 'Alt+PageDown', 'Alt+Enter']));
     expect(rows[0]!.querySelector('kbd')!.textContent).toBe('1–9');
+    const configure = Array.from(containerEl.querySelectorAll('button')).find(el => el.textContent === 'hotkeys.title')!;
+    configure.click();
+    plugin.settings.runnerShortcuts = { 'add-block': ['Alt+N', 'Ctrl+B'] };
+    plugin.openHotkeys.mock.calls[0]![0]();
+    expect(Array.from(table!.querySelectorAll('kbd'), el => el.textContent)).toContain('Alt+N / Ctrl+B');
   });
 });
 

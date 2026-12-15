@@ -16,7 +16,7 @@
 //   * Unavailable actions resolve to `null`, so callers neither act nor call
 //     preventDefault().
 
-import { chord, runnerActions, shortcut, type RunnerShortcut, type ShortcutOverrides } from './shortcuts';
+import { chord, runnerActions, shortcutKeys, type RunnerShortcut, type ShortcutOverrides } from './shortcuts';
 
 /** Writes suspend all shortcuts except a protected request to close. */
 export type RunnerKeyContext = ReadyKeys | { mode: 'writing' | 'recovery' };
@@ -146,7 +146,7 @@ export function resolveRunnerKey(
 
   if (isTextEntryTarget(input.target)) return null;
   const key = chord(input);
-  const match = (value: string) => runnerActions.find(action => shortcut(action, overrides) === value);
+  const match = (value: string) => runnerActions.find(action => shortcutKeys(action, overrides).includes(value));
   const kind = match(key) ?? (/^Shift\+[A-Z]$/.test(key) ? match(key.slice(6)) : undefined);
   if (kind) return actionAvailable(kind, context) ? { kind } : null;
   if (context.mode !== 'ready') return null;
