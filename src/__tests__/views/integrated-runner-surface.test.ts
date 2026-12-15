@@ -8,6 +8,17 @@ import { makeEl, type MockEl, type MockEvent } from '../runner/runner-renderer-h
 
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
+it('can load the plugin on older CodeMirror hosts without a scroll handler', () => {
+  const scrollHandler = EditorView.scrollHandler;
+  try {
+    Reflect.deleteProperty(EditorView, 'scrollHandler');
+    const state = EditorState.create({ extensions: [integratedRunnerExtension()] });
+    expect(state.facet(EditorView.inputHandler)).toHaveLength(1);
+  } finally {
+    EditorView.scrollHandler = scrollHandler;
+  }
+});
+
 function setup(follow = true) {
   const file = new TFile();
   const other = new TFile();

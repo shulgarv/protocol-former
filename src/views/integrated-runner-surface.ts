@@ -22,6 +22,8 @@ export function integratedRunnerExtension(): Extension {
     view.dispatch({ changes: { from, insert }, selection: { anchor: from + insert.length }, userEvent: 'input.type' });
     return true;
   });
+  // Obsidian 1.7.4 ships a CodeMirror without the optional scroll guard.
+  if (!EditorView.scrollHandler) return [manualInput];
   const guardCursor = EditorView.scrollHandler.of((view, range) =>
     range.head === view.state.selection.main.head && ownsReveal.get(view)?.() === true && !view.hasFocus);
   return [manualInput, guardCursor];
