@@ -77,7 +77,12 @@ async function mount(fileBound: boolean) {
   app.vault.read.mockImplementation(async (file: { path: string }) =>
     file.path === protocol.path ? '{}' : '');
   plugin.protocolDocumentParser.parse.mockReturnValue({ success: true, graph: makeGraph(fileBound) });
+  const root = makeEl('div');
   const host = new RunnerSessionHost({
+    integrated: {
+      surface: { available: true, answering: false, beginManual: vi.fn(), finishManual: vi.fn(), afterRender: vi.fn() },
+      draftParent: root as unknown as HTMLElement, revealDraft: async focus => focus(),
+    },
     app: app as any,
     protocolPath: protocol.path,
     targetNote: target,
@@ -91,14 +96,13 @@ async function mount(fileBound: boolean) {
     notify: vi.fn(),
     onRequestClose: vi.fn(),
   });
-  const root = makeEl('div');
   expect(await host.mount(root as unknown as HTMLElement)).toBe(true);
   return { host, root, plugin };
 }
 
 beforeEach(() => resetPickerMockInstances());
 
-describe('floating parity through RunnerSessionHost loop branches', () => {
+describe('RunnerSessionHost loop branches', () => {
   it('routes a file-bound loop body to snippet resolution, never the tree picker', async () => {
     const h = await mount(true);
     h.plugin.snippetService.resolveSnippet.mockResolvedValue({ status: 'missing' });
@@ -122,7 +126,7 @@ describe('floating parity through RunnerSessionHost loop branches', () => {
     await Promise.resolve();
 
     expect(getPickerMockInstances()).toHaveLength(1);
-    expect(h.root.querySelector('.rp-stp-runner-session-host')).not.toBeNull();
+    expect(h.host['snippetModal']).not.toBeNull();
     expect(h.plugin.snippetService.resolveSnippet).not.toHaveBeenCalled();
   });
 });

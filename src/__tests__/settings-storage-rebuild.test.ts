@@ -71,13 +71,13 @@ describe('PF-07 actual library rebuild', () => {
     Object.assign(plugin, { saveData });
     const apply = plugin.saveStoragePaths({ protocolFolderPath: 'Confirmed', snippetFolderPath: 'ConfirmedSnippets' });
     await vi.waitFor(() => expect(saveData).toHaveBeenCalledTimes(1));
-    plugin.settings.useSidebarRunner = true;
+    plugin.settings.showRunnerKeyHints = true;
     const other = plugin.saveSettings();
     expect(saveData).toHaveBeenCalledTimes(1);
     resolve();
     await Promise.all([apply, other]);
     expect(snapshots.map(s => s.protocolFolderPath)).toEqual(['Confirmed', 'Confirmed']);
-    expect(snapshots[1]!.useSidebarRunner).toBe(true);
+    expect(snapshots[1]!.showRunnerKeyHints).toBe(true);
     expect(plugin.settings.protocolFolderPath).toBe('Confirmed');
   });
 

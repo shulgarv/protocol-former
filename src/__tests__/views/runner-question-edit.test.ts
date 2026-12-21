@@ -63,6 +63,10 @@ async function mount(doc = protocol(), path = 'Protocols/test.rp.json') {
   const obsidian = app as unknown as App;
   const refresh = vi.fn();
   const host = new RunnerSessionHost({
+    integrated: {
+      surface: { available: false, answering: false, beginManual: vi.fn(), finishManual: vi.fn(), afterRender: vi.fn() },
+      draftParent: root as unknown as HTMLElement, revealDraft: async focus => focus(),
+    },
     app: obsidian, protocolPath: path, targetNote: note,
     protocolDocumentParser: new ProtocolDocumentParser(), protocolDocumentStore: new ProtocolDocumentStore(obsidian),
     getTextSeparator: () => 'newline', getProtocolFolderPath: () => plugin.settings.protocolFolderPath,
@@ -72,7 +76,7 @@ async function mount(doc = protocol(), path = 'Protocols/test.rp.json') {
   });
   expect(await host.mount(root as unknown as HTMLElement)).toBe(true);
   function edit(action?: 'answer' | 'snippet') {
-    click(root.querySelector('.rp-edit-question-btn')!);
+    expect(host.checkCommand('edit', false)).toBe(true);
     const modal = host['questionModal']!;
     const body = modal.contentEl as unknown as MockEl;
     const add = (kind: 'answer' | 'snippet') => {
@@ -98,7 +102,7 @@ describe('editing the current Runner question', () => {
     const h = await mount();
     click(h.root.querySelector('.rp-answer-btn')!);
     await vi.advanceTimersByTimeAsync(0);
-    click(h.root.querySelector('.rp-step-back-btn')!);
+    h.host.handleKeydown({ code: 'KeyZ', preventDefault() {} } as KeyboardEvent);
     expect(h.host.checkCommand('edit', true)).toBe(true);
     expect(h.host.hasOpenChildModal()).toBe(false);
     expect(h.host.handleKeydown({ code: 'KeyE', preventDefault() {} } as KeyboardEvent)).toBe(true);
@@ -120,7 +124,7 @@ describe('editing the current Runner question', () => {
     expect(saved.edges.some(edge => edge.fromNodeId === 'a' || edge.toNodeId === 'a')).toBe(false);
     expect(saved.nodes.find(n => n.id === 'q')!.fields['optionOrder']).toEqual(['free', 'stale']);
     expect(h.root.querySelector('.rp-answer-btn')?._text).toBe('Custom');
-    expect(h.root.querySelector('.rp-step-redo-btn')).toBeNull();
+    expect(h.host.handleKeydown({ code: 'KeyX', preventDefault() {} } as KeyboardEvent)).toBe(false);
     expect(h.app.vault.modify).toHaveBeenCalledOnce();
     expect(h.refresh).toHaveBeenCalledExactlyOnceWith(h.path);
     h.host.dispose();
@@ -177,9 +181,9 @@ describe('editing the current Runner question', () => {
     second.prompt.value = 'Updated second';
     second.save();
     await vi.advanceTimersByTimeAsync(0);
-    click(h.root.querySelector('.rp-step-back-btn')!);
+    h.host.handleKeydown({ code: 'KeyZ', preventDefault() {} } as KeyboardEvent);
     expect(h.root.querySelector('.rp-question-text')!._text).toBe('Updated');
-    click(h.root.querySelector('.rp-step-redo-btn')!);
+    h.host.handleKeydown({ code: 'KeyX', preventDefault() {} } as KeyboardEvent);
     expect(h.root.querySelector('.rp-question-text')!._text).toBe('Updated second');
     expect(h.app.vault.modify).toHaveBeenCalledTimes(1);
     h.host.dispose();
@@ -283,7 +287,7 @@ describe('editing the current Runner question', () => {
     expect(h.saved().nodes.at(-1)).toMatchObject({ x: 800, y: 160, fields: { subfolderPath: 'Group' } });
     click(h.root.querySelector('.rp-snippet-branch-btn')!);
     expect(getPickerMockInstances()[1]!.options.rootPath).toBe('Snippets/Group');
-    expect(h.root.querySelector('.rp-edit-question-btn')).toBeNull();
+    expect(h.host.checkCommand('edit', true)).toBe(false);
     h.host.dispose();
   });
 
@@ -333,7 +337,7 @@ describe('editing the current Runner question', () => {
 
   it('does not expose edits for managed protocols or overwrite a changed graph', async () => {
     const managed = await mount(protocol(), 'Protocols/library/pkg/test.rp.json');
-    expect(managed.root.querySelector('.rp-edit-question-btn')).toBeNull();
+    expect(managed.host.checkCommand('edit', true)).toBe(false);
     managed.host.dispose();
     const h = await mount();
     const edit = h.edit();

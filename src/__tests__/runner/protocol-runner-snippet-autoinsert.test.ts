@@ -342,12 +342,8 @@ describe('Phase 51 Plan 06 — ProtocolRunner D-13/D-14/D-15 auto-insert dispatc
   });
 
   it('Test 9 (Phase 67 D-14): Snippet-as-start (start edge directly to file-bound Snippet, no Question) routes to awaiting-snippet-fill', () => {
-    // Phase 67 D-14 update: the unconditional `awaiting-snippet-pick` halt at
-    // protocol-runner.ts:736-741 was the FIX-07 root cause. With D-14 in place,
-    // `advanceThrough` `case 'snippet'` now branches on `radiprotocol_snippetPath`:
-    // file-bound → `awaiting-snippet-fill` direct dispatch. This applies to ANY
-    // traversal path — direct start edge, loop body, sibling-button click —
-    // matching the must_haves "ANY edge" contract from 67-02-PLAN.md.
+    // File bindings bypass the picker regardless of how traversal reaches the snippet:
+    // directly from Start, inside a loop or by clicking a sibling button.
     const graph = buildGraph(
       [
         makeStart('n-start'),

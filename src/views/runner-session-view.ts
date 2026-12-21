@@ -7,37 +7,32 @@ import {
   type WorkspaceLeaf,
 } from 'obsidian';
 import type RadiProtocolPlugin from '../main';
-import { applyButtonScale } from '../settings';
-import { RunnerSessionHost, type RunnerSessionHostOptions } from './runner-session-host';
+import { RunnerSessionHost } from './runner-session-host';
 import { isTextEntryTarget } from '../runner/keymap';
 import { guardRunnerTabClose } from './runner-tab-close-guard';
 import { IntegratedRunnerSurface } from './integrated-runner-surface';
 import type { RunnerShortcut } from '../runner/shortcuts';
 
-export const SIDEBAR_RUNNER_VIEW_TYPE = 'radiprotocol-sidebar-runner';
-export const SIDEBAR_RUNNER_LAUNCH_MARKER = 'radiprotocol-sidebar-runner-launch';
+// Keep the workspace ID so old transient tabs can be recognised and detached.
+export const RUNNER_SESSION_VIEW_TYPE = 'radiprotocol-sidebar-runner';
+export const RUNNER_SESSION_LAUNCH_MARKER = 'radiprotocol-sidebar-runner-launch';
 
-interface SidebarRunnerLaunchContext {
-  integrated?: boolean;
+interface RunnerLaunchContext {
   protocolPath: string;
   targetNote: TFile;
   startNodeId?: string;
 }
 
-type SidebarRunnerEphemeralState = Record<string, unknown> & {
-  [SIDEBAR_RUNNER_LAUNCH_MARKER]: true;
+type RunnerEphemeralState = Record<string, unknown> & {
+  [RUNNER_SESSION_LAUNCH_MARKER]: true;
 };
 
-export function createSidebarRunnerEphemeralState(): SidebarRunnerEphemeralState {
-  return { [SIDEBAR_RUNNER_LAUNCH_MARKER]: true };
+export function createRunnerEphemeralState(): RunnerEphemeralState {
+  return { [RUNNER_SESSION_LAUNCH_MARKER]: true };
 }
 
-/**
- * Transient right-sidebar shell for one RunnerSessionHost. The view owns only
- * workspace/chrome policy; protocol execution and target-note lifetime stay
- * in the shared host.
- */
-export class SidebarRunnerView extends ItemView {
+/** Owns the draft tab and session lifetime. Questions live only in the bound editor. */
+export class RunnerSessionView extends ItemView {
   private readonly plugin: RadiProtocolPlugin;
 
   /**
@@ -51,14 +46,13 @@ export class SidebarRunnerView extends ItemView {
    */
   private ephemeralState: Record<string, unknown> = {};
 
-  private launchContext: SidebarRunnerLaunchContext | null = null;
+  private launchContext: RunnerLaunchContext | null = null;
   private sessionHost: RunnerSessionHost | null = null;
   private integrated: IntegratedRunnerSurface | null = null;
   private chromeEl: HTMLElement | null = null;
   private boundNoteEl: HTMLElement | null = null;
   private mismatchEl: HTMLElement | null = null;
   private focusNoteButtonEl: HTMLElement | null = null;
-  private sessionEl: HTMLElement | null = null;
   private activeLeafEventRef: EventRef | null = null;
   private targetRenameEventRef: EventRef | null = null;
   private boundKeyHandler: ((event: KeyboardEvent) => void) | null = null;
@@ -75,7 +69,7 @@ export class SidebarRunnerView extends ItemView {
   }
 
   getViewType(): string {
-    return SIDEBAR_RUNNER_VIEW_TYPE;
+    return RUNNER_SESSION_VIEW_TYPE;
   }
 
   getDisplayText(): string {
@@ -96,11 +90,11 @@ export class SidebarRunnerView extends ItemView {
   }
 
   focusForKeyboard(): void {
-    if (this.integrated) this.integrated.focus();
-    else this.sessionEl?.focus({ preventScroll: true });
+    this.integrated?.focus();
   }
 
   checkRunnerCommand(kind: RunnerShortcut, checking: boolean): boolean {
+    if (!this.integrated?.available && (kind === 'skip' || kind === 'edit')) return false;
     return !this.closed && !!this.sessionHost?.checkCommand(kind, checking);
   }
 
@@ -108,10 +102,6 @@ export class SidebarRunnerView extends ItemView {
 
   toggleIntegratedFocus(view: MarkdownView): boolean {
     return this.integrated?.toggleFocus(view) ?? false;
-  }
-
-  updateButtonScale(value = this.plugin.settings.sidebarButtonScale): void {
-    applyButtonScale(this.contentEl, value);
   }
 
   updateDraftScale(value: number): void {
@@ -140,8 +130,7 @@ export class SidebarRunnerView extends ItemView {
   async onOpen(): Promise<void> {
     this.closed = false;
     this.contentEl.empty();
-    this.contentEl.addClass('rp-sidebar-runner-view');
-    this.updateButtonScale();
+    this.contentEl.addClass('rp-runner-session-view');
     this.renderInitializing();
 
     if (!this.hasLaunchMarker()) {
@@ -156,7 +145,7 @@ export class SidebarRunnerView extends ItemView {
    * One-shot post-setViewState handoff. The launch marker is ephemeral and is
    * consumed before any protocol context is retained by this instance.
    */
-  async initialize(context: SidebarRunnerLaunchContext): Promise<boolean> {
+  async initialize(context: RunnerLaunchContext): Promise<boolean> {
     if (
       this.closed
       || this.closeRequested
@@ -172,7 +161,7 @@ export class SidebarRunnerView extends ItemView {
     const generation = ++this.generation;
     this.initialized = true;
     this.launchContext = context;
-    this.renderShell();
+    const home = this.renderShell();
 
     this.activeLeafEventRef = this.app.workspace.on('active-leaf-change', () => {
       this.updateMismatchChrome();
@@ -187,36 +176,28 @@ export class SidebarRunnerView extends ItemView {
     this.contentEl.addEventListener('keydown', this.boundKeyHandler);
     this.updateMismatchChrome();
 
-    if (this.sessionEl === null) {
-      this.requestClose();
-      return false;
-    }
-
     const t = this.plugin.i18n.t.bind(this.plugin.i18n);
-    let integrated: RunnerSessionHostOptions['integrated'];
-    if (context.integrated) {
-      const home = this.sessionEl.parentElement!;
-      const surface = new IntegratedRunnerSurface(this.app.workspace, context.targetNote, this.sessionEl,
-        home, this.plugin.settings.integratedRunnerFollow !== false, t, this.boundKeyHandler,
-        this.plugin.settings.textSeparator === 'space' ? ' ' : '\n');
-      this.integrated = surface;
-      integrated = {
-        surface, draftParent: home,
-        revealDraft: async focus => {
-          const doc = home.ownerDocument;
-          const initial = doc.activeElement;
-          try { await this.app.workspace.revealLeaf(this.leaf); }
-          catch { return; }
-          if (!this.owns(generation) || this.leaf.view !== this
-            || (doc.activeElement !== initial && doc.activeElement !== doc.body && !home.contains(doc.activeElement))) return;
-          this.app.workspace.setActiveLeaf(this.leaf, { focus: false });
-          focus();
-        },
-      };
-      if (this.plugin.settings.enableRunnerDraft === false) {
-        const jump = home.createEl('button', { cls: 'rp-integrated-jump', text: t('sidebarRunner.focusNote') });
-        jump.addEventListener('click', () => surface.focus());
-      }
+    const question = home.createDiv();
+    const surface = new IntegratedRunnerSurface(this.app.workspace, context.targetNote, question,
+      home, this.plugin.settings.integratedRunnerFollow !== false, t, this.boundKeyHandler,
+      this.plugin.settings.textSeparator === 'space' ? ' ' : '\n');
+    this.integrated = surface;
+    const integrated = {
+      surface, draftParent: home,
+      revealDraft: async (focus: () => void) => {
+        const doc = home.ownerDocument;
+        const initial = doc.activeElement;
+        try { await this.app.workspace.revealLeaf(this.leaf); }
+        catch { return; }
+        if (!this.owns(generation) || this.leaf.view !== this
+          || (doc.activeElement !== initial && doc.activeElement !== doc.body && !home.contains(doc.activeElement))) return;
+        this.app.workspace.setActiveLeaf(this.leaf, { focus: false });
+        focus();
+      },
+    };
+    if (this.plugin.settings.enableRunnerDraft === false) {
+      const jump = home.createEl('button', { cls: 'rp-integrated-jump', text: t('sidebarRunner.focusNote') });
+      jump.addEventListener('click', () => surface.focus());
     }
     const host = new RunnerSessionHost({
       integrated,
@@ -233,9 +214,8 @@ export class SidebarRunnerView extends ItemView {
       getSnippetFolderPath: () => this.plugin.settings.snippetFolderPath,
       isRunnerDraftEnabled: () => this.plugin.settings.enableRunnerDraft !== false,
       getRunnerDraftScale: () => this.plugin.settings.runnerDraftScale,
-      keyHintsVisibleByDefault: this.plugin.settings.showRunnerKeyHints !== false,
+      keyHintsVisibleByDefault: this.plugin.settings.showRunnerKeyHints === true,
       getShortcuts: () => this.plugin.settings.runnerShortcuts,
-      autoFocusOnMount: false,
       withTargetNoteLock: (path, operation) =>
         this.plugin['insertMutex'].runExclusive(path, operation),
       t,
@@ -252,9 +232,9 @@ export class SidebarRunnerView extends ItemView {
 
     let mounted: boolean;
     try {
-      mounted = await host.mount(this.sessionEl);
+      mounted = await host.mount(question);
     } catch (error) {
-      console.error('[Protocol Former] Sidebar runner host failed to mount', error);
+      console.error('[Protocol Former] Runner session host failed to mount', error);
       host.dispose();
       this.requestClose();
       return false;
@@ -282,7 +262,7 @@ export class SidebarRunnerView extends ItemView {
     // create a fresh runner instead of revealing this closing leaf, and so
     // note-switch reveal no longer targets a dead view.
     if (this.launchContext !== null) {
-      this.plugin.unregisterSidebarRunnerLeaf(this.launchContext.targetNote.path, this.leaf);
+      this.plugin.unregisterRunnerLeaf(this.launchContext.targetNote.path, this.leaf);
     }
     this.clearRestoreDetachTimer();
 
@@ -311,8 +291,7 @@ export class SidebarRunnerView extends ItemView {
     this.boundNoteEl = null;
     this.mismatchEl = null;
     this.focusNoteButtonEl = null;
-    this.sessionEl = null;
-    this.contentEl.removeClass('rp-sidebar-runner-view');
+    this.contentEl.removeClass('rp-runner-session-view');
     this.contentEl.empty();
   }
 
@@ -323,7 +302,7 @@ export class SidebarRunnerView extends ItemView {
     });
   }
 
-  private renderShell(): void {
+  private renderShell(): HTMLElement {
     this.contentEl.empty();
     const root = this.contentEl.createDiv({ cls: 'rp-sidebar-runner-shell' });
     this.chromeEl = root.createDiv({ cls: 'rp-sidebar-runner-chrome' });
@@ -346,8 +325,7 @@ export class SidebarRunnerView extends ItemView {
       void this.focusBoundNote();
     });
 
-    const home = this.launchContext?.integrated ? root.createDiv({ cls: 'rp-integrated-home' }) : root;
-    this.sessionEl = home.createDiv({ cls: 'rp-sidebar-runner-session' });
+    return root.createDiv({ cls: 'rp-integrated-home' });
   }
 
   private updateBoundNoteChrome(): void {
@@ -417,6 +395,8 @@ export class SidebarRunnerView extends ItemView {
       return;
     }
     if (isTextEntryTarget(target)) return;
+    // The draft tab must never answer a question hidden by reading mode.
+    if (!this.integrated?.available && event.key !== 'Escape') return;
     // Escape and every runner shortcut resolve in the shared host; the shell
     // closes the leaf itself only when the host is missing or not mounted yet.
     if (this.sessionHost?.handleKeydown(event) === true) return;
@@ -437,7 +417,7 @@ export class SidebarRunnerView extends ItemView {
   }
 
   private hasLaunchMarker(): boolean {
-    return this.leaf.getEphemeralState()?.[SIDEBAR_RUNNER_LAUNCH_MARKER] === true;
+    return this.leaf.getEphemeralState()?.[RUNNER_SESSION_LAUNCH_MARKER] === true;
   }
 
   private consumeLaunchMarker(): void {
@@ -448,8 +428,8 @@ export class SidebarRunnerView extends ItemView {
     const state = this.leaf.getEphemeralState();
     if (state === null || typeof state !== 'object') return;
     const nextState = { ...(state as Record<string, unknown>) };
-    if (nextState[SIDEBAR_RUNNER_LAUNCH_MARKER] === undefined) return;
-    delete nextState[SIDEBAR_RUNNER_LAUNCH_MARKER];
+    if (nextState[RUNNER_SESSION_LAUNCH_MARKER] === undefined) return;
+    delete nextState[RUNNER_SESSION_LAUNCH_MARKER];
     this.leaf.setEphemeralState(nextState);
   }
 

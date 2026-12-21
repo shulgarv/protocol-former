@@ -1,5 +1,5 @@
 // Phase 75 Plan 04 (DEDUP-01) — focused unit tests for the snippet
-// picker renderer used by InlineRunnerModal: host-class wrapper, mode/rootPath, stale-result guard,
+// picker renderer used by RunnerSessionHost: host-class wrapper, mode/rootPath, stale-result guard,
 // optional DOM guard, copy locale dispatch, and back-button wiring.
 
 import { describe, it, expect, beforeEach, vi } from 'vitest';
@@ -135,12 +135,9 @@ describe('renderSnippetPicker (Phase 75 Plan 04)', () => {
       app: {} as never,
       snippetService: { load, listFolder: vi.fn(), listFolderDescendants: vi.fn() } as never,
       rootPath: '.radiprotocol/snippets',
-      hostClass: 'rp-stp-inline-host',
       copy: RU_COPY,
-      bindClick: (el, handler) => { (el as unknown as FakeNode).clickHandler = handler; },
       getCurrentNodeId: () => 'n1',
       onSnippetReady: vi.fn(),
-      onBack: vi.fn(),
     });
 
     expect(pickerCtorSpy).toHaveBeenCalledTimes(1);
@@ -152,14 +149,13 @@ describe('renderSnippetPicker (Phase 75 Plan 04)', () => {
     // caret is placed by the picker itself once the listing renders.
     expect(opts.autoFocusSearch).toBe(true);
 
-    const hostDivs = findByClass(zone, 'rp-stp-inline-host');
+    const hostDivs = findByClass(zone, 'rp-insert-snippet-picker-host');
     expect(hostDivs.length).toBe(1);
 
-    // Footer back button rendered when canStepBack === true.
-    expect(findByClass(zone, 'rp-step-back-btn').length).toBe(1);
+    expect(opts.hideSearchResultPath).toBe(true);
   });
 
-  it('passes inline host class through and roots at plain rootPath when subfolderPath is undefined', () => {
+  it('roots at plain rootPath when subfolderPath is undefined', () => {
     const zone = makeFakeNode();
     renderSnippetPicker(zone as unknown as HTMLElement,
       { ...STATE, subfolderPath: undefined },
@@ -167,18 +163,15 @@ describe('renderSnippetPicker (Phase 75 Plan 04)', () => {
         app: {} as never,
         snippetService: { load: vi.fn(), listFolder: vi.fn(), listFolderDescendants: vi.fn() } as never,
         rootPath: '.radiprotocol/snippets',
-        hostClass: 'rp-stp-inline-host',
         copy: EN_COPY,
-        bindClick: (el, handler) => { (el as unknown as FakeNode).clickHandler = handler; },
         getCurrentNodeId: () => 'n1',
         onSnippetReady: vi.fn(),
-        onBack: vi.fn(),
       },
     );
 
     const opts = pickerInstances[0]!.options as Record<string, unknown>;
     expect(opts.rootPath).toBe('.radiprotocol/snippets');
-    expect(findByClass(zone, 'rp-stp-inline-host').length).toBe(1);
+    expect(findByClass(zone, 'rp-insert-snippet-picker-host').length).toBe(1);
   });
 
   it('dispatches onSnippetReady with loaded snippet when guards pass', async () => {
@@ -196,12 +189,9 @@ describe('renderSnippetPicker (Phase 75 Plan 04)', () => {
       app: {} as never,
       snippetService: { load, listFolder: vi.fn(), listFolderDescendants: vi.fn() } as never,
       rootPath: '.radiprotocol/snippets',
-      hostClass: 'rp-stp-inline-host',
       copy: RU_COPY,
-      bindClick: (el, handler) => { (el as unknown as FakeNode).clickHandler = handler; },
       getCurrentNodeId: () => 'n1',
       onSnippetReady,
-      onBack: vi.fn(),
     });
 
     const opts = pickerInstances[0]!.options as Record<string, unknown>;
@@ -223,12 +213,9 @@ describe('renderSnippetPicker (Phase 75 Plan 04)', () => {
       app: {} as never,
       snippetService: { load, listFolder: vi.fn(), listFolderDescendants: vi.fn() } as never,
       rootPath: '.radiprotocol/snippets',
-      hostClass: 'rp-stp-inline-host',
       copy: RU_COPY,
-      bindClick: (el, handler) => { (el as unknown as FakeNode).clickHandler = handler; },
       getCurrentNodeId: () => 'n1',
       onSnippetReady,
-      onBack: vi.fn(),
     });
 
     const opts = pickerInstances[0]!.options as Record<string, unknown>;
@@ -257,13 +244,10 @@ describe('renderSnippetPicker (Phase 75 Plan 04)', () => {
       app: {} as never,
       snippetService: { load, listFolder: vi.fn(), listFolderDescendants: vi.fn() } as never,
       rootPath: '.radiprotocol/snippets',
-      hostClass: 'rp-stp-inline-host',
       copy: RU_COPY,
-      bindClick: (el, handler) => { (el as unknown as FakeNode).clickHandler = handler; },
       getCurrentNodeId: () => currentNodeId,
       presentAsyncError,
       onSnippetReady,
-      onBack: vi.fn(),
     });
 
     const opts = pickerInstances[0]!.options as Record<string, unknown>;
@@ -290,14 +274,11 @@ describe('renderSnippetPicker (Phase 75 Plan 04)', () => {
       app: {} as never,
       snippetService: { load, listFolder: vi.fn(), listFolderDescendants: vi.fn() } as never,
       rootPath: '.radiprotocol/snippets',
-      hostClass: 'rp-stp-inline-host',
       copy: EN_COPY,
-      bindClick: (el, handler) => { (el as unknown as FakeNode).clickHandler = handler; },
       getCurrentNodeId: () => 'n1',
       isStillMounted: () => false,
       presentAsyncError,
       onSnippetReady,
-      onBack: vi.fn(),
     });
 
     const opts = pickerInstances[0]!.options as Record<string, unknown>;
@@ -308,43 +289,5 @@ describe('renderSnippetPicker (Phase 75 Plan 04)', () => {
 
     expect(onSnippetReady).not.toHaveBeenCalled();
     expect(presentAsyncError).not.toHaveBeenCalled();
-  });
-
-  it('wires footer Back button to host onBack', () => {
-    const zone = makeFakeNode();
-    const onBack = vi.fn();
-    renderSnippetPicker(zone as unknown as HTMLElement, STATE, {
-      app: {} as never,
-      snippetService: { load: vi.fn(), listFolder: vi.fn(), listFolderDescendants: vi.fn() } as never,
-      rootPath: '.radiprotocol/snippets',
-      hostClass: 'rp-stp-inline-host',
-      copy: RU_COPY,
-      bindClick: (el, handler) => { (el as unknown as FakeNode).clickHandler = handler; },
-      getCurrentNodeId: () => 'n1',
-      onSnippetReady: vi.fn(),
-      onBack,
-    });
-    const back = findByClass(zone, 'rp-step-back-btn')[0]!;
-    back.clickHandler?.({} as MouseEvent);
-    expect(onBack).toHaveBeenCalledTimes(1);
-  });
-
-  it('omits Back button when canStepBack is false', () => {
-    const zone = makeFakeNode();
-    renderSnippetPicker(zone as unknown as HTMLElement,
-      { ...STATE, canStepBack: false, undoStackSize: 0 },
-      {
-        app: {} as never,
-        snippetService: { load: vi.fn(), listFolder: vi.fn(), listFolderDescendants: vi.fn() } as never,
-        rootPath: '.radiprotocol/snippets',
-        hostClass: 'rp-stp-inline-host',
-        copy: RU_COPY,
-        bindClick: (el, handler) => { (el as unknown as FakeNode).clickHandler = handler; },
-        getCurrentNodeId: () => 'n1',
-        onSnippetReady: vi.fn(),
-        onBack: vi.fn(),
-      },
-    );
-    expect(findByClass(zone, 'rp-step-back-btn').length).toBe(0);
   });
 });

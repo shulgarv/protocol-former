@@ -134,8 +134,7 @@ export interface UndoEntry {
   nodeId: string;
   /** accumulatedText BEFORE this user action — full string snapshot (D-04, RUN-07) */
   textSnapshot: string;
-  /** Deep snapshot of the loop context stack at the moment this entry was pushed.
-   *  Must be a spread copy — NOT a live reference (LOOP-05, Pitfall 1 in RESEARCH.md). */
+  /** Copy each loop frame on push so later iterations cannot mutate history. */
   loopContextStack: LoopContext[];
   /** Phase 31 D-08: marks an entry pushed by chooseSnippetBranch. stepBack
    *  restores currentNodeId (the question) and runnerStatus='at-node' — so the

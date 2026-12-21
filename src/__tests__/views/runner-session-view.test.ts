@@ -61,10 +61,10 @@ vi.mock('../../views/runner-session-host', () => ({
 
 import { TFile, WorkspaceLeaf } from 'obsidian';
 import {
-  SidebarRunnerView,
-  SIDEBAR_RUNNER_LAUNCH_MARKER,
-  createSidebarRunnerEphemeralState,
-} from '../../views/sidebar-runner-view';
+  RunnerSessionView,
+  RUNNER_SESSION_LAUNCH_MARKER,
+  createRunnerEphemeralState,
+} from '../../views/runner-session-view';
 
 type TestLeaf = any;
 
@@ -130,6 +130,7 @@ function makeEnvironment(initialActivePath = 'notes/target.md') {
       }),
     },
     workspace: {
+      getLeavesOfType: vi.fn(() => []),
       on: vi.fn((event: string, handler: (...args: any[]) => void) => {
         handlers.set(event, [...(handlers.get(event) ?? []), handler]);
         return { event, handler } satisfies WorkspaceEventRef;
@@ -171,9 +172,9 @@ function makeEnvironment(initialActivePath = 'notes/target.md') {
     protocolDocumentParser: {},
     snippetService: {},
     insertMutex: { runExclusive: vi.fn(async (_path: string, operation: () => Promise<void>) => operation()) },
-    sidebarRunnersByNote: new Map<string, WorkspaceLeaf>(),
-    unregisterSidebarRunnerLeaf(notePath: string, leaf: WorkspaceLeaf): void {
-      if (plugin.sidebarRunnersByNote.get(notePath) === leaf) plugin.sidebarRunnersByNote.delete(notePath);
+    runnerLeavesByNote: new Map<string, WorkspaceLeaf>(),
+    unregisterRunnerLeaf(notePath: string, leaf: WorkspaceLeaf): void {
+      if (plugin.runnerLeavesByNote.get(notePath) === leaf) plugin.runnerLeavesByNote.delete(notePath);
     },
   };
 
@@ -214,21 +215,21 @@ async function openMarkedView(
   },
 ) {
   const leaf = new DelegatingLeaf(environment.app) as TestLeaf;
-  const view = new SidebarRunnerView(leaf, environment.plugin);
+  const view = new RunnerSessionView(leaf, environment.plugin);
   leaf.view = view;
   environment.allLeaves.push(leaf);
   // Real Obsidian ordering: onOpen runs while setViewState creates the view,
   // THEN the eState argument is applied to the view, then main.ts calls
   // initialize(). Mirror that here so the marker handoff is exercised.
   await view.onOpen();
-  leaf.setEphemeralState(createSidebarRunnerEphemeralState());
+  leaf.setEphemeralState(createRunnerEphemeralState());
   const initialized = await view.initialize(context);
   return { environment, leaf, view, context, initialized };
 }
 
 function keyboardEvent(
   key: string,
-  target: { tagName: string } | null = null,
+  target: { tagName: string; closest?: () => null } | null = null,
 ): KeyboardEvent {
   return {
     type: 'keydown',
@@ -247,7 +248,7 @@ beforeEach(() => {
   hostState.instances.length = 0;
 });
 
-describe('SidebarRunnerView transient initialization', () => {
+describe('RunnerSessionView transient initialization', () => {
   it('consumes a marked launch, keeps durable state empty, and mounts one approved host', async () => {
     const context = {
       protocolPath: 'Protocols/chest.rp.json',
@@ -261,9 +262,8 @@ describe('SidebarRunnerView transient initialization', () => {
     expect(harness.leaf.getEphemeralState()).toEqual({});
     expect(hostState.instances).toHaveLength(1);
     expect(hostState.instances[0]!.options).toMatchObject(context);
-    expect(hostState.instances[0]!.root).toBe(
-      harness.view.contentEl.querySelector('.rp-sidebar-runner-session'),
-    );
+    expect(hostState.instances[0]!.options.integrated).toBeDefined();
+    expect(harness.view.contentEl.contains(hostState.instances[0]!.root as Node)).toBe(false);
   });
 
   it('accepts the launch marker handed off through the view after onOpen (real Obsidian delegation)', async () => {
@@ -273,15 +273,15 @@ describe('SidebarRunnerView transient initialization', () => {
     // marker must be visible to initialize even though onOpen never saw it.
     const environment = makeEnvironment();
     const leaf = new DelegatingLeaf(environment.app) as TestLeaf;
-    const view = new SidebarRunnerView(leaf, environment.plugin);
+    const view = new RunnerSessionView(leaf, environment.plugin);
     leaf.view = view;
 
     await view.onOpen();
     expect(view.getEphemeralState()).toEqual({});
 
     // setViewState tail: eState reaches the view instance.
-    leaf.setEphemeralState(createSidebarRunnerEphemeralState());
-    expect(view.getEphemeralState()).toEqual({ [SIDEBAR_RUNNER_LAUNCH_MARKER]: true });
+    leaf.setEphemeralState(createRunnerEphemeralState());
+    expect(view.getEphemeralState()).toEqual({ [RUNNER_SESSION_LAUNCH_MARKER]: true });
 
     const context = {
       protocolPath: 'Protocols/chest.rp.json',
@@ -300,7 +300,7 @@ describe('SidebarRunnerView transient initialization', () => {
     try {
       const environment = makeEnvironment();
       const leaf = new (WorkspaceLeaf as any)(environment.app) as TestLeaf;
-      const view = new SidebarRunnerView(leaf, environment.plugin);
+      const view = new RunnerSessionView(leaf, environment.plugin);
       leaf.view = view;
 
       await view.onOpen();
@@ -315,7 +315,7 @@ describe('SidebarRunnerView transient initialization', () => {
   });
 });
 
-describe('SidebarRunnerView bound-note chrome and focus policy', () => {
+describe('RunnerSessionView bound-note chrome and focus policy', () => {
   it('shows bound-note chrome only while focus is off the bound note', async () => {
     const harness = await openMarkedView();
     const chrome = harness.view.contentEl.querySelector('.rp-sidebar-runner-chrome')!;
@@ -406,7 +406,7 @@ describe('SidebarRunnerView bound-note chrome and focus policy', () => {
   });
 });
 
-describe('SidebarRunnerView close and keyboard policy', () => {
+describe('RunnerSessionView close and keyboard policy', () => {
   it('routes dirty Escape to confirmation and detaches only after the host approves', async () => {
     const harness = await openMarkedView();
     const host = hostState.instances[0]!;
@@ -448,17 +448,17 @@ describe('SidebarRunnerView close and keyboard policy', () => {
     expect(hostState.instances[0]!.disposeCalls).toBe(1);
   });
 
-  it('delegates Back/Redo keys, detaches on non-input Escape, and ignores input Escape', async () => {
+  it('ignores history keys without a visible question, detaches on non-input Escape, and ignores input Escape', async () => {
     const harness = await openMarkedView();
     hostState.handleKeydownResult = false;
     const back = keyboardEvent('ArrowLeft');
     const redo = keyboardEvent('ArrowRight');
     harness.view.contentEl.dispatchEvent(back as any);
     harness.view.contentEl.dispatchEvent(redo as any);
-    expect(hostState.instances[0]!.handleKeydown).toHaveBeenNthCalledWith(1, back);
-    expect(hostState.instances[0]!.handleKeydown).toHaveBeenNthCalledWith(2, redo);
+    expect(hostState.instances[0]!.handleKeydown).not.toHaveBeenCalled();
+    expect(harness.view.checkRunnerCommand('skip', true)).toBe(false);
 
-    const inputEscape = keyboardEvent('Escape', { tagName: 'TEXTAREA' });
+    const inputEscape = keyboardEvent('Escape', { tagName: 'TEXTAREA', closest: () => null });
     harness.view.contentEl.dispatchEvent(inputEscape as any);
     expect(harness.leaf.detachCalls).toBe(0);
 
@@ -495,7 +495,7 @@ describe('SidebarRunnerView close and keyboard policy', () => {
 
   it('cleans host, timer, event, keyboard, marker, DOM, and context idempotently', async () => {
     const harness = await openMarkedView();
-    expect(harness.environment.handlerCount('active-leaf-change')).toBe(1);
+    expect(harness.environment.handlerCount('active-leaf-change')).toBe(2);
     expect(harness.environment.vaultHandlerCount('rename')).toBe(1);
 
     await harness.view.onClose();
@@ -505,7 +505,7 @@ describe('SidebarRunnerView close and keyboard policy', () => {
     expect(harness.environment.handlerCount('active-leaf-change')).toBe(0);
     expect(harness.environment.vaultHandlerCount('rename')).toBe(0);
     expect(harness.view.contentEl.children).toHaveLength(0);
-    expect(harness.view.contentEl.hasClass('rp-sidebar-runner-view')).toBe(false);
+    expect(harness.view.contentEl.hasClass('rp-runner-session-view')).toBe(false);
     expect((harness.view as any).launchContext).toBeNull();
     expect((harness.view as any).restoreDetachTimer).toBeNull();
     expect(harness.leaf.getEphemeralState()).toEqual({});

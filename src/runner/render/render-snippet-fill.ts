@@ -11,7 +11,7 @@ import type { Translator } from '../../i18n';
 //     when `SnippetService.resolveSnippet` returns `legacy-json`.
 //
 // Hosts retain:
-//   - SnippetService.resolveSnippet orchestration (InlineRunnerModal handleSnippetFill).
+//   - SnippetService.resolveSnippet orchestration (RunnerSessionHost handleSnippetFill).
 //   - SnippetFillInModal lifecycle (`fillModal`/`isFillModalOpen` gate is host-owned).
 //   - completeSnippet dispatch + autosave / accumulator-delta append + re-render.
 //
@@ -50,7 +50,7 @@ export function renderSnippetFillNotFound(
 }
 
 /** Phase 2 (JSON-removal): Replace the zone with the localised unsupported-
- *  legacy-JSON-format message. Consumed by InlineRunnerModal when
+ *  legacy-JSON-format message. Consumed by RunnerSessionHost when
  *  `SnippetService.resolveSnippet` returns `{ status: 'legacy-json', path }`. */
 export function renderSnippetFillUnsupportedFormat(
   zone: HTMLElement,

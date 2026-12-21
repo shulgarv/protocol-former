@@ -18,20 +18,7 @@ import {
 } from './expansion/rules';
 import { DEFAULT_UI_SCALE, MAX_UI_SCALE, MIN_UI_SCALE, normalizeUiScale } from './utils/ui-scale';
 
-/** Phase 67 (D-05): renamed from InlineRunnerPosition; width/height optional for back-compat (D-06).
- *  Existing on-disk records have only {left, top}; missing width/height fall back to
- *  INLINE_RUNNER_DEFAULT_WIDTH (360) / INLINE_RUNNER_DEFAULT_HEIGHT (240) in the modal layer.
- *  Settings field name `inlineRunnerPosition` is intentionally NOT renamed — preserves
- *  on-disk back-compat per Standing Pitfall #11. */
-export interface InlineRunnerLayout {
-  left: number;
-  top: number;
-  width?: number;
-  height?: number;
-}
-
-export type ButtonScaleSetting = 'menuButtonScale' | 'sidebarButtonScale';
-type ScaleSetting = ButtonScaleSetting | 'runnerDraftScale';
+type ScaleSetting = 'menuButtonScale' | 'runnerDraftScale';
 
 export function applyButtonScale(el: HTMLElement, value: unknown): void {
   el.setCssProps({ '--rp-button-scale': String(normalizeUiScale(value) / 100) });
@@ -46,24 +33,17 @@ export interface RadiProtocolSettings {
   protocolFolderPath: string;
   /** Separator inserted before each new text chunk in the runner (D-08, SEP-01). Default: 'newline'. */
   textSeparator: 'newline' | 'space';
-  /** Legacy preference for installs predating the presentation selector. */
-  useSidebarRunner?: boolean;
-  runnerPresentation?: 'floating' | 'sidebar' | 'integrated';
   integratedRunnerFollow?: boolean;
-  /** Percentage of the default button size, independent for the two sidebar views. */
   menuButtonScale?: number;
-  sidebarButtonScale?: number;
   /** Hidden only in the plugin menu, not in the palette. Missing = all visible. */
   hiddenMenuCommands?: PluginMenuCommandId[];
   /** Show the session-only conclusion scratchpad in the runner. Absent = enabled. */
   enableRunnerDraft?: boolean;
   /** Percentage of the default conclusion draft size in either presentation. */
   runnerDraftScale?: number;
-  /** Start each runner session with the keyboard hint row visible. Absent = enabled. */
+  /** Start each runner session with the keyboard hint row visible. Absent = disabled. */
   showRunnerKeyHints?: boolean;
   runnerShortcuts?: ShortcutOverrides;
-  /** Phase 60 (D-01): Last dragged inline runner position; Phase 67 (D-05/D-06) extended with optional width/height. */
-  inlineRunnerPosition?: InlineRunnerLayout | null;
   /** Phase 84 (I18N-01): UI language. Default 'en' for new installs; existing installs without this key default to 'ru' for backward compat. */
   locale: 'en' | 'ru';
   /** Slice 9 — community library registry endpoint override (advanced).
@@ -96,25 +76,16 @@ export interface RadiProtocolSettings {
   textExpansionMode?: 'auto' | 'delimiter';
 }
 
-export function runnerPresentation(settings: RadiProtocolSettings) {
-  const mode = settings.runnerPresentation;
-  return mode === 'sidebar' || mode === 'integrated' || mode === 'floating'
-    ? mode : settings.useSidebarRunner === true ? 'sidebar' : 'floating';
-}
-
 export const DEFAULT_SETTINGS: RadiProtocolSettings = {
   snippetFolderPath: 'Snippets',
   snippetTreeExpandedPaths: [],
   protocolFolderPath: 'Protocols',
   textSeparator: 'newline',
-  useSidebarRunner: false,
   integratedRunnerFollow: true,
   menuButtonScale: DEFAULT_UI_SCALE,
-  sidebarButtonScale: DEFAULT_UI_SCALE,
   enableRunnerDraft: true,
   runnerDraftScale: DEFAULT_UI_SCALE,
-  showRunnerKeyHints: true,
-  inlineRunnerPosition: null,
+  showRunnerKeyHints: false,
   locale: 'en',
   libraryRegistryUrl: '',
   libraryLastSubmittedVersions: {},
@@ -228,23 +199,6 @@ export class RadiProtocolSettingsTab extends PluginSettingTab {
       });
 
     new Setting(containerEl)
-      .setName(t('settings.runnerPresentation'))
-      .setDesc(t('settings.runnerPresentationDesc'))
-      .addDropdown(drop => {
-        drop.selectEl.setAttribute('aria-label', t('settings.runnerPresentation'));
-        drop.addOption('floating', t('settings.runnerFloating'))
-          .addOption('sidebar', t('settings.runnerSidebar'))
-          .addOption('integrated', t('settings.runnerIntegrated'))
-          .setValue(runnerPresentation(this.plugin.settings))
-          .onChange(async value => {
-            if (value !== 'floating' && value !== 'sidebar' && value !== 'integrated') return;
-            this.plugin.settings.runnerPresentation = value;
-            this.plugin.settings.useSidebarRunner = value !== 'floating';
-            await this.plugin.saveSettings();
-          });
-      });
-
-    new Setting(containerEl)
       .setName(t('settings.integratedFollow'))
       .setDesc(t('settings.integratedFollowDesc'))
       .addToggle(toggle => {
@@ -257,7 +211,6 @@ export class RadiProtocolSettingsTab extends PluginSettingTab {
       });
 
     this.addScaleSetting(containerEl, 'menuButtonScale', t('settings.menuButtonScale'), t('settings.menuButtonScaleDesc'));
-    this.addScaleSetting(containerEl, 'sidebarButtonScale', t('settings.sidebarButtonScale'), t('settings.sidebarButtonScaleDesc'));
 
     new Setting(containerEl)
       .setName(t('settings.enableRunnerDraft'))
@@ -278,7 +231,7 @@ export class RadiProtocolSettingsTab extends PluginSettingTab {
       .setDesc(t('settings.runnerKeyHintsDesc'))
       .addToggle(toggle => {
         toggle.toggleEl.setAttribute('aria-label', t('settings.runnerKeyHints'));
-        toggle.setValue(this.plugin.settings.showRunnerKeyHints !== false)
+        toggle.setValue(this.plugin.settings.showRunnerKeyHints === true)
           .onChange(async (value) => {
             this.plugin.settings.showRunnerKeyHints = value;
             await this.plugin.saveSettings();
@@ -742,7 +695,7 @@ export class RadiProtocolSettingsTab extends PluginSettingTab {
     };
     const preview = (value: number) => {
       if (key === 'runnerDraftScale') this.plugin.refreshDraftScale(value);
-      else this.plugin.refreshButtonScale(key, value);
+      else this.plugin.refreshButtonScale(value);
     };
     const commit = (value: number) => {
       sync(value);

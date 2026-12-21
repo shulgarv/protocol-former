@@ -41,7 +41,6 @@ const CSS_FILES = [
   'loop-support',
   'snippet-tree-picker',
   'runner-session',
-  'inline-runner',
   'protocol-editor',
   'donate-section',
   // Typed text expansion (rules editor lives in the settings tab).

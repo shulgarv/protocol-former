@@ -4,7 +4,7 @@ import type { Vault } from 'obsidian';
 
 /**
  * Ensure a folder exists in the vault, creating it if necessary.
- * Guards against vault.createFolder() throwing on existing paths (SNIP-08, RESEARCH.md Pitfall 2).
+ * vault.createFolder() can throw if the path already exists.
  */
 export async function ensureFolderPath(vault: Vault, folderPath: string): Promise<void> {
   const exists = await vault.adapter.exists(folderPath);

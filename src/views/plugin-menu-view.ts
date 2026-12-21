@@ -21,7 +21,7 @@ interface CommandRegistry {
 
 
 /**
- * Persistent right-sidebar menu shell. Unlike the transient sidebar runner,
+ * Persistent right-sidebar menu shell. Unlike the transient draft tab,
  * this view is durable workspace state: main.ts registers it before
  * onLayoutReady and never detaches it on unload, so Obsidian restores the leaf
  * across restarts by itself.

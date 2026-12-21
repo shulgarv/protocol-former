@@ -1,4 +1,4 @@
-import { TFile, TFolder, setIcon, type App, type Editor, type EventRef } from 'obsidian';
+import { TFile, TFolder, type App, type Editor, type EventRef } from 'obsidian';
 import { GraphValidator } from '../graph/graph-validator';
 import type { AnswerNode, ParseResult, ProtocolGraph, QuestionNode, RPEdge } from '../graph/graph-model';
 import { isLibraryManagedPath } from '../library/library-paths';
@@ -14,14 +14,10 @@ import { RunnerSnippetModal } from './runner-snippet-modal';
 import type { RunnerOptionTarget } from '../runner/option-target';
 import { ProtocolRunner } from '../runner/protocol-runner';
 import { RunnerOutput, type AccumulatorDelta } from '../runner/runner-output';
-import { RunnerProgress } from '../runner/runner-progress';
-import { renderCompleteHeading } from '../runner/render/render-complete';
 import { renderErrorList } from '../runner/render/render-error';
-import { renderRunnerFooter } from '../runner/render/render-footer';
 import { applyOptionBadges, createKeyHints } from '../runner/render/render-key-hints';
 import { renderLoopPicker } from '../runner/render/render-loop-picker';
 import type { OptionHost } from '../runner/render/render-options';
-import { createProgressBar } from '../runner/render/render-progress';
 import { renderQuestionAtNode } from '../runner/render/render-question';
 import {
   renderSnippetFillLoading,
@@ -50,14 +46,6 @@ function currentActiveElement(): Element | null {
   return typeof document === 'undefined' ? null : document.activeElement;
 }
 
-function protocolDisplayName(path: string): string {
-  const base = path.split('/').pop() ?? path;
-  return base
-    .replace(/\.rp\.json$/i, '')
-    .replace(/\.json$/i, '')
-    .replace(/\.canvas$/i, '');
-}
-
 interface RenderRequests {
   /** One render only: history restores a path, never a cached template. */
   pickedTemplate?: MdTemplateSnippet;
@@ -77,15 +65,12 @@ export interface RunnerSessionHostOptions {
   getSnippetFolderPath(): string;
   isRunnerDraftEnabled?(): boolean;
   getRunnerDraftScale?(): number | undefined;
-  /** Floating shells take focus on open; the sidebar leaf already owns it. */
-  autoFocusOnMount?: boolean;
-  /** Optional editor projection; all session state and writes stay in this host. */
-  integrated?: {
+  integrated: {
     surface: Pick<IntegratedRunnerSurface, 'beginManual' | 'finishManual' | 'answering' | 'available' | 'afterRender'>;
     draftParent: HTMLElement;
     revealDraft(focus: () => void): Promise<void>;
   };
-  /** Initial hint-row visibility for this session. Absent = visible. */
+  /** Initial hint-row visibility for this session. Absent = hidden. */
   keyHintsVisibleByDefault?: boolean;
   getShortcuts?(): ShortcutOverrides | undefined;
   withTargetNoteLock(path: string, operation: () => Promise<void>): Promise<void>;
@@ -95,7 +80,7 @@ export interface RunnerSessionHostOptions {
 }
 
 /**
- * Presentation-neutral owner of one transient protocol execution session.
+ * Owns one inline protocol session and its conclusion draft.
  * Construction is inert; mount() creates DOM and starts asynchronous bootstrap.
  */
 export class RunnerSessionHost {
@@ -118,12 +103,8 @@ export class RunnerSessionHost {
   private conclusionBlocks: ConclusionBlock[] = [];
 
   private rootEl: HTMLElement | null = null;
-  private headerEl: HTMLElement | null = null;
-  private progress: RunnerProgress | null = null;
-  private renderProgress: ((percent: number) => void) | null = null;
   private contentEl: HTMLElement | null = null;
   private actionsEl: HTMLElement | null = null;
-  private footerBtnRowEl: HTMLElement | null = null;
   /** Options rendered by the current state, in numeric-dispatch order. */
   private renderedOptions: RunnerOptionTarget[] = [];
   /** Session-scoped hint-row visibility (H); seeded from settings when the session opens. */
@@ -149,7 +130,7 @@ export class RunnerSessionHost {
 
   constructor(options: RunnerSessionHostOptions) {
     this.options = options;
-    this.hintsVisible = !options.integrated && options.keyHintsVisibleByDefault !== false;
+    this.hintsVisible = options.keyHintsVisibleByDefault === true;
     this.runner = new ProtocolRunner({
       defaultSeparator: options.getTextSeparator(),
       t: options.t,
@@ -209,10 +190,6 @@ export class RunnerSessionHost {
         else this.options.onRequestClose();
       }
     });
-  }
-
-  getHeaderElement(): HTMLElement | null {
-    return this.headerEl;
   }
 
   async mount(rootEl: HTMLElement): Promise<boolean> {
@@ -277,9 +254,7 @@ export class RunnerSessionHost {
     });
     this.rootEl = rootEl;
     this.buildDom(rootEl);
-    // The floating shell is opened by an explicit command, so taking focus is
-    // expected; the sidebar leaf already owns focus and opts out.
-    this.focusAfterRender = this.options.autoFocusOnMount !== false;
+    this.focusAfterRender = false;
     this.targetDeleteEventRef = this.options.app.vault.on('delete', (deletedFile) => {
       if (
         !this.mounted
@@ -331,7 +306,6 @@ export class RunnerSessionHost {
     if (!this.isLifecycleCurrent(lifecycleGeneration)) return false;
 
     this.graph = parseResult.graph;
-    this.progress = new RunnerProgress(this.graph, this.options.startNodeId);
     // The draft panel is built in mount() before the protocol file is read, so
     // seed the protocol's preconfigured items once the document is validated.
     this.conclusionDraft?.setPresetBlocks(this.conclusionBlocks);
@@ -388,12 +362,8 @@ export class RunnerSessionHost {
       this.rootEl.empty();
     }
     this.rootEl = null;
-    this.headerEl = null;
-    this.progress = null;
-    this.renderProgress = null;
     this.contentEl = null;
     this.actionsEl = null;
-    this.footerBtnRowEl = null;
     this.renderHints = null;
     this.renderedOptions = [];
     this.graph = null;
@@ -404,9 +374,9 @@ export class RunnerSessionHost {
 
   checkCommand(kind: RunnerShortcut, checking: boolean): boolean {
     if (!this.mounted || !this.graph || this.hasOpenChildModal() || !actionAvailable(kind, this.buildKeyContext())) return false;
-    if (this.options.integrated?.surface.answering && kind !== 'focus-note' && kind !== 'close') return false;
+    if (this.options.integrated.surface.answering && kind !== 'focus-note' && kind !== 'close') return false;
     if (checking) return true;
-    if (kind === 'skip' || kind === 'edit' || (kind === 'focus-note' && this.options.integrated && !this.options.integrated.surface.answering)) {
+    if (kind === 'skip' || kind === 'edit' || (kind === 'focus-note' && !this.options.integrated.surface.answering)) {
       this.rootEl?.focus({ preventScroll: true });
     }
     return this.handleKeyAction({ kind });
@@ -442,12 +412,12 @@ export class RunnerSessionHost {
     return {
       mode: 'ready',
       optionCount: this.renderedOptions.length,
-      canStepBack: 'canStepBack' in state ? state.canStepBack : Boolean(this.options.integrated && state.status === 'complete'),
+      canStepBack: 'canStepBack' in state ? state.canStepBack : state.status === 'complete',
       canRedo: 'canRedo' in state ? state.canRedo : false,
       canSkip: this.canSkipCurrentQuestion(state),
       canEdit: !!this.editableQuestion(state),
       hasConclusionDraft,
-      canInsertConclusion: hasConclusionDraft && !this.options.integrated?.surface.answering
+      canInsertConclusion: hasConclusionDraft && !this.options.integrated.surface.answering
         && state.status !== 'awaiting-snippet-fill' && draft.hasUninsertedText(),
     };
   }
@@ -485,7 +455,7 @@ export class RunnerSessionHost {
         void this.handleSkipClick();
         return true;
       case 'focus-note':
-        if (this.options.integrated?.surface.available && this.canSkipCurrentQuestion(this.runner.getState())) {
+        if (this.options.integrated.surface.available && this.canSkipCurrentQuestion(this.runner.getState())) {
           void this.manualAnswer();
         } else if (!this.draftTarget?.focus()) {
           this.options.notify(this.options.t('runnerDraft.noEditor'));
@@ -493,12 +463,10 @@ export class RunnerSessionHost {
         return true;
       case 'focus-conclusion': {
         if (this.conclusionDraft === null) return false;
-        if (this.options.integrated) {
-          const draft = this.conclusionDraft;
-          void this.options.integrated.revealDraft(() => {
-            if (this.mounted && draft === this.conclusionDraft) draft.focusInput();
-          });
-        } else this.conclusionDraft.focusInput();
+        const draft = this.conclusionDraft;
+        void this.options.integrated.revealDraft(() => {
+          if (this.mounted && draft === this.conclusionDraft) draft.focusInput();
+        });
         return true;
       }
       case 'insert-conclusion':
@@ -522,7 +490,6 @@ export class RunnerSessionHost {
   private navigateHistory(direction: 'back' | 'redo'): void {
     if (direction === 'back') this.runner.stepBack();
     else this.runner.redo();
-    this.progress?.resetWatermark();
     this.render();
   }
 
@@ -564,18 +531,6 @@ export class RunnerSessionHost {
     // Tab order while still letting the host return focus after a rerender.
     rootEl.setAttribute('tabindex', '-1');
 
-    if (!this.options.integrated) {
-      const header = rootEl.createDiv({ cls: 'rp-runner-session-header' });
-      this.headerEl = header;
-      const title = header.createDiv({ cls: 'rp-runner-session-title' });
-      title.createSpan({
-        cls: 'rp-runner-session-title-text',
-        text: protocolDisplayName(this.options.protocolPath),
-        attr: { title: this.options.protocolPath },
-      });
-      this.renderProgress = createProgressBar(header, this.options.t);
-    }
-
     this.contentEl = rootEl.createDiv({ cls: 'rp-runner-session-content' });
     this.contentEl.createEl('p', {
       text: this.options.t('protocolRunner.starting'),
@@ -583,7 +538,7 @@ export class RunnerSessionHost {
     });
     this.actionsEl = rootEl.createDiv({ cls: 'rp-runner-session-actions' });
     if (this.options.isRunnerDraftEnabled?.() !== false) {
-      const draftEl = (this.options.integrated?.draftParent ?? rootEl).createDiv({ cls: 'rp-runner-draft-container' });
+      const draftEl = this.options.integrated.draftParent.createDiv({ cls: 'rp-runner-draft-container' });
       let wasDirty = false;
       this.conclusionDraft = new RunnerConclusionDraft(
         draftEl, this.options.t, () => { void this.insertConclusionDraft(); },
@@ -601,10 +556,6 @@ export class RunnerSessionHost {
     }
     const footer = rootEl.createDiv({ cls: 'rp-runner-session-footer' });
     this.renderHints = createKeyHints(footer, this.options.t);
-    if (!this.options.integrated) {
-      this.footerBtnRowEl = footer.createDiv({ cls: 'rp-runner-session-footer-btn-row' });
-      this.renderFooterCloseButton();
-    }
   }
 
   private render(requests: RenderRequests = {}): void {
@@ -650,7 +601,6 @@ export class RunnerSessionHost {
     const write = this.getWriteStatus();
     this.conclusionDraft?.setBusy((write !== null && write.kind !== 'draft')
       || state.status === 'awaiting-snippet-fill');
-    this.renderProgress?.(this.progress?.percent(state) ?? 0);
     this.contentEl.empty();
     this.actionsEl.removeAttribute('aria-busy');
     this.actionsEl.empty();
@@ -661,16 +611,8 @@ export class RunnerSessionHost {
       : state.status === 'at-node' || state.status === 'awaiting-loop-pick';
     this.rootEl?.toggleClass('rp-state-actions', hasActions);
     this.rootEl?.toggleClass('rp-state-content-only', !hasActions);
-    if (this.options.integrated) {
-      this.updateCompletionColor(!write && state.status === 'complete'
-        && (!this.selfCheckEnabled || this.checkedSelfCheckItems.size === this.selfCheckItems.length));
-    }
-
-    if (this.footerBtnRowEl !== null) {
-      this.footerBtnRowEl.empty();
-      this.renderFooterCloseButton();
-    }
-
+    this.updateCompletionColor(!write && state.status === 'complete'
+      && (!this.selfCheckEnabled || this.checkedSelfCheckItems.size === this.selfCheckItems.length));
     if (write !== null) {
       const isCurrent = () => this.isRenderCurrent(lifecycleGeneration, operationGeneration);
       renderWriteStatus(this.contentEl, this.actionsEl, write, {
@@ -719,7 +661,7 @@ export class RunnerSessionHost {
               if (!this.isOperationCurrent(lifecycleGeneration, operationGeneration)) return;
               // The clicked button will be removed. Give the dialog a stable
               // return target, also covering direct files that need no dialog.
-              if (this.options.integrated) this.rootEl?.focus({ preventScroll: true });
+              this.rootEl?.focus({ preventScroll: true });
               if (isFileBound) {
                 this.runner.pickFileBoundSnippet(
                   state.currentNodeId,
@@ -741,9 +683,6 @@ export class RunnerSessionHost {
           });
         }
 
-        if (result === 'rendered') {
-          this.renderFooterIcons(state.canStepBack, this.canSkipCurrentQuestion(state), state.canRedo);
-        }
         return;
       }
 
@@ -756,7 +695,7 @@ export class RunnerSessionHost {
         return;
 
       case 'awaiting-loop-pick': {
-        const rendered = renderLoopPicker(
+        renderLoopPicker(
           this.contentEl,
           this.actionsEl,
           this.graph,
@@ -766,13 +705,11 @@ export class RunnerSessionHost {
             onChooseLoopBranch: choose,
           },
         );
-        if (rendered) this.renderFooterIcons(state.canStepBack, false, state.canRedo);
         return;
       }
 
       case 'awaiting-snippet-fill':
         renderSnippetFillLoading(this.contentEl);
-        this.renderFooterIcons(state.canStepBack, false, state.canRedo);
         if (pickedTemplate?.path === state.snippetId) {
           void this.insertSnippet(pickedTemplate, lifecycleGeneration, operationGeneration);
         } else {
@@ -782,7 +719,6 @@ export class RunnerSessionHost {
 
       case 'complete':
         if (!this.selfCheckEnabled || this.selfCheckItems.length === 0) {
-          if (!this.options.integrated) renderCompleteHeading(this.contentEl);
           if (!this.conclusionDraft?.getText().trim()) this.scheduleCompletionClose(lifecycleGeneration, operationGeneration);
         } else {
           this.renderSelfCheckCompletion(
@@ -812,7 +748,7 @@ export class RunnerSessionHost {
       return;
     }
     this.renderShortcuts();
-    if (this.getWriteStatus()?.kind !== 'writing') this.options.integrated?.surface.afterRender();
+    if (this.getWriteStatus()?.kind !== 'writing') this.options.integrated.surface.afterRender();
     const shouldRestoreFocus = this.focusAfterRender || this.focusWasInsideBeforeRender;
     this.focusAfterRender = false;
     this.focusWasInsideBeforeRender = false;
@@ -842,35 +778,6 @@ export class RunnerSessionHost {
       if (!insideRoot) return;
     }
     root.focus({ preventScroll: true });
-  }
-
-  private renderFooterCloseButton(): void {
-    if (this.footerBtnRowEl === null) return;
-    const closeButton = this.footerBtnRowEl.createEl('button', {
-      cls: 'rp-runner-session-close-btn rp-runner-icon-btn',
-    });
-    setIcon(closeButton, 'x');
-    closeButton.setAttribute('aria-label', this.options.t('protocolRunner.closeProtocol'));
-    closeButton.addEventListener('click', () => this.requestClose());
-  }
-
-  private renderFooterIcons(showBack: boolean, showSkip: boolean, showRedo: boolean): void {
-    if (this.footerBtnRowEl === null) return;
-    const lifecycleGeneration = this.lifecycleGeneration;
-    const operationGeneration = this.operationGeneration;
-    const question = this.editableQuestion(this.runner.getState());
-    const onEdit = question ? () => this.openQuestionEditor(question) : undefined;
-    renderRunnerFooter(this.footerBtnRowEl, {
-      bindClick: (element, handler) => element.addEventListener('click', (event) => {
-        if (this.isOperationCurrent(lifecycleGeneration, operationGeneration)) handler(event);
-      }),
-    }, {
-      showBack, showSkip, showRedo, onEdit,
-      onBack: () => this.navigateHistory('back'),
-      onRedo: () => this.navigateHistory('redo'),
-      onSkip: () => { void this.handleSkipClick(); },
-      t: this.options.t,
-    });
   }
 
   private parseGraph(content: string): ParseResult {
@@ -944,7 +851,6 @@ export class RunnerSessionHost {
         // The current step and Back destinations survived. Never replay accepted output.
         this.graph = validated;
         this.runner.setGraph(validated);
-        this.progress = new RunnerProgress(validated, this.options.startNodeId, this.progress?.percent(this.runner.getState()));
         return null;
       },
       onDismiss: saved => {
@@ -1027,7 +933,6 @@ export class RunnerSessionHost {
     lifecycleGeneration: number,
     operationGeneration: number,
   ): void {
-    if (!this.options.integrated) renderCompleteHeading(container);
     const checklist = container.createDiv({ cls: 'rp-runner-session-self-check' });
     checklist.createEl('h4', { text: this.options.t('selfCheck.title') });
     const checked = this.checkedSelfCheckItems;
@@ -1043,8 +948,7 @@ export class RunnerSessionHost {
         if (checkbox.checked) checked.add(index);
         else checked.delete(index);
         const done = checked.size === this.selfCheckItems.length;
-        if (this.options.integrated) this.updateCompletionColor(done);
-        else if (done && !this.hasCloseProtection()) this.options.onRequestClose();
+        this.updateCompletionColor(done);
       });
     });
   }
@@ -1063,7 +967,7 @@ export class RunnerSessionHost {
 
   private async insertConclusionDraft(): Promise<void> {
     const draft = this.conclusionDraft;
-    if (!this.mounted || this.questionModal !== null || draft === null || this.options.integrated?.surface.answering
+    if (!this.mounted || this.questionModal !== null || draft === null || this.options.integrated.surface.answering
       || this.draftWriting || this.output?.isBlocked()
       || this.runner.getState().status === 'awaiting-snippet-fill') return;
     const text = this.draftInsertionAttempt?.text ?? draft.getText();
@@ -1097,8 +1001,8 @@ export class RunnerSessionHost {
           return;
         }
         if (previous === null) {
-          const content = this.options.integrated ? editor.getValue() : null;
-          const cursor = content === null ? editor.getCursor('head') : editor.offsetToPos(content.length);
+          const content = editor.getValue();
+          const cursor = editor.offsetToPos(content.length);
           const offset = editor.posToOffset(cursor);
           const gap = !content || content.endsWith('\n\n') ? '' : content.endsWith('\n') ? '\n' : '\n\n';
           const attempt = { editor, text, content: null as string | null, applied: false };
@@ -1142,9 +1046,9 @@ export class RunnerSessionHost {
   /** Manual text is a native edit, not a second output delta. Flush the opening
    * first, then advance by the existing Skip path only for this exact step. */
   private async manualAnswer(): Promise<void> {
-    const surface = this.options.integrated?.surface;
+    const surface = this.options.integrated.surface;
     const life = this.lifecycleGeneration;
-    if (!surface || !this.isOperationCurrent(life, this.operationGeneration)) return;
+    if (!this.isOperationCurrent(life, this.operationGeneration)) return;
     if (surface.answering) { surface.finishManual(); return; }
     if (!surface.available) { this.options.notify(this.options.t('runnerDraft.noEditor')); return; }
     if (this.deferredOpening) {
@@ -1266,70 +1170,52 @@ export class RunnerSessionHost {
   ): void {
     const isCurrent = () => this.isOperationCurrent(lifecycleGeneration, operationGeneration);
     if (this.contentEl === null || !isCurrent()) return;
-    let zone = this.contentEl;
-    if (this.options.integrated) {
-      const title = this.options.t('insertSnippet.title');
-      this.contentEl.empty();
-      const reopen = this.contentEl.createEl('button', { text: title });
-      reopen.addEventListener('click', () => { if (isCurrent() && !this.snippetModal) this.render(); });
-      const modal: RunnerSnippetModal = new RunnerSnippetModal(this.options.app, title, () => {
-        if (this.snippetModal !== modal) return;
-        this.snippetModal = null;
-        this.disposeSnippetPicker();
-        if (!isCurrent()) return;
-        if (state.canStepBack) {
-          this.rootEl?.focus({ preventScroll: true });
-          this.focusAfterRender = true;
-          this.navigateHistory('back');
-        } else reopen.focus();
-      });
-      this.snippetModal = modal;
-      modal.open();
-      zone = modal.contentEl;
-    }
-    const pickerModal = this.snippetModal;
-    const ownsPicker = () => isCurrent() && pickerModal === this.snippetModal;
-    this.snippetTreePicker = renderSnippetPicker(zone, state, {
+    const title = this.options.t('insertSnippet.title');
+    this.contentEl.empty();
+    const reopen = this.contentEl.createEl('button', { text: title });
+    reopen.addEventListener('click', () => { if (isCurrent() && !this.snippetModal) this.render(); });
+    const modal: RunnerSnippetModal = new RunnerSnippetModal(this.options.app, title, () => {
+      if (this.snippetModal !== modal) return;
+      this.snippetModal = null;
+      this.disposeSnippetPicker();
+      if (!isCurrent()) return;
+      if (state.canStepBack) {
+        this.rootEl?.focus({ preventScroll: true });
+        this.focusAfterRender = true;
+        this.navigateHistory('back');
+      } else reopen.focus();
+    });
+    this.snippetModal = modal;
+    modal.open();
+    const ownsPicker = () => isCurrent() && modal === this.snippetModal;
+    this.snippetTreePicker = renderSnippetPicker(modal.contentEl, state, {
       app: this.options.app,
       snippetService: this.options.snippetService,
       rootPath: this.options.getSnippetFolderPath(),
-      hostClass: pickerModal ? 'rp-insert-snippet-picker-host' : CSS_CLASS.STP_RUNNER_SESSION_HOST,
       copy: {
         notFound: (relativePath) => this.options.t('inlineRunner.snippetNotFound', {
           path: relativePath,
         }),
       },
       t: this.options.t,
-      bindClick: (element, handler) => element.addEventListener('click', handler),
       getCurrentNodeId: () => {
         const current = this.runner.getState();
         return current.status === 'awaiting-snippet-pick' ? current.nodeId : null;
       },
       isStillMounted: ownsPicker,
       presentAsyncError: (message) => {
-        if (!ownsPicker()) return;
-        if (pickerModal) { this.options.notify(message); return; }
-        // Rendering invalidates sibling loads and replaces the picker before showing the error.
-        this.render();
-        this.contentEl?.createEl('p', {
-          cls: CSS_CLASS.EMPTY_STATE_BODY,
-          text: message,
-        });
+        if (ownsPicker()) this.options.notify(message);
       },
       onSnippetReady: (snippet): void | Promise<void> => {
         if (!ownsPicker()) return;
-        if (pickerModal) {
-          this.disposeSnippetPicker();
-          this.rootEl?.focus({ preventScroll: true });
-        }
+        this.disposeSnippetPicker();
+        this.rootEl?.focus({ preventScroll: true });
         this.runner.pickSnippet(snippet.path);
         const input = snippetForInsertion(snippet);
         if (typeof input === 'string') return this.insertSnippet(input, lifecycleGeneration, operationGeneration);
         // Replace the picker and its handlers before opening the child modal.
         this.render({ pickedTemplate: input });
       },
-      onBack: () => { if (isCurrent()) this.navigateHistory('back'); },
-      onRedo: () => { if (isCurrent()) this.navigateHistory('redo'); },
     });
   }
 
@@ -1395,12 +1281,10 @@ export class RunnerSessionHost {
       }
       if (!this.isOperationCurrent(lifecycleGeneration, operationGeneration)) return;
     }
-    if (this.options.integrated) {
-      // Obsidian may return focus to CodeMirror when closing the child dialog.
-      // Reclaim it before awaiting the save, never after the user has moved on.
-      if (typeof input !== 'string') this.rootEl?.focus({ preventScroll: true });
-      this.focusAfterRender = true;
-    }
+    // Obsidian may return focus to CodeMirror when closing the child dialog.
+    // Reclaim it before awaiting the save, never after the user has moved on.
+    if (typeof input !== 'string') this.rootEl?.focus({ preventScroll: true });
+    this.focusAfterRender = true;
     this.runner.completeSnippet(text);
     await this.finishAdvance(state.accumulatedText, lifecycleGeneration, operationGeneration);
   }

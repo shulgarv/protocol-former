@@ -1,7 +1,4 @@
-/* Phase 51 PICKER-02 — SnippetTreePicker styles. */
-/* See docs/ARCHITECTURE-NOTES.md#snippet-node-binding-and-picker */
-/* Class prefix: rp-stp-* (distinct from rp-snippet-* runner picker classes). */
-/* Plan 02 owns this file end-to-end — host wrappers for Plans 03/04/05 included here. */
+/* SnippetTreePicker and its host wrappers use rp-stp-* to avoid runner class collisions. */
 
 .rp-stp-root {
   /* display/flex/gap migrated to .rp-stack-lg utility (Phase 80) */
@@ -27,8 +24,7 @@
   height: 360px;
 }
 
-.rp-stp-inline-host .rp-stp-body,
-.rp-stp-runner-session-host .rp-stp-body {
+.rp-stp-inline-host .rp-stp-body {
   flex: 1 1 auto;
   min-height: 0;
   height: 100%;
@@ -42,8 +38,7 @@
   flex: 1 1 auto;
 }
 
-.rp-stp-inline-host .rp-stp-root,
-.rp-stp-runner-session-host .rp-stp-root {
+.rp-stp-inline-host .rp-stp-root {
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
@@ -309,8 +304,7 @@
   overflow-y: auto;
 }
 
-.rp-stp-inline-host .rp-stp-list,
-.rp-stp-runner-session-host .rp-stp-list {
+.rp-stp-inline-host .rp-stp-list {
   flex: 1 1 auto;
   min-height: 0;
   max-height: none;

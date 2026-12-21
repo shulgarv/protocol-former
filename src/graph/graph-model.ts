@@ -92,15 +92,14 @@ export interface LoopEndNode extends RPNodeBase {
 
 export interface SnippetNode extends RPNodeBase {
   kind: 'snippet';
-  subfolderPath?: string;  // отсутствие = корень .radiprotocol/snippets (D-02, D-03)
-  /** Phase 31 D-01: optional label shown on branch-list button when snippet node is reached as a variant. Fallback "📁 Snippet". */
+  /** Picker directory relative to the configured snippet root. Defaults to the root. */
+  subfolderPath?: string;
+  /** Optional button label when the snippet is offered as a branch. */
   snippetLabel?: string;
-  /** Phase 31 D-04: per-node separator override; applies to both branch-entered and auto-advanced snippet pickers. */
+  /** Applies to both selected and automatically reached snippets. */
   radiprotocol_snippetSeparator?: 'newline' | 'space';
-  /** Phase 51 D-01: optional binding to a SPECIFIC snippet file (mutually exclusive with subfolderPath on write).
-   *  Path is relative to settings.snippetFolderPath, extension kept (D-02, D-03).
-   *  Absence (undefined) = directory binding via subfolderPath (legacy shape, Pitfall #11 back-compat).
-   *  See `docs/ARCHITECTURE-NOTES.md#snippet-node-binding-and-picker` (Shared Pattern H). */
+  /** File path relative to the snippet root, including the extension. Write either this
+   *  or subfolderPath. Without a file binding the runner opens the directory picker. */
   radiprotocol_snippetPath?: string;
 }
 

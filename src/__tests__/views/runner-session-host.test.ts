@@ -111,26 +111,6 @@ function loopGraph(): ProtocolGraph {
 // BFS hop distances are non-monotonic on loop-authored protocols: «q3» sits at
 // hop 2 (shortcut q1→q3) while the real walk reaches it AFTER «q2» (hop 3), so
 // the raw percent would drop 74 → 50 mid-walk and visibly shrink the bar.
-function progressShrinkGraph(): ProtocolGraph {
-  return graph([
-    { ...base, id: 'start', kind: 'start' },
-    { ...base, id: 'q1', kind: 'question', questionText: 'First?' },
-    { ...base, id: 'a1', kind: 'answer', answerText: 'A1' },
-    { ...base, id: 'q2', kind: 'question', questionText: 'Second?' },
-    { ...base, id: 'a2', kind: 'answer', answerText: 'A2' },
-    { ...base, id: 'q3', kind: 'question', questionText: 'Last?' },
-    { ...base, id: 'a3', kind: 'answer', answerText: 'A3' },
-  ], [
-    { id: 'start-q1', fromNodeId: 'start', toNodeId: 'q1' },
-    { id: 'q1-a1', fromNodeId: 'q1', toNodeId: 'a1' },
-    { id: 'a1-q2', fromNodeId: 'a1', toNodeId: 'q2' },
-    { id: 'q2-a2', fromNodeId: 'q2', toNodeId: 'a2' },
-    { id: 'a2-q3', fromNodeId: 'a2', toNodeId: 'q3' },
-    { id: 'q1-q3', fromNodeId: 'q1', toNodeId: 'q3', label: 'shortcut' },
-    { id: 'q3-a3', fromNodeId: 'q3', toNodeId: 'a3' },
-  ]);
-}
-
 function snippetGraph(fileBound: boolean): ProtocolGraph {
   return graph([
     { ...base, id: 'start', kind: 'start' },
@@ -194,7 +174,13 @@ function harness(
   const onRequestClose = vi.fn();
   const notify = vi.fn();
   const withTargetNoteLock = vi.fn(async (_path: string, operation: () => Promise<void>) => operation());
+  const root = makeEl('div');
   const options: RunnerSessionHostOptions = {
+    integrated: {
+      surface: { available: false, answering: false, beginManual: vi.fn(), finishManual: vi.fn(), afterRender: vi.fn() },
+      draftParent: root as unknown as HTMLElement, revealDraft: async focus => focus(),
+    },
+    keyHintsVisibleByDefault: true,
     app: app as any,
     protocolPath: protocolFile.path,
     targetNote,
@@ -212,7 +198,7 @@ function harness(
   };
   return {
     host: new RunnerSessionHost(options),
-    root: makeEl('div'),
+    root,
     app,
     plugin,
     protocolFile,
@@ -282,7 +268,7 @@ describe('RunnerSessionHost conclusion draft', () => {
       afterRender: vi.fn(), answering: false, available: true,
       beginManual: vi.fn<(_confirm: () => void) => void>(), finishManual: vi.fn(),
     };
-    const h = harness(protocol, raw, true, { integrated: {
+    const h = harness(protocol, raw, true, { keyHintsVisibleByDefault: false, integrated: {
       surface, draftParent: home as unknown as HTMLElement, revealDraft: async focus => focus(),
     } });
     const bound = bindEditor(h);
@@ -311,7 +297,7 @@ describe('RunnerSessionHost conclusion draft', () => {
     await h.host.mount(h.root as unknown as HTMLElement);
     expect(press('Digit1')).toBe(true);
     expect(h.host.hasOpenChildModal()).toBe(true);
-    expect(h.root.querySelector('.rp-stp-runner-session-host')).toBeNull();
+    expect(h.host['snippetModal']).not.toBeNull();
     expect(getPickerMockInstances()[0]!.options.rootPath).toBe('Snippets/Chest');
     expect(press('KeyZ')).toBe(false);
     const before = h.root.focusCount;
@@ -353,8 +339,6 @@ describe('RunnerSessionHost conclusion draft', () => {
     ] }));
     await h.host.mount(h.root as unknown as HTMLElement);
     expect(h.root.querySelector('.rp-runner-draft')).toBeNull();
-    expect(h.root.querySelector('.rp-runner-session-header')).toBeNull();
-    expect(h.root.querySelector('.rp-runner-session-footer-btn-row')).toBeNull();
     expect(h.root.querySelector('.rp-runner-session-footer')!.querySelector('button')).toBeNull();
     expect(hintKeys(h.root)).toEqual([]);
     expect(h.host.hasUninsertedDraft()).toBe(false);
@@ -372,8 +356,8 @@ describe('RunnerSessionHost conclusion draft', () => {
     expect(home.querySelector('.rp-runner-draft')).toBeNull();
   });
 
-  it.each([true, false])('F focuses only the bound editor without flushing or advancing (floating focus: %s)', async autoFocusOnMount => {
-    const h = harness(answerGraph(), '{}', false, { autoFocusOnMount });
+  it('F focuses only the bound editor without flushing or advancing when manual input is unavailable', async () => {
+    const h = harness(answerGraph());
     const bound = bindEditor(h);
     const other = { file: makeFile('other.md'), editor: { focus: vi.fn() } };
     Object.assign(h.app.workspace, { activeEditor: other });
@@ -426,7 +410,6 @@ describe('RunnerSessionHost conclusion draft', () => {
     await flushMicrotasks();
     expect(h.root.hasClass('rp-integrated-complete')).toBe(true);
     expect(h.root.hasClass('rp-integrated-complete-idle')).toBe(true);
-    expect(h.root.querySelector('.rp-complete-heading')).toBeNull();
     expect(h.onRequestClose).not.toHaveBeenCalled();
     expect(press('KeyZ')).toBe(true);
     confirm(); // stale confirmation after a history change
@@ -536,21 +519,21 @@ describe('RunnerSessionHost conclusion draft', () => {
     h.host.dispose();
   });
 
-  it('inserts all text including pending input at the bound editor cursor, retaining it for repeat insertion', async () => {
+  it('inserts all text including pending input at the end of the bound note, retaining it for repeat insertion', async () => {
     const h = harness(answerGraph(), '{}', true);
     const bound = bindEditor(h);
     await h.host.mount(h.root as unknown as HTMLElement);
     typeDraft(h, 'Line one\nLine two');
     expect(h.host.hasUninsertedDraft()).toBe(true);
     await insert(h);
-    expect(bound.getText()).toBe('ABCLine one\nLine twoDEF');
-    expect(bound.editor.replaceRange).toHaveBeenCalledWith('Line one\nLine two', { line: 0, ch: 3 });
+    expect(bound.getText()).toBe('ABCDEF\n\nLine one\nLine two');
+    expect(bound.editor.replaceRange).toHaveBeenCalledWith('\n\nLine one\nLine two', { line: 0, ch: 6 });
     expect(h.withTargetNoteLock).toHaveBeenCalledWith(h.targetNote.path, expect.any(Function));
     expect(h.app.vault.modify).not.toHaveBeenCalled();
     expect(h.host.hasUninsertedDraft()).toBe(false);
     expect(h.root.querySelector('.rp-runner-draft')!.querySelector('textarea')!.value).toBe('Line one\nLine two');
     await insert(h);
-    expect(bound.getText()).toBe('ABCLine one\nLine twoLine one\nLine twoDEF');
+    expect(bound.getText()).toBe('ABCDEF\n\nLine one\nLine two\n\nLine one\nLine two');
     typeDraft(h, 'Changed');
     expect(h.host.hasUninsertedDraft()).toBe(true);
     h.host.dispose();
@@ -689,10 +672,10 @@ describe('RunnerSessionHost conclusion draft', () => {
     expect(h.host.hasUninsertedDraft()).toBe(true);
     saving.resolve();
     await insertion;
-    expect(disk).toBe('ABCConclusionDEF');
+    expect(disk).toBe('ABCDEF\n\nConclusion');
     h.root.querySelector('.rp-answer-btn')!.dispatchEvent({ type: 'click' });
     await flushMicrotasks();
-    expect(disk).toBe('ABCConclusionDEF\nOpening\nFinding');
+    expect(disk).toBe('ABCDEF\n\nConclusion\nOpening\nFinding');
     expect(bound.getText()).toBe(disk);
     expect(h.app.vault.process).not.toHaveBeenCalled();
     expect(h.app.vault.modify).not.toHaveBeenCalled();
@@ -764,7 +747,7 @@ describe('RunnerSessionHost conclusion draft', () => {
     warning.mockRestore();
     typeDraft(h, 'New draft');
     await insert(h);
-    expect(bound.getText()).toBe('ABCConclusionDEF');
+    expect(bound.getText()).toBe('ABCDEF\n\nConclusion');
     expect(bound.save).toHaveBeenCalledTimes(2);
     expect(bound.editor.replaceRange).toHaveBeenCalledTimes(1);
     expect(h.host.hasUninsertedDraft()).toBe(true);
@@ -786,7 +769,7 @@ describe('RunnerSessionHost conclusion draft', () => {
     bound.editor.replaceRange(' manual', bound.editor.offsetToPos(bound.getText().length));
     typeDraft(h, 'Changed draft');
     await insert(h);
-    expect(bound.getText()).toBe('ABCConclusionDEF manual');
+    expect(bound.getText()).toBe('ABCDEF\n\nConclusion manual');
     expect(bound.editor.replaceRange).toHaveBeenCalledTimes(2);
     expect(bound.save).toHaveBeenCalledTimes(1);
     expect(h.notify).toHaveBeenCalledWith(h.plugin.i18n.t('runnerDraft.insertUncertain'));
@@ -927,7 +910,7 @@ describe('RunnerSessionHost conclusion draft', () => {
       retry!.dispatchEvent({ type: 'click' });
       copy!.dispatchEvent({ type: 'click' });
       await flushMicrotasks();
-      expect(bound.getText()).toBe('ABCFirst draftDEF');
+      expect(bound.getText()).toBe('ABCDEF\n\nFirst draft');
       expect(writeText).toHaveBeenCalledTimes(1);
       expect(h.withTargetNoteLock).toHaveBeenCalledTimes(2);
     } finally { warning.mockRestore(); vi.unstubAllGlobals(); h.host.dispose(); }
@@ -1002,7 +985,7 @@ describe('RunnerSessionHost conclusion draft', () => {
     gate.resolve();
     await first;
     expect(hintKeys(h.root)).toContain('V');
-    expect(bound.getText()).toBe('ABCSnapshotDEF');
+    expect(bound.getText()).toBe('ABCDEF\n\nSnapshot');
     expect(h.host.hasUninsertedDraft()).toBe(true);
     const nextGate = deferred<void>();
     h.withTargetNoteLock.mockImplementation(async (_path: string, operation: () => Promise<void>) => {
@@ -1055,7 +1038,6 @@ describe('RunnerSessionHost bootstrap and projection', () => {
     expect(order).toEqual(['store', 'vault', 'parse']);
     expect(h.root.hasClass('rp-runner-session-root')).toBe(true);
     expect(h.root.querySelector('.rp-question-text')?._text).toBe('Choose');
-    expect(h.root.querySelector('.rp-runner-session-progress')).not.toBeNull();
   });
 
   it('dispatches loop and snippet-picker states into common zones', async () => {
@@ -1068,97 +1050,8 @@ describe('RunnerSessionHost bootstrap and projection', () => {
     const snippet = harness(snippetGraph(false));
     expect(await snippet.host.mount(snippet.root as unknown as HTMLElement)).toBe(true);
     expect(getPickerMockInstances()).toHaveLength(1);
-    expect(snippet.root.querySelector('.rp-stp-runner-session-host')).not.toBeNull();
+    expect(snippet.host['snippetModal']).not.toBeNull();
     expect(snippet.root.hasClass('rp-state-content-only')).toBe(true);
-  });
-});
-
-describe('RunnerSessionHost progress bar', () => {
-  function progressValue(root: MockEl): string {
-    const el = root.querySelector('.rp-runner-session-progress');
-    return el?.getAttribute('aria-valuenow') ?? '';
-  }
-
-  it('keeps the fill, text and accessible value in sync from an explicit start to completion', async () => {
-    const h = harness(progressShrinkGraph(), '{}', false, { startNodeId: 'q2' });
-    expect(await h.host.mount(h.root as unknown as HTMLElement)).toBe(true);
-    const bar = h.root.querySelector('.rp-runner-session-progress')!;
-    expect(bar.getAttribute('role')).toBe('progressbar');
-    expect(bar.getAttribute('aria-valuemin')).toBe('0');
-    expect(bar.getAttribute('aria-valuemax')).toBe('100');
-    function expectPercent(percent: string): void {
-      expect(bar.getAttribute('aria-valuenow')).toBe(percent);
-      expect(bar.getAttribute('aria-label')).toBe(h.plugin.i18n.t('protocolRunner.progressLabel', { percent }));
-      expect(bar.querySelector('.rp-runner-session-progress-fill')?.style.width).toBe(`${percent}%`);
-      expect(bar.querySelector('.rp-runner-session-progress-text')?._text).toBe(`${percent}%`);
-    }
-    expectPercent('74');
-    h.root.querySelector('.rp-answer-btn')!.dispatchEvent({ type: 'click' });
-    await flushMicrotasks();
-    expectPercent('91'); // q3 is two of three hops from q2, not two of four from start.
-    h.root.querySelector('.rp-answer-btn')!.dispatchEvent({ type: 'click' });
-    await flushMicrotasks();
-    expectPercent('100');
-    h.host.dispose();
-  });
-
-  function pressArrowLeft(h: Harness): void {
-    const event = {
-      key: 'ArrowLeft', ctrlKey: true, altKey: false, target: null,
-      preventDefault: vi.fn(),
-    } as unknown as KeyboardEvent;
-    expect(h.host.handleKeydown(event)).toBe(true);
-  }
-
-  it('never shrinks mid-walk when BFS hop distance drops, and rewinds on Back', async () => {
-    const h = harness(progressShrinkGraph());
-    expect(await h.host.mount(h.root as unknown as HTMLElement)).toBe(true);
-
-    // q1 at hop 1 of 4 → 25%
-    expect(progressValue(h.root)).toBe('25');
-    // → auto-advance lands at q2 (hop 3) → 74%
-    h.root.querySelector('.rp-answer-btn')?.dispatchEvent({ type: 'click' });
-    await flushMicrotasks();
-    expect(progressValue(h.root)).toBe('74');
-    // → q3 sits at hop 2 (shortcut edge) — raw 50% must NOT shrink the bar
-    h.root.querySelector('.rp-answer-btn')?.dispatchEvent({ type: 'click' });
-    await flushMicrotasks();
-    expect(progressValue(h.root)).toBe('74');
-
-    // Back rewinds the watermark: q2 recomputes to 74…
-    pressArrowLeft(h);
-    await flushMicrotasks();
-    expect(progressValue(h.root)).toBe('74');
-    // …and one more Back lands on q1 at 25% again.
-    pressArrowLeft(h);
-    await flushMicrotasks();
-    expect(progressValue(h.root)).toBe('25');
-
-    // Redo restores each node's own position, not the previous high of 74%.
-    h.root.querySelector('.rp-step-redo-btn')!.dispatchEvent({ type: 'click' });
-    expect(progressValue(h.root)).toBe('74');
-    h.root.querySelector('.rp-step-redo-btn')!.dispatchEvent({ type: 'click' });
-    expect(progressValue(h.root)).toBe('50');
-    h.host.dispose();
-  });
-
-  it('ignores a stale Skip button and resets progress on remount', async () => {
-    const h = harness(progressShrinkGraph());
-    await h.host.mount(h.root as unknown as HTMLElement);
-    const skip = h.root.querySelector('.rp-skip-btn')!;
-    skip.dispatchEvent({ type: 'click' });
-    expect(skip.disabled).toBe(true);
-    await flushMicrotasks();
-    expect(progressValue(h.root)).toBe('74');
-    skip.dispatchEvent({ type: 'click' });
-    await flushMicrotasks();
-    expect(h.root.querySelector('.rp-question-text')?._text).toBe('Second?');
-    h.host.dispose();
-
-    const root = makeEl('div');
-    await h.host.mount(root as unknown as HTMLElement);
-    expect(progressValue(root)).toBe('25');
-    h.host.dispose();
   });
 });
 
@@ -1198,7 +1091,7 @@ describe('RunnerSessionHost note deltas and snippets', () => {
   it('flushes the opening text on a first Skip even when Skip contributes no text', async () => {
     const h = harness(answerGraph());
     expect(await h.host.mount(h.root as unknown as HTMLElement)).toBe(true);
-    h.root.querySelector('.rp-skip-btn')!.dispatchEvent({ type: 'click' });
+    h.host.checkCommand('skip', false);
     await flushMicrotasks();
     expect(h.app.vault.modify).toHaveBeenCalledExactlyOnceWith(h.targetNote, 'Seed\nOpening');
   });
@@ -1223,9 +1116,9 @@ describe('RunnerSessionHost note deltas and snippets', () => {
     h.root.querySelector('.rp-question-transition-btn')!.dispatchEvent({ type: 'click' });
     await flushMicrotasks();
     expect(note).toBe('Opening');
-    h.root.querySelector('.rp-step-back-btn')!.dispatchEvent({ type: 'click' });
+    h.host.handleKeydown({ code: 'KeyZ', preventDefault() {} } as KeyboardEvent);
     await flushMicrotasks();
-    h.root.querySelector('.rp-step-redo-btn')!.dispatchEvent({ type: 'click' });
+    h.host.handleKeydown({ code: 'KeyX', preventDefault() {} } as KeyboardEvent);
     expect(h.app.vault.modify).toHaveBeenCalledTimes(1);
     h.root.querySelector('.rp-answer-btn')!.dispatchEvent({ type: 'click' });
     await flushMicrotasks();
@@ -1313,10 +1206,9 @@ describe('RunnerSessionHost note deltas and snippets', () => {
     expect(await h.host.mount(h.root as unknown as HTMLElement)).toBe(true);
 
     const answer = h.root.querySelector('.rp-answer-btn');
-    const skip = h.root.querySelector('.rp-skip-btn');
     answer?.dispatchEvent({ type: 'click' });
     answer?.dispatchEvent({ type: 'click' });
-    skip?.dispatchEvent({ type: 'click' });
+    expect(h.host.checkCommand('skip', false)).toBe(false);
     await flushMicrotasks(2);
     const event = {
       key: 'ArrowLeft', ctrlKey: true, altKey: false, target: null,
@@ -1394,7 +1286,7 @@ describe('RunnerSessionHost note deltas and snippets', () => {
       Promise.resolve(file.path === h.protocolFile.path ? '{}' : ''));
     expect(await h.host.mount(h.root as unknown as HTMLElement)).toBe(true);
 
-    h.root.querySelector('.rp-skip-btn')?.dispatchEvent({ type: 'click' });
+    h.host.checkCommand('skip', false);
     await flushMicrotasks();
 
     expect(h.app.vault.modify).toHaveBeenCalledTimes(1);
@@ -1464,11 +1356,11 @@ describe('RunnerSessionHost note deltas and snippets', () => {
     h.host.dispose();
   });
 
-  it('uses the picked template once, ignores its stale result after Back and resolves anew on Redo', async () => {
+  it('uses the picked template once, ignores its stale result after Back and loads a new selection', async () => {
     const h = harness(snippetGraph(false));
     h.plugin.snippetService.load.mockResolvedValue(reportTemplate);
     const refreshed = { ...reportTemplate, template: 'New: {{value}}' };
-    h.plugin.snippetService.resolveSnippet.mockResolvedValue({ status: 'found', snippet: refreshed });
+    h.plugin.snippetService.load.mockResolvedValueOnce(reportTemplate).mockResolvedValue(refreshed);
     await h.host.mount(h.root as unknown as HTMLElement);
     selectReport();
     await flushMicrotasks();
@@ -1478,16 +1370,18 @@ describe('RunnerSessionHost note deltas and snippets', () => {
     expect(first.snippet).toBe(reportTemplate);
     expect(getPickerMockInstances()[0]!.unmounted).toBe(true);
     first.__resolve('Stale value');
-    h.root.querySelector('.rp-step-back-btn')!.dispatchEvent({ type: 'click' });
+    h.host.handleKeydown({ code: 'KeyZ', preventDefault() {} } as KeyboardEvent);
     await flushMicrotasks();
     expect(first.closed).toBe(true);
     expect(h.withTargetNoteLock).not.toHaveBeenCalled();
     selectReport(); // Detached picker, same node ID: no new load or loss of Redo.
     await flushMicrotasks();
     expect(h.plugin.snippetService.load).toHaveBeenCalledTimes(1);
-    h.root.querySelector('.rp-step-redo-btn')!.dispatchEvent({ type: 'click' });
+    expect(h.host.handleKeydown({ code: 'KeyX', preventDefault() {} } as KeyboardEvent)).toBe(false);
+    const current = getPickerMockInstances()[1]!;
+    (current.options.onSelect as (result: { relativePath: string }) => void)({ relativePath: 'report.md' });
     await flushMicrotasks();
-    expect(h.plugin.snippetService.resolveSnippet).toHaveBeenCalledExactlyOnceWith(reportTemplate.path);
+    expect(h.plugin.snippetService.load).toHaveBeenCalledTimes(2);
     const second = getFillModalInstances()[1]!;
     expect(second.snippet).toBe(refreshed);
     second.__resolve('New: accepted');
@@ -1519,7 +1413,7 @@ describe('RunnerSessionHost note deltas and snippets', () => {
     h.host.dispose();
   });
 
-  it('keeps the picker usable after a load rejects and ignores late failures from its old render', async () => {
+  it('keeps the picker usable after a load rejects and ignores late failures from an earlier selection', async () => {
     const h = harness(snippetGraph(false));
     const pending = deferred<never>();
     h.plugin.snippetService.load.mockReturnValueOnce(pending.promise).mockRejectedValueOnce(new Error('Read failed'));
@@ -1527,12 +1421,12 @@ describe('RunnerSessionHost note deltas and snippets', () => {
     selectReport();
     selectReport();
     await flushMicrotasks();
-    expect(h.root.querySelector('.rp-empty-state-body')?.textContent).toBe(h.plugin.i18n.t('inlineRunner.snippetLoadFailed'));
-    expect(getPickerMockInstances()).toHaveLength(2);
+    expect(h.notify).toHaveBeenCalledWith(h.plugin.i18n.t('inlineRunner.snippetLoadFailed'));
     pending.reject(new Error('Late'));
     await flushMicrotasks();
-    expect(getPickerMockInstances()).toHaveLength(2);
-    expect(getPickerMockInstances()[1]!.unmounted).toBe(false);
+    expect(h.notify).toHaveBeenCalledTimes(1);
+    expect(getPickerMockInstances()).toHaveLength(1);
+    expect(getPickerMockInstances()[0]!.unmounted).toBe(false);
     expect(h.withTargetNoteLock).not.toHaveBeenCalled();
     h.host.dispose();
   });
@@ -1578,7 +1472,7 @@ describe('RunnerSessionHost note deltas and snippets', () => {
       await flushMicrotasks();
 
       expect(h.root.querySelector('.rp-error-panel')).not.toBeNull();
-      expect(h.root.querySelector('.rp-step-back-btn')).not.toBeNull();
+      expect(h.host.handleKeydown({ code: 'KeyZ', preventDefault() {} } as KeyboardEvent)).toBe(true);
       expect(h.app.vault.modify).not.toHaveBeenCalled();
       expect(h.host.isMounted()).toBe(true);
     } finally {
@@ -1635,7 +1529,7 @@ describe('RunnerSessionHost completion and stale async suppression', () => {
     }
   });
 
-  it('requests close after the final self-check item', async () => {
+  it('keeps the completed checklist visible', async () => {
     const checked = harness(answerGraph(), JSON.stringify({
       selfCheckEnabled: true,
       selfCheckItems: ['One'],
@@ -1646,7 +1540,9 @@ describe('RunnerSessionHost completion and stale async suppression', () => {
     const checkbox = checked.root.querySelector('input[type="checkbox"]')!;
     checkbox.checked = true;
     checkbox.dispatchEvent({ type: 'change' });
-    expect(checked.onRequestClose).toHaveBeenCalledTimes(1);
+    expect(checked.onRequestClose).not.toHaveBeenCalled();
+    expect(checked.root.hasClass('rp-integrated-complete')).toBe(true);
+    checked.host.dispose();
   });
 
   it('suppresses bootstrap continuation after dispose', async () => {
@@ -1725,7 +1621,7 @@ describe('RunnerSessionHost completion and stale async suppression', () => {
     expect(h.root.children).toHaveLength(0);
   });
 
-  it('invalidates sibling picker loads when one missing result replaces the picker with an error', async () => {
+  it('invalidates sibling picker loads when the latest selection is missing', async () => {
     const h = harness(snippetGraph(false));
     expect(await h.host.mount(h.root as unknown as HTMLElement)).toBe(true);
     const picker = getPickerMockInstances()[0]!;
@@ -1736,16 +1632,16 @@ describe('RunnerSessionHost completion and stale async suppression', () => {
       .mockReturnValueOnce(secondLoad.promise);
     const onSelect = picker.options.onSelect as (result: { relativePath: string }) => void;
 
-    onSelect({ relativePath: 'missing.md' });
     onSelect({ relativePath: 'late.md' });
-    firstLoad.resolve(null);
+    onSelect({ relativePath: 'missing.md' });
+    secondLoad.resolve(null);
     await flushMicrotasks();
-    expect(picker.unmounted).toBe(true);
-    expect(getPickerMockInstances()).toHaveLength(2);
-    expect(h.root.querySelector('.rp-stp-runner-session-host')).not.toBeNull();
-    expect(h.root.querySelector('.rp-empty-state-body')).not.toBeNull();
+    expect(picker.unmounted).toBe(false);
+    expect(getPickerMockInstances()).toHaveLength(1);
+    expect(h.host['snippetModal']).not.toBeNull();
+    expect(h.notify).toHaveBeenCalledOnce();
 
-    secondLoad.resolve({
+    firstLoad.resolve({
       kind: 'md', path: 'Snippets/Chest/late.md', name: 'late', content: 'Late',
     });
     await flushMicrotasks();
@@ -2076,24 +1972,11 @@ describe('RunnerSessionHost keyboard model', () => {
     h.host.dispose();
   });
 
-  it('focuses the runner root on mount unless the shell opts out', async () => {
-    vi.useFakeTimers();
-    try {
-      const focused = harness(twoOptionGraph());
-      await focused.host.mount(focused.root as unknown as HTMLElement);
-      vi.runAllTimers();
-      expect(focused.root.focusCount).toBe(1);
-      focused.host.dispose();
-
-      const sidebar = harness(twoOptionGraph());
-      (sidebar.host as unknown as { options: { autoFocusOnMount?: boolean } }).options.autoFocusOnMount = false;
-      await sidebar.host.mount(sidebar.root as unknown as HTMLElement);
-      vi.runAllTimers();
-      expect(sidebar.root.focusCount).toBe(0);
-      sidebar.host.dispose();
-    } finally {
-      vi.useRealTimers();
-    }
+  it('leaves initial focus to the session view', async () => {
+    const h = harness(twoOptionGraph());
+    await h.host.mount(h.root as unknown as HTMLElement);
+    expect(h.root.focusCount).toBe(0);
+    h.host.dispose();
   });
 
   it('restores root focus after a digit action removes the clicked control', async () => {
@@ -2170,7 +2053,7 @@ describe('RunnerSessionHost keyboard model', () => {
     expect(h.host.handleKeydown(keyboard({ code: 'Digit1' }).event)).toBe(false);
     expect(h.host.handleKeydown(keyboard({ code: 'KeyV' }).event)).toBe(false);
     await flushMicrotasks();
-    expect(text).toBe('SeedDrafted conclusion');
+    expect(text).toBe('Seed\n\nDrafted conclusion');
     expect(hintKeys(h.root)).toEqual(['1–2', 'S', 'F', 'C', 'H', 'Esc']);
     expect(optionKeys(h.root)).toEqual(['1', '2']);
     expect(h.root.querySelector('.rp-answer-btn')?.getAttribute('aria-keyshortcuts')).toBe('1');

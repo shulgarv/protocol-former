@@ -1,18 +1,5 @@
-// views/snippet-tree-picker.ts
-// Phase 51 PICKER-02 — unified hierarchical navigator for snippet/folder selection.
-// Replaces flat-list pickers in Node Editor (case 'snippet'), Snippet Manager
-// (move-to flow), Snippet Editor (folder field), and Runner (awaiting-snippet-pick).
-//
-// Design contract: `docs/ARCHITECTURE-NOTES.md#snippet-node-binding-and-picker` (Shared Pattern H).
-// Decisions: D-08 surface, D-09 mode-filtered search, D-10 substring matcher, D-11 two-line rows,
-// D-12 search-row click semantics + clearing-search-restores-drillPath.
-//
-// File-row glyphs: .md → 📝, otherwise → 📄 (default). Legacy .json files are
-// filtered from listing and search before reaching this glyph dispatch, so the
-// .json glyph branch is removed.
-//
-// Public API: SnippetTreePicker class. Owns drill-state + search-state — reset on each mount().
-// No global state. No localStorage. No singleton.
+// Shared by the protocol and snippet editors, snippet manager and runner.
+// Each mount owns its search and navigation state. Clearing search restores the browsed folder.
 
 import { setIcon, type App } from 'obsidian';
 import type { SnippetService } from '../snippets/snippet-service';
@@ -558,7 +545,7 @@ export class SnippetTreePicker {
 
   private handleSearchKeydown(e: KeyboardEvent): void {
     // Ignore modifier-laden keys (Ctrl/Cmd/Alt+Arrow etc.) — those belong to the
-    // host (e.g. InlineRunnerModal Ctrl+← / Ctrl+→ / Esc) and must pass through
+    // host (e.g. RunnerSessionHost Ctrl+← / Ctrl+→ / Esc) and must pass through
     // unchanged. The runner's handleKeydown INPUT/TEXTAREA bail holds regardless.
     if (e.ctrlKey || e.metaKey || e.altKey) return;
 

@@ -2,7 +2,7 @@
 import { ItemView, Plugin, Notice, TFile, SuggestModal, MarkdownView, WorkspaceLeaf, type Command } from 'obsidian';
 import { HotkeysModal } from './views/hotkeys-modal';
 import { isDefaultShortcut, type RunnerShortcut, type Shortcut } from './runner/shortcuts';
-import { RadiProtocolSettings, DEFAULT_SETTINGS, RadiProtocolSettingsTab, runnerPresentation, type ButtonScaleSetting, type InlineRunnerLayout } from './settings';
+import { RadiProtocolSettings, DEFAULT_SETTINGS, RadiProtocolSettingsTab } from './settings';
 import { ProtocolDocumentParser } from './protocol/protocol-document-parser';
 import { ProtocolDocumentStore } from './protocol/protocol-document-store';
 import { SnippetManagerView, SNIPPET_MANAGER_VIEW_TYPE } from './views/snippet-manager-view';
@@ -27,12 +27,11 @@ import { isTextEntryTarget } from './runner/keymap';
 // Phase 45 (LOOP-06): start-from-node command dependencies
 import { NodePickerModal, buildStartableProtocolNodeOptions } from './views/node-picker-modal';
 // Phase 54: inline protocol display mode
-import { InlineRunnerModal } from './views/inline-runner-modal';
 import {
-  SidebarRunnerView,
-  SIDEBAR_RUNNER_VIEW_TYPE,
-  createSidebarRunnerEphemeralState,
-} from './views/sidebar-runner-view';
+  RunnerSessionView,
+  RUNNER_SESSION_VIEW_TYPE,
+  createRunnerEphemeralState,
+} from './views/runner-session-view';
 import { PluginMenuView, PLUGIN_MENU_VIEW_TYPE } from './views/plugin-menu-view';
 import { WorkspaceFocusSwitch } from './views/workspace-focus-switch';
 import { InsertSnippetModal } from './views/insert-snippet-modal';
@@ -76,7 +75,6 @@ export default class RadiProtocolPlugin extends Plugin {
   private readonly settingsWriteMutex = new WriteMutex();
   private protocolStartModal: ProtocolStartModal | null = null;
   private pickerModal: SuggestModal<ProtocolPickerSuggestion | ProtocolEditorPickerSuggestion> | null = null;
-  private readonly inlineRunners = new Set<InlineRunnerModal>();
   private hotkeysModal: HotkeysModal | null = null;
   readonly commandNames: Pick<Command, 'id' | 'name'>[] = [];
 
@@ -86,20 +84,16 @@ export default class RadiProtocolPlugin extends Plugin {
     return super.addCommand(command);
   }
 
-  /**
-   * Sidebar runners keyed by bound note path. Parallel runners each live in
-   * their own right-sidebar leaf (Obsidian's getRightLeaf creates a new leaf
-   * per call), so a launch never destroys another runner — it only steals
-   * sidebar visibility. This registry maps each bound note to its runner leaf
-   * so switching notes can surface the matching runner, and a repeated launch
-   * for the same note dedupes instead of stacking a look-alike tab.
-   */
-  private sidebarRunnersByNote = new Map<string, WorkspaceLeaf>();
+  /** One transient draft tab per bound note, shared by repeat launches. */
+  private runnerLeavesByNote = new Map<string, WorkspaceLeaf>();
 
   async onload(): Promise<void> {
     // Load settings with defaults guard (NFR-08)
     const storedSettings = (await this.loadData()) ?? {};
-    this.settings = Object.assign({}, DEFAULT_SETTINGS, storedSettings);
+    // Retire old presentation preferences on the next normal settings save.
+    const saved: Record<string, unknown> = Object.assign({}, storedSettings);
+    for (const key of ['runnerPresentation', 'useSidebarRunner', 'inlineRunnerPosition', 'sidebarButtonScale']) delete saved[key];
+    this.settings = { ...DEFAULT_SETTINGS, ...saved };
     // Preserve a remapped F when upgrading from the old answer-field shortcut.
     const shortcuts = this.settings.runnerShortcuts;
     if (shortcuts && typeof shortcuts === 'object' && 'focus-free-text' in shortcuts && typeof shortcuts['focus-free-text'] === 'string') {
@@ -179,8 +173,8 @@ export default class RadiProtocolPlugin extends Plugin {
     this.registerView(LIBRARY_VIEW_TYPE, (leaf) => new LibraryView(leaf, this));
 
     this.registerView(
-      SIDEBAR_RUNNER_VIEW_TYPE,
-      (leaf) => new SidebarRunnerView(leaf, this),
+      RUNNER_SESSION_VIEW_TYPE,
+      (leaf) => new RunnerSessionView(leaf, this),
     );
 
     // Persistent right-sidebar plugin menu (durable workspace state — restored
@@ -188,7 +182,7 @@ export default class RadiProtocolPlugin extends Plugin {
     this.registerView(PLUGIN_MENU_VIEW_TYPE, (leaf) => new PluginMenuView(leaf, this));
 
     const focusSwitch = new WorkspaceFocusSwitch(this.app.workspace,
-      file => this.sidebarRunnersByNote.get(file.path), () => this.getPluginMenuLeaf());
+      file => this.runnerLeavesByNote.get(file.path), () => this.getPluginMenuLeaf());
     this.addCommand({
       id: 'toggle-note-sidebar-focus',
       name: this.i18n.t('pluginMenu.toggleFocus'),
@@ -196,22 +190,18 @@ export default class RadiProtocolPlugin extends Plugin {
     });
     this.registerEvent(this.app.workspace.on('active-leaf-change', leaf => focusSwitch.remember(leaf?.view)));
 
-    // Surface the sidebar runner bound to a note when that note becomes
-    // active. With several parallel runners each living in its own sidebar
-    // leaf, the newest launch otherwise keeps hiding older runner tabs even
-    // while their notes are being edited. registerEvent cleans this up on
-    // unload automatically.
+    // Reveal the matching draft without moving focus out of the editor.
     this.registerEvent(this.app.workspace.on('file-open', (file) => {
       focusSwitch.remember(this.getActiveMarkdownView());
       if (file === null) return;
-      void this.revealSidebarRunnerForNote(file);
+      void this.revealRunnerForNote(file);
     }));
 
     // Registry keys are note paths; TFile.path mutates on rename, so re-key
     // alongside it or the binding silently points at the old path.
     this.registerEvent(this.app.vault.on('rename', (file, oldPath) => {
       if (!(file instanceof TFile)) return;
-      this.rekeySidebarRunnerForRename(file, oldPath);
+      this.rekeyRunnerForRename(file, oldPath);
     }));
 
     // Command: open-community-library (NFR-06: no plugin name prefix)
@@ -330,88 +320,68 @@ export default class RadiProtocolPlugin extends Plugin {
       this.pickerModal.close();
       this.pickerModal = null;
     }
-    for (const modal of this.inlineRunners.values()) {
-      modal.close(true);
-    }
-    this.inlineRunners.clear();
-    this.sidebarRunnersByNote.clear();
-    this.app.workspace.detachLeavesOfType(SIDEBAR_RUNNER_VIEW_TYPE);
+    this.runnerLeavesByNote.clear();
+    this.app.workspace.detachLeavesOfType(RUNNER_SESSION_VIEW_TYPE);
     console.debug('[Protocol Former] Plugin unloaded');
   }
 
-  unregisterInlineRunner(modal: InlineRunnerModal): void {
-    this.inlineRunners.delete(modal);
-  }
-
-  /** Ready panels in successful opening order, for cascade positioning. */
-  getOpenInlineRunners(): InlineRunnerModal[] {
-    return Array.from(this.inlineRunners).filter((modal) => modal.isOpen());
-  }
-
-  /** Sidebar runners keyed by bound note path (see sidebarRunnersByNote). */
-  getSidebarRunnerNotePaths(): string[] {
-    return Array.from(this.sidebarRunnersByNote.keys());
-  }
-
-  /** Registry maintenance called by a sidebar runner when its leaf closes. */
-  unregisterSidebarRunnerLeaf(notePath: string, leaf: WorkspaceLeaf): void {
-    if (this.sidebarRunnersByNote.get(notePath) === leaf) {
-      this.sidebarRunnersByNote.delete(notePath);
+  /** Registry maintenance called by a runner session when its leaf closes. */
+  unregisterRunnerLeaf(notePath: string, leaf: WorkspaceLeaf): void {
+    if (this.runnerLeavesByNote.get(notePath) === leaf) {
+      this.runnerLeavesByNote.delete(notePath);
     }
   }
 
   /**
-   * Surface the sidebar runner bound to the given note (its leaf), so
+   * Surface the runner session bound to the given note (its leaf), so
    * switching notes brings up the matching runner instead of leaving the
    * newest launch's tab stacked on top. Also repairs stale entries whose
    * leaf has been repurposed for another view.
    */
-  private async revealSidebarRunnerForNote(file: TFile, focus = false): Promise<void> {
-    const runnerLeaf = this.sidebarRunnersByNote.get(file.path);
+  private async revealRunnerForNote(file: TFile, focus = false): Promise<void> {
+    const runnerLeaf = this.runnerLeavesByNote.get(file.path);
     if (runnerLeaf === undefined) return;
     const view = runnerLeaf.view;
-    if (!(view instanceof SidebarRunnerView)) {
-      this.sidebarRunnersByNote.delete(file.path);
+    if (!(view instanceof RunnerSessionView)) {
+      this.runnerLeavesByNote.delete(file.path);
       return;
     }
     const workspace = this.app.workspace;
-    const canFocus = focus ? this.captureSidebarLaunchFocus() : null;
+    const canFocus = focus ? this.captureRunnerLaunchFocus() : null;
     const source = focus ? workspace.getActiveViewOfType(ItemView) : null;
     await workspace.revealLeaf(runnerLeaf);
     if (canFocus?.() && workspace.getActiveViewOfType(ItemView) === source
-      && this.sidebarRunnersByNote.get(file.path) === runnerLeaf && runnerLeaf.view === view && !view.isClosed) {
+      && this.runnerLeavesByNote.get(file.path) === runnerLeaf && runnerLeaf.view === view && !view.isClosed) {
       workspace.setActiveLeaf(runnerLeaf, { focus: false });
       view.focusForKeyboard();
     }
   }
 
   /** Do not take focus back from a control the user reached during async launch. */
-  private captureSidebarLaunchFocus(): () => boolean {
+  private captureRunnerLaunchFocus(): () => boolean {
     const doc = this.app.workspace.containerEl.ownerDocument;
     const initialFocus = doc.activeElement;
     return () => doc.activeElement === initialFocus || doc.activeElement === doc.body || doc.activeElement === null;
   }
 
   /** Registry keys are note paths; re-key when the bound note is renamed. */
-  private rekeySidebarRunnerForRename(file: TFile, oldPath: string): void {
-    const runnerLeaf = this.sidebarRunnersByNote.get(oldPath);
+  private rekeyRunnerForRename(file: TFile, oldPath: string): void {
+    const runnerLeaf = this.runnerLeavesByNote.get(oldPath);
     if (runnerLeaf === undefined) return;
-    this.sidebarRunnersByNote.delete(oldPath);
-    this.sidebarRunnersByNote.set(file.path, runnerLeaf);
+    this.runnerLeavesByNote.delete(oldPath);
+    this.runnerLeavesByNote.set(file.path, runnerLeaf);
   }
 
-  refreshButtonScale(key: ButtonScaleSetting, value: number): void {
-    const type = key === 'menuButtonScale' ? PLUGIN_MENU_VIEW_TYPE : SIDEBAR_RUNNER_VIEW_TYPE;
-    for (const { view } of this.app.workspace.getLeavesOfType(type)) {
-      if (view instanceof PluginMenuView || view instanceof SidebarRunnerView) view.updateButtonScale(value);
+  refreshButtonScale(value: number): void {
+    for (const { view } of this.app.workspace.getLeavesOfType(PLUGIN_MENU_VIEW_TYPE)) {
+      if (view instanceof PluginMenuView) view.updateButtonScale(value);
     }
   }
 
   refreshDraftScale(value: number): void {
-    for (const { view } of this.app.workspace.getLeavesOfType(SIDEBAR_RUNNER_VIEW_TYPE)) {
-      if (view instanceof SidebarRunnerView) view.updateDraftScale(value);
+    for (const { view } of this.app.workspace.getLeavesOfType(RUNNER_SESSION_VIEW_TYPE)) {
+      if (view instanceof RunnerSessionView) view.updateDraftScale(value);
     }
-    for (const runner of this.inlineRunners.values()) runner.updateDraftScale(value);
   }
 
   refreshMenuVisibility(): void {
@@ -430,20 +400,13 @@ export default class RadiProtocolPlugin extends Plugin {
   }
 
   private checkRunnerCommand(kind: RunnerShortcut, checking: boolean): boolean {
-    const floating = this.getOpenInlineRunners();
-    const focused = floating.find(modal => modal.ownsFocus());
-    if (focused) return focused.checkRunnerCommand(kind, checking);
     const active = this.app.workspace.getActiveViewOfType(ItemView);
-    if (active instanceof SidebarRunnerView) return active.checkRunnerCommand(kind, checking);
+    if (active instanceof RunnerSessionView) return active.checkRunnerCommand(kind, checking);
     if (!(active instanceof MarkdownView) || !active.file) return false;
     const file = active.file;
-    const sidebar = this.sidebarRunnersByNote.get(file.path)?.view;
-    const candidates = floating.filter(modal => modal.getTargetNote() === file);
-    // Never guess between simultaneous sessions for the same note.
-    if (sidebar instanceof SidebarRunnerView && sidebar.boundNote === file && !sidebar.isClosed) {
-      return !candidates.length && sidebar.checkRunnerCommand(kind, checking);
-    }
-    return candidates.length === 1 && candidates[0]!.checkRunnerCommand(kind, checking);
+    const sidebar = this.runnerLeavesByNote.get(file.path)?.view;
+    return sidebar instanceof RunnerSessionView && sidebar.boundNote === file && !sidebar.isClosed
+      && sidebar.checkRunnerCommand(kind, checking);
   }
 
   async saveShortcut(action: Shortcut, keys: string[]): Promise<void> {
@@ -453,9 +416,8 @@ export default class RadiProtocolPlugin extends Plugin {
       await this.saveData({ ...this.settings, runnerShortcuts });
       this.settings.runnerShortcuts = runnerShortcuts;
     });
-    for (const runner of this.inlineRunners) runner.refreshShortcuts();
-    for (const { view } of this.sidebarRunnersByNote.values()) {
-      if (view instanceof SidebarRunnerView) view.refreshShortcuts();
+    for (const { view } of this.runnerLeavesByNote.values()) {
+      if (view instanceof RunnerSessionView) view.refreshShortcuts();
     }
   }
 
@@ -581,15 +543,6 @@ export default class RadiProtocolPlugin extends Plugin {
     return this.app.workspace.getActiveViewOfType(MarkdownView);
   }
 
-  getInlineRunnerPosition(): InlineRunnerLayout | null {
-    return this.settings.inlineRunnerPosition ?? null;
-  }
-
-  async saveInlineRunnerPosition(layout: InlineRunnerLayout | null): Promise<void> {
-    this.settings.inlineRunnerPosition = layout;
-    await this.saveSettings();
-  }
-
   refreshProtocolEditors(path: string): void {
     for (const { view } of this.app.workspace.getLeavesOfType(PROTOCOL_EDITOR_VIEW_TYPE)) {
       if (view instanceof ProtocolEditorView) view.refreshIfOpen(path);
@@ -668,7 +621,7 @@ export default class RadiProtocolPlugin extends Plugin {
   }
 
   /** Get-or-create the persistent right-sidebar plugin menu leaf. Unlike the
-   *  transient sidebar runner, this leaf is durable workspace state: it is
+   *  transient runner session, this leaf is durable workspace state: it is
    *  never detached on unload, so Obsidian restores the leaf across restarts. */
   private async getPluginMenuLeaf(): Promise<WorkspaceLeaf | null> {
     const { workspace } = this.app;
@@ -683,7 +636,7 @@ export default class RadiProtocolPlugin extends Plugin {
   }
 
   async activatePluginMenuView(focus = false): Promise<void> {
-    const canFocus = focus ? this.captureSidebarLaunchFocus() : null;
+    const canFocus = focus ? this.captureRunnerLaunchFocus() : null;
     const { workspace } = this.app;
     const leaf = await this.getPluginMenuLeaf();
     if (leaf === null) return;
@@ -889,7 +842,7 @@ export default class RadiProtocolPlugin extends Plugin {
    *   1. D9 guard — check active file is a markdown note.
    *   2. Protocol folder enumeration — D8 guard.
    *   3. .rp.json protocol picker via SuggestModal.
-   *   4. Instantiate InlineRunnerModal + open().
+   *   4. Open the runner in the bound note.
    */
   private async handleRunProtocolInline(): Promise<void> {
     await this.runProtocolForTarget();
@@ -985,110 +938,73 @@ export default class RadiProtocolPlugin extends Plugin {
     if (typeof setting?.openTabById === 'function') setting.openTabById(this.manifest.id);
   }
 
-  /** Open one transient runner session using the configured presentation. */
+  /** One inline session per note; its transient leaf owns the draft and teardown. */
   async openRunnerSession(options: OpenRunnerSessionOptions): Promise<void> {
-    const presentation = runnerPresentation(this.settings);
-    if (presentation !== 'floating') {
-      // Dedup: a note owns at most one sidebar runner. Relaunching for the
-      // same note surfaces the existing runner instead of stacking a second
-      // look-alike tab over it (mirrors the inline-mode registry semantics).
-      // Protocol restart = close the runner, launch again.
-      const existingLeaf = this.sidebarRunnersByNote.get(options.targetNote.path);
-      if (existingLeaf !== undefined) {
-        const view = existingLeaf.view;
-        if (view instanceof SidebarRunnerView) {
-          await this.revealSidebarRunnerForNote(options.targetNote, true);
-          return;
-        }
-        // Stale entry (leaf reused for a non-runner view): repair and fall
-        // through to a fresh launch. Leaf identity is re-verified after every
-        // await below so async interleaving can never bind the wrong view.
-        this.sidebarRunnersByNote.delete(options.targetNote.path);
-      }
-
-      const leaf = this.app.workspace.getRightLeaf(false);
-      if (leaf === null) return;
-
-      const ephemeralState = createSidebarRunnerEphemeralState();
-      leaf.setEphemeralState(ephemeralState);
-      try {
-        await leaf.setViewState({
-          type: SIDEBAR_RUNNER_VIEW_TYPE,
-          active: true,
-          state: {},
-        }, ephemeralState);
-        if (leaf.isDeferred) await leaf.loadIfDeferred();
-
-        const view = leaf.view;
-        if (!(view instanceof SidebarRunnerView)) {
-          leaf.detach();
-          return;
-        }
-        // Registry set is check-then-set with no await in between: if a
-        // concurrent launch for the same note registered while we awaited
-        // setViewState, that newer launch wins and ours detaches instead of
-        // stacking over it.
-        if (this.sidebarRunnersByNote.has(options.targetNote.path)) {
-          leaf.detach();
-          return;
-        }
-        this.sidebarRunnersByNote.set(options.targetNote.path, leaf);
-        await this.app.workspace.revealLeaf(leaf);
-
-        // If the runner closed while reveal's layout work was awaited, the
-        // registry slot is already freed — do not initialize into a dead leaf.
-        if (this.sidebarRunnersByNote.get(options.targetNote.path) !== leaf) {
-          leaf.detach();
-          return;
-        }
-        const canFocus = this.captureSidebarLaunchFocus();
-        const mounted = await view.initialize(presentation === 'integrated' ? { ...options, integrated: true } : options);
-        // Boot failures (missing protocol, mount rejection) already detached
-        // the leaf inside the view; drop the registry entry or a dead leaf
-        // would own the note's slot.
-        if (!view.isClosed) {
-          if (mounted && canFocus() && this.app.workspace.getActiveViewOfType(SidebarRunnerView) === view
-            && this.sidebarRunnersByNote.get(options.targetNote.path) === leaf) view.focusForKeyboard();
-          return;
-        }
-        this.unregisterSidebarRunnerLeaf(options.targetNote.path, leaf);
-      } catch (error) {
-        if (this.sidebarRunnersByNote.get(options.targetNote.path) === leaf) {
-          this.sidebarRunnersByNote.delete(options.targetNote.path);
-        }
-        leaf.detach();
-        console.error('[Protocol Former] Failed to open sidebar runner', error);
-      }
-      return;
-    }
-
-    for (const existing of this.inlineRunners) {
-      if (existing.matchesLaunch(options)) {
-        existing.focus();
+    const existingLeaf = this.runnerLeavesByNote.get(options.targetNote.path);
+    if (existingLeaf !== undefined) {
+      const view = existingLeaf.view;
+      if (view instanceof RunnerSessionView) {
+        await this.revealRunnerForNote(options.targetNote, true);
         return;
       }
+      // Stale entry (leaf reused for a non-runner view): repair and fall
+      // through to a fresh launch. Leaf identity is re-verified after every
+      // await below so async interleaving can never bind the wrong view.
+      this.runnerLeavesByNote.delete(options.targetNote.path);
     }
 
-    const modal = new InlineRunnerModal(
-      this.app,
-      this,
-      options.protocolPath,
-      options.targetNote,
-      options.startNodeId,
-    );
-    // Reserve before mounting: the host can write output during open().
-    this.inlineRunners.add(modal);
-    let opened = false;
+    const leaf = this.app.workspace.getRightLeaf(false);
+    if (leaf === null) return;
+
+    const ephemeralState = createRunnerEphemeralState();
+    leaf.setEphemeralState(ephemeralState);
     try {
-      await modal.open();
-      opened = modal.isOpen();
-    } finally {
-      // Only a live reservation may move to the end of the cascade order.
-      // Close/unload may already have removed this instance while it mounted.
-      if (this.inlineRunners.delete(modal)) {
-        if (opened) this.inlineRunners.add(modal);
-        else modal.close(true);
+      await leaf.setViewState({
+        type: RUNNER_SESSION_VIEW_TYPE,
+        active: true,
+        state: {},
+      }, ephemeralState);
+      if (leaf.isDeferred) await leaf.loadIfDeferred();
+
+      const view = leaf.view;
+      if (!(view instanceof RunnerSessionView)) {
+        leaf.detach();
+        return;
       }
+      // Registry set is check-then-set with no await in between: if a
+      // concurrent launch for the same note registered while we awaited
+      // setViewState, that newer launch wins and ours detaches instead of
+      // stacking over it.
+      if (this.runnerLeavesByNote.has(options.targetNote.path)) {
+        leaf.detach();
+        return;
+      }
+      this.runnerLeavesByNote.set(options.targetNote.path, leaf);
+      await this.app.workspace.revealLeaf(leaf);
+
+      // If the runner closed while reveal's layout work was awaited, the
+      // registry slot is already freed — do not initialize into a dead leaf.
+      if (this.runnerLeavesByNote.get(options.targetNote.path) !== leaf) {
+        leaf.detach();
+        return;
+      }
+      const canFocus = this.captureRunnerLaunchFocus();
+      const mounted = await view.initialize(options);
+      // Boot failures (missing protocol, mount rejection) already detached
+      // the leaf inside the view; drop the registry entry or a dead leaf
+      // would own the note's slot.
+      if (!view.isClosed) {
+        if (mounted && canFocus() && this.app.workspace.getActiveViewOfType(RunnerSessionView) === view
+          && this.runnerLeavesByNote.get(options.targetNote.path) === leaf) view.focusForKeyboard();
+        return;
+      }
+      this.unregisterRunnerLeaf(options.targetNote.path, leaf);
+    } catch (error) {
+      if (this.runnerLeavesByNote.get(options.targetNote.path) === leaf) {
+        this.runnerLeavesByNote.delete(options.targetNote.path);
+      }
+      leaf.detach();
+      console.error('[Protocol Former] Failed to open runner session', error);
     }
   }
 }

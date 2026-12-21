@@ -1,19 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import {
   canCreateProtocolEditorEdge,
-  defaultColorForProtocolEditorNodeKind,
   defaultProtocolEditorEdgeLabelForTarget,
   displayProtocolEditorEdgeLabel,
-  fieldsForProtocolEditorNodeKind,
-  nodeKindToken,
-  nodeTitle,
   normalizeProtocolEditorEdgeLabel,
-  normalizeProtocolEditorSnippetFolderSelection,
-  protocolMissingFileError,
   removeProtocolEditorEdge,
   shouldAutoRefreshProtocolEditorEdgeLabel,
   shouldDisplayProtocolEditorEdgeLabel,
+} from '../views/protocol-editor/edge-rules';
+import {
+  defaultColorForProtocolEditorNodeKind,
+  fieldsForProtocolEditorNodeKind,
+  nodeKindToken,
+  nodeTitle,
+  protocolMissingFileError,
 } from '../views/protocol-editor-view';
+import { normalizeProtocolEditorSnippetFolderSelection } from '../views/protocol-editor/node-edit-modal';
 import { protocolEditorEdgeRoute } from '../views/protocol-editor/edge-routing';
 import { clampProtocolEditorZoom, screenDeltaToProtocolEditorDelta } from '../views/protocol-editor/geometry';
 import type { ProtocolNodeRecord } from '../protocol/protocol-document';

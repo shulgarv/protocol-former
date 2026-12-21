@@ -305,7 +305,8 @@ describe('ProtocolEditorView — node creation modal handoff', () => {
     });
 
     await new Promise<void>((resolve) => {
-      (view as any).addNodeAndConnectAtWorldPoint('source', 'answer', 120, 64, {
+      (view as any).addNodeAtWorldPoint('answer', 120, 64, {
+        fromNodeId: 'source',
         onEditModalOpened: () => {
           order.push('handoff');
           resolve();
@@ -389,7 +390,8 @@ describe('ProtocolEditorView — node creation modal handoff', () => {
     const openEditModal = vi.spyOn(view as any, 'openEditModal').mockImplementation(() => {});
 
     await new Promise<void>((resolve) => {
-      (view as any).addNodeAndConnectAtWorldPoint('source', 'answer', 0, 0, {
+      (view as any).addNodeAtWorldPoint('answer', 0, 0, {
+        fromNodeId: 'source',
         onEditModalOpened: () => {
           handoffCount += 1;
         },
@@ -417,7 +419,8 @@ describe('ProtocolEditorView — node creation modal handoff', () => {
     const openEditModal = vi.spyOn(view as any, 'openEditModal').mockImplementation(() => {});
 
     await new Promise<void>((resolve) => {
-      (view as any).addNodeAndConnectAtWorldPoint('source', 'answer', 0, 0, {
+      (view as any).addNodeAtWorldPoint('answer', 0, 0, {
+        fromNodeId: 'source',
         onEditModalOpened: () => {
           handoffCount += 1;
         },

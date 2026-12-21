@@ -411,10 +411,7 @@ describe('GraphValidator — Phase 43: unified loop + migration (LOOP-04, MIGRAT
 
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Phase 51 — D-04 snippet missing-file check (PICKER-01)
-// See `docs/ARCHITECTURE-NOTES.md#snippet-node-binding-and-picker`.
-// ─────────────────────────────────────────────────────────────────────────────
-describe('Phase 51 — D-04 snippet missing-file check (PICKER-01)', () => {
+describe('GraphValidator snippet file bindings', () => {
   /** Map-backed fake probe. Keys are absolute paths; `true` = file exists. */
   function makeProbe(exists: Record<string, boolean>): (absPath: string) => boolean {
     return (absPath: string) => exists[absPath] === true;

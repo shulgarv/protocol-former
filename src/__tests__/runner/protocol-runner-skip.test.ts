@@ -2,26 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { ProtocolRunner } from '../../runner/protocol-runner';
 import type { ProtocolGraph, RPNode, RPEdge } from '../../graph/graph-model';
 
-/**
- * Phase 53 Plan 01 — ProtocolRunner.skip() specs (D-07..D-11).
- *
- * Contract under test (from 53-01-PLAN.md + 53-CONTEXT.md):
- *   - D-07 status guard: skip() no-op unless runnerStatus === 'at-node'
- *   - D-07 kind guard:   skip() no-op unless current node is a question
- *   - D-08 happy path:   advance to first answer neighbor's first neighbor
- *                        WITHOUT appending any text to the accumulator
- *   - D-09 snippet-ignore: snippet neighbors are skipped over; the first
- *                          ANSWER-kind neighbor is picked
- *   - zero-answer no-op: question with only snippet / non-answer neighbors →
- *                        skip() is a full no-op (no undo push, no status shift)
- *   - D-10 step-back roundtrip: skip() pushes UndoEntry; stepBack() restores
- *                               currentNodeId + status + accumulator byte-identical
- *
- * Inline ProtocolGraph factory — mirrors the pattern used in
- * protocol-runner-loop-picker.test.ts makeLoopGraph(): all 6 required
- * ProtocolGraph fields present (canvasFilePath, nodes, edges, adjacency,
- * reverseAdjacency, startNodeId).
- */
+// Vary the order of answers and other neighbors. Skip follows the first answer's
+// continuation without inserting that answer. Without an answer it must not push history.
 function makeQuestionGraph(opts: {
   neighbors: Array<'answer' | 'snippet' | 'text-block'>;
   afterAnswerNext?: boolean;   // does the first answer have a downstream neighbor? (default: true)

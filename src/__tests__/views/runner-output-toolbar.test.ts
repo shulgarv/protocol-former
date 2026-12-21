@@ -88,7 +88,12 @@ async function mountedHost() {
       ? JSON.stringify({ selfCheckEnabled: true, selfCheckItems: ['Review'] })
       : '');
   plugin.protocolDocumentParser.parse.mockReturnValue({ success: true, graph: makeGraph() });
+  const root = makeEl('div');
   const host = new RunnerSessionHost({
+    integrated: {
+      surface: { available: true, answering: false, beginManual: vi.fn(), finishManual: vi.fn(), afterRender: vi.fn() },
+      draftParent: root as unknown as HTMLElement, revealDraft: async focus => focus(),
+    },
     app: app as any,
     protocolPath: protocol.path,
     targetNote: target,
@@ -102,7 +107,6 @@ async function mountedHost() {
     notify: vi.fn(),
     onRequestClose: vi.fn(),
   });
-  const root = makeEl('div');
   expect(await host.mount(root as unknown as HTMLElement)).toBe(true);
   return { host, root };
 }
@@ -134,11 +138,9 @@ describe('RunnerSessionHost common output projection', () => {
     }
   });
 
-  it('projects neutral progress, footer controls, self-check, and error classes', async () => {
+  it('projects inline hints, self-check, and error classes', async () => {
     const h = await mountedHost();
-    expect(h.root.querySelector('.rp-runner-session-progress')).not.toBeNull();
     expect(h.root.querySelector('.rp-runner-session-footer')).not.toBeNull();
-    expect(h.root.querySelector('.rp-runner-session-close-btn')).not.toBeNull();
 
     vi.spyOn((h.host as any).runner, 'getState').mockReturnValue({
       status: 'complete', finalText: 'Done',

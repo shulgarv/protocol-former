@@ -132,7 +132,7 @@ export class ProtocolRunner {
    * answer-kind neighbor WITHOUT appending the answer's text to the accumulator.
    * Pushes an UndoEntry BEFORE mutation so stepBack returns to the question.
    * Snippet neighbors are ignored (D-09). No-op outside at-node + question context.
-   * BUG-01 / D-11 is enforced by the caller (currently InlineRunnerModal click handler) via
+   * BUG-01 / D-11 is enforced by the caller (currently RunnerSessionHost click handler) via
    * syncManualEdit before invoking skip() — this method uses accumulator.snapshot()
    * which reflects any synced manual edit.
    */
@@ -619,14 +619,9 @@ export class ProtocolRunner {
   }
 
   /**
-   * Return a serializable snapshot of current runner state for session persistence (SESSION-01).
-   * Returns null when the runner is in idle, complete, or error state — these are not
-   * valid resume points (only 'at-node' and 'awaiting-snippet-fill' are resumable).
-   *
-   * The returned object is JSON-safe: all values are strings, numbers, arrays of those,
-   * or null. No Set values are present (SESSION-07 — verified by RESEARCH.md audit).
-   *
-   * Returns a JSON-safe snapshot for tests and internal handoff code.
+   * Snapshot a question, snippet picker, snippet fill or loop picker for in-memory handoff.
+   * Idle, complete and error states have no resume point. Snapshots contain report text;
+   * never write them to plugin settings or workspace state.
    */
   getSerializableState(): {
     runnerStatus: typeof RUNNER_STATUS.AT_NODE | typeof RUNNER_STATUS.AWAITING_SNIPPET_PICK | typeof RUNNER_STATUS.AWAITING_SNIPPET_FILL | typeof RUNNER_STATUS.AWAITING_LOOP_PICK;
@@ -664,14 +659,8 @@ export class ProtocolRunner {
   }
 
   /**
-   * Set the graph reference without calling start() or advanceThrough() (SESSION-01).
-   * Must be called BEFORE restoreFrom() so subsequent runner method calls have a valid
-   * graph to traverse (Pitfall 2 in RESEARCH.md — restoreFrom before setGraph causes silent no-ops).
-   *
-   * Correct call order for snapshot restoration:
-   *   1. runner.setGraph(parsedGraph)
-   *   2. runner.restoreFrom(snapshot)
-   *   3. render the host
+   * Replace the graph without starting or advancing the runner. Snapshots contain
+   * node IDs, not the graph, so call setGraph() before restoreFrom() on a fresh runner.
    */
   setGraph(graph: ProtocolGraph): void {
     // Deleting an option invalidates forward paths even when the redo snapshot
@@ -681,14 +670,8 @@ export class ProtocolRunner {
   }
 
   /**
-   * Restore runner state from a persisted session snapshot (SESSION-01).
-   * Directly assigns all private fields — does NOT call start() or advanceThrough().
-   *
-   * PRECONDITION: setGraph() must be called first (Pitfall 2).
-   * POSTCONDITION: getState() returns the same status/nodeId/text as was present at save time.
-   *
-   * errorMessage is always reset to null after a valid restore (a restored session
-   * is never in error state).
+   * Restore the snapshot against the current graph without replaying any steps.
+   * Redo history and errors are not part of the snapshot.
    */
   restoreFrom(session: {
     runnerStatus: typeof RUNNER_STATUS.AT_NODE | typeof RUNNER_STATUS.AWAITING_SNIPPET_PICK | typeof RUNNER_STATUS.AWAITING_SNIPPET_FILL | typeof RUNNER_STATUS.AWAITING_LOOP_PICK;

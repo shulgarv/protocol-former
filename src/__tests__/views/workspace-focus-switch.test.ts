@@ -2,7 +2,7 @@ import { ItemView, MarkdownView, TFile, WorkspaceLeaf, type Workspace } from 'ob
 import { describe, expect, it, vi } from 'vitest';
 import type RadiProtocolPlugin from '../../main';
 import { PluginMenuView } from '../../views/plugin-menu-view';
-import { SidebarRunnerView } from '../../views/sidebar-runner-view';
+import { RunnerSessionView } from '../../views/runner-session-view';
 import { WorkspaceFocusSwitch } from '../../views/workspace-focus-switch';
 
 const tick = () => new Promise(resolve => setTimeout(resolve, 0));
@@ -39,7 +39,7 @@ function setup() {
   }
   function sidebar(file: TFile) {
     const leaf = new WorkspaceLeaf();
-    const view = new SidebarRunnerView(leaf, plugin);
+    const view = new RunnerSessionView(leaf, plugin);
     const focus = vi.fn();
     Object.defineProperty(view, 'boundNote', { value: file });
     Object.assign(view, { containerEl, focusForKeyboard: focus });
@@ -131,15 +131,6 @@ describe('workspace focus switch', () => {
     h.toggle.remember(h.note(file('reading'), 'preview').view);
     h.activate(h.menu);
     expect(h.toggle.check(false)).toBe(false);
-  });
-
-  it('leaves floating Runner inputs alone', () => {
-    const h = setup();
-    const source = h.note(file('note'));
-    h.activate(source.view);
-    h.doc.activeElement = { closest: (selector: string) => selector === '.rp-inline-runner-container' ? {} : null } as Element;
-    expect(h.toggle.check(false)).toBe(false);
-    expect(h.findMenu).not.toHaveBeenCalled();
   });
 
   it('does not reclaim focus if the user moved elsewhere while the target was being revealed', async () => {

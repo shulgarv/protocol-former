@@ -1,8 +1,7 @@
 // src/views/library-install-progress-modal.ts
 // Install progress modal (Slice 7). Promise-based Modal. Drives the atomic
 // LibraryService.install() and renders an exhaustive state dispatch + ARIA
-// progressbar modeled after InlineRunnerModal
-// (src/views/inline-runner-modal.ts:330-333,396-404,444-559). The atomic
+// progressbar. The atomic
 // install() does NOT emit per-stage events (Slices 4-5 locked — reopening the
 // load-bearing installer is out of scope), so the progressbar is indeterminate
 // during 'installing' (aria-valuenow omitted per ARIA spec) and finalizes to

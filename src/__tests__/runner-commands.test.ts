@@ -77,10 +77,9 @@ describe('Runner commands (RUN-10, UI-04)', () => {
     expect(source).toContain('void this.openRunnerSession({');
     expect(source).toContain('protocolPath: item.file.path');
     expect(source).toContain('targetNote: activeFile');
-    expect(source).not.toContain('new InlineRunnerModal');
   });
 
-  it('routes Start from node through the same selector with the selected node ID', () => {
+  it('routes Start from node through the same session launcher with the selected node ID', () => {
     const source = methodSource(
       'private async openProtocolStartNodePicker(',
       'private async handleInsertSnippet()',
@@ -89,12 +88,5 @@ describe('Runner commands (RUN-10, UI-04)', () => {
     expect(source).toContain('protocolPath: protocolFile.path');
     expect(source).toContain('targetNote: activeFile');
     expect(source).toContain('startNodeId: opt.id');
-    expect(source).not.toContain('new InlineRunnerModal');
-  });
-
-  it('constructs InlineRunnerModal only inside the unified presentation selector', () => {
-    expect(mainSource.match(/new InlineRunnerModal\(/g)).toHaveLength(1);
-    const selector = mainSource.slice(mainSource.indexOf('async openRunnerSession('));
-    expect(selector).toContain('new InlineRunnerModal(');
   });
 });

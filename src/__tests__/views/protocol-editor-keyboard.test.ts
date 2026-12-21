@@ -47,6 +47,7 @@ interface MockEl {
   contains: (node: Node | null) => boolean;
   addEventListener: (type: string, handler: (ev: unknown) => void) => void;
   removeEventListener: (type: string, handler: (ev: unknown) => void) => void;
+  toggle: (visible: boolean) => void;
   toggleClass: (cls: string, force?: boolean) => void;
   closest: (selector: string) => MockEl | null;
   querySelector: (sel: string) => MockEl | null;
@@ -161,6 +162,7 @@ function makeEl(tag = 'div'): MockEl {
       const arr = listeners.get(type);
       if (arr) listeners.set(type, arr.filter((h) => h !== handler));
     },
+    toggle(visible: boolean): void { el.toggleClass('is-hidden', !visible); },
     toggleClass(cls: string, force?: boolean): void {
       if (force === true) classList.add(cls);
       else if (force === false) classList.delete(cls);
@@ -668,6 +670,69 @@ describe('ProtocolEditorView: floating action button aria-labels', () => {
     expect(selfCheckBtn._attrs['aria-label']).toBe('Self-check');
   });
 
+  it('keeps self-check open on failed save and retries with trimmed items', async () => {
+    const { view } = createShellView();
+    const doc = (view as any).doc as ProtocolDocumentV1;
+    doc.selfCheckEnabled = true;
+    doc.selfCheckItems = ['  Item  '];
+    const update = vi.spyOn((view as any).documentOwner, 'update')
+      .mockRejectedValueOnce(new Error('synthetic failure'))
+      .mockImplementationOnce(async (_lease, mutate) => (mutate as (doc: ProtocolDocumentV1) => ProtocolDocumentV1)(doc));
+    const backdrop = makeEl('div');
+    const savedDocument = (globalThis as any).document;
+    (globalThis as any).document = { body: { createDiv: () => backdrop } };
+    try {
+      (view as any).openSelfCheckModal();
+      const save = findAllByTag(backdrop, 'button').find(button => button._text === 'Save')!;
+      const click = () => { for (const handler of save._listeners.get('click') ?? []) handler({}); };
+      const before = menuCapture.notices.length;
+      click();
+      await vi.waitFor(() => expect(menuCapture.notices[before]).toBe('protocolEditor.saveFailed'));
+      expect(backdrop.isConnected).toBe(true);
+      expect(doc.selfCheckItems).toEqual(['  Item  ']);
+      click();
+      await vi.waitFor(() => expect(backdrop.isConnected).toBe(false));
+      expect(update).toHaveBeenCalledTimes(2);
+      expect((view as any).doc.selfCheckItems).toEqual(['Item']);
+    } finally {
+      (globalThis as any).document = savedDocument;
+    }
+  });
+
+  it('keeps edits made during preset save and cancels pending writes on teardown', async () => {
+    const { view } = createShellView();
+    const owner = (view as any).documentOwner;
+    const update = vi.spyOn(owner, 'update').mockImplementation(async (_lease, mutate) =>
+      (mutate as (doc: ProtocolDocumentV1) => ProtocolDocumentV1)((view as any).doc));
+    const backdrop = makeEl('div');
+    const savedDocument = (globalThis as any).document;
+    (globalThis as any).document = { body: { createDiv: () => backdrop } };
+    vi.useFakeTimers();
+    try {
+      (view as any).openConclusionDraftModal();
+      const textarea = findAllByTag(backdrop, 'textarea')[0]!;
+      const input = (value: string) => {
+        textarea.value = value;
+        for (const handler of textarea._listeners.get('input') ?? []) handler({});
+      };
+      const save = findAllByTag(backdrop, 'button').find(button => button._text === 'Save')!;
+      input('First');
+      for (const handler of save._listeners.get('click') ?? []) handler({});
+      input('Second');
+      await vi.advanceTimersByTimeAsync(400);
+      expect(backdrop.isConnected).toBe(true);
+      expect((view as any).doc.conclusionDraftItems).toEqual(['Second']);
+      input('Pending');
+      owner.close();
+      await vi.advanceTimersByTimeAsync(400);
+      expect(backdrop.isConnected).toBe(false);
+      expect(update).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+      (globalThis as any).document = savedDocument;
+    }
+  });
+
   it('conclusion draft floating button has localized aria-label', () => {
     const { rootEl } = createShellView();
     const workspace = rootEl.children.find((c: MockEl) => c.classList.has('rp-protocol-editor-workspace'))!;
@@ -829,6 +894,29 @@ describe('ProtocolEditorView: floating action button aria-labels', () => {
       '--rp-minimap-height': `${height}px`,
     });
     expect(findAllByTag(minimap, 'svg')[0]!._attrs['viewBox']).toBe('-80 -80 1160 560');
+  });
+
+  it('keeps the cursor over the same canvas point on modified wheel events only', () => {
+    const { view, rootEl } = createShellView();
+    const viewport = Object.assign(rootEl.querySelector('.rp-protocol-editor-viewport')!, {
+      scrollLeft: 400, scrollTop: 200, getBoundingClientRect: () => ({ left: 10, top: 20 }),
+    });
+    const save = vi.spyOn(view as any, 'scheduleViewportSave').mockImplementation(() => {});
+    const preventDefault = vi.fn();
+    const wheel = (ctrlKey: boolean) => {
+      for (const handler of viewport._listeners.get('wheel') ?? []) {
+        handler({ clientX: 110, clientY: 70, deltaY: -1, ctrlKey, preventDefault });
+      }
+    };
+    wheel(false);
+    expect(preventDefault).not.toHaveBeenCalled();
+    expect(save).not.toHaveBeenCalled();
+    wheel(true);
+    const zoom = (view as any).zoom as number;
+    expect(zoom).toBeGreaterThan(1);
+    expect((viewport.scrollLeft + 100) / zoom).toBeCloseTo(500);
+    expect((viewport.scrollTop + 50) / zoom).toBeCloseTo(250);
+    expect(save).toHaveBeenCalledOnce();
   });
 
   it('pans at the current zoom, updates the viewport outline and releases the drag on mouseup', () => {
@@ -1504,6 +1592,37 @@ describe('openEditModal — Answer authoring', () => {
     expect(loads.renderDocument).not.toHaveBeenCalled();
   });
 
+  it.each(['move', 'resize'])('restores a %s preview released at its origin without writing', mode => {
+    const h = openAnswerModal({});
+    const node = h.storedDocument().nodes[0]!;
+    const nodeEl = makeEl();
+    const handle = makeEl();
+    const target = mode === 'move' ? nodeEl : handle;
+    const events = new Map<string, (event: Partial<MouseEvent>) => void>();
+    Object.assign(document, {
+      addEventListener: (name: string, handler: (event: Partial<MouseEvent>) => void) => events.set(name, handler),
+      removeEventListener: (name: string) => events.delete(name),
+    });
+    const savedWindow = (globalThis as any).window;
+    (globalThis as any).window = { requestAnimationFrame: (cb: () => void) => { cb(); return 1; }, cancelAnimationFrame: vi.fn() };
+    try {
+      (h.view as any).zoom = 2;
+      (h.view as any).bindNodeControls(node, nodeEl, handle, makeEl());
+      for (const handler of target._listeners.get('mousedown') ?? []) handler({
+        target, button: 0, clientX: 0, clientY: 0, preventDefault() {}, stopPropagation() {},
+      });
+      events.get('mousemove')!({ clientX: 60, clientY: 40 });
+      expect((h.view as any).currentNodeGeometry(node)).toMatchObject(mode === 'move' ? { x: 30, y: 20 } : { width: 230, height: 100 });
+      expect(node).toMatchObject({ x: 0, y: 0, width: 200, height: 80 });
+      events.get('mouseup')!({ clientX: 0, clientY: 0 });
+      expect((h.view as any).currentNodeGeometry(node)).toEqual({ x: 0, y: 0, width: 200, height: 80 });
+      expect(h.updateSpy).not.toHaveBeenCalled();
+      expect(events.size).toBe(0);
+    } finally {
+      (globalThis as any).window = savedWindow;
+    }
+  });
+
   it('switching during a node drag cancels document listeners and cannot save old geometry', async () => {
     const h = openAnswerModal({});
     const savedWindow = (globalThis as any).window;
@@ -1519,7 +1638,7 @@ describe('openEditModal — Answer authoring', () => {
     try {
       const nodeEl = makeEl();
       const node = h.storedDocument().nodes[0]!;
-      (h.view as any).bindDrag(nodeEl, node);
+      (h.view as any).bindNodeControls(node, nodeEl, makeEl(), makeEl());
       for (const handler of nodeEl._listeners.get('mousedown') ?? []) handler({
         button: 0, clientX: 0, clientY: 0, target: nodeEl,
         preventDefault() {}, stopPropagation() {},
@@ -1796,10 +1915,10 @@ describe('ProtocolEditorView: node-kind creation picker omits text-block (Phase 
     expect(kinds).not.toContain('text-block');
   });
 
-  it('openNodeKindPickerAndConnectAtWorldPoint offers the same set and NOT text-block', () => {
+  it('the connected node picker offers the same set and NOT text-block', () => {
     const { view } = createTestView();
     const documentBody = openPickerDocument();
-    (view as any).openNodeKindPickerAndConnectAtWorldPoint('node-1', 0, 0);
+    (view as any).openNodeKindPickerAtWorldPoint(0, 0, 'node-1');
     const kinds = nodeKindsInPicker(documentBody);
     expect(kinds).toEqual(['start', 'question', 'answer', 'snippet']);
     expect(kinds).not.toContain('text-block');
@@ -1816,7 +1935,7 @@ describe('ProtocolEditorView: node-kind creation picker omits text-block (Phase 
     expect(nodeKindsInPicker(documentBody)).toEqual(['question', 'answer', 'snippet']);
 
     documentBody.empty();
-    (view as any).openNodeKindPickerAndConnectAtWorldPoint('node-1', 0, 0);
+    (view as any).openNodeKindPickerAtWorldPoint(0, 0, 'node-1');
     expect(nodeKindsInPicker(documentBody)).toEqual(['question', 'answer', 'snippet']);
   });
 });
@@ -2099,7 +2218,7 @@ describe('ProtocolEditorView: node deletion state synchronization', () => {
       (view as any).openNodeKindPickerAtWorldPoint(0, 0);
       expect(nodeKindsInPicker(documentBody)).toEqual(['start', 'question', 'answer', 'snippet']);
       documentBody.empty();
-      (view as any).openNodeKindPickerAndConnectAtWorldPoint('start', 0, 0);
+      (view as any).openNodeKindPickerAtWorldPoint(0, 0, 'start');
       expect(nodeKindsInPicker(documentBody)).toEqual(['start', 'question', 'answer', 'snippet']);
     } finally {
       (globalThis as any).window = savedWindow;
@@ -2299,11 +2418,11 @@ describe('ProtocolEditorView: optionOrder FR-6 append + FR-5 drag-persist', () =
     expect(nodes[0]!.fields['optionOrder']).toEqual(['e1']);
   });
 
-  it('FR-6: addNodeAndConnectAtWorldPoint appends the new edge id to an ordered question', async () => {
+  it('FR-6: creating a connected node appends the new edge id to an ordered question', async () => {
     const { view } = createOptionOrderView();
     (view as any).applyCreatedProtocolDocument = vi.fn((updated: ProtocolDocumentV1, id: string) => updated.nodes.find((n) => n.id === id) ?? null);
     (view as any).openEditModal = vi.fn();
-    (view as any).addNodeAndConnectAtWorldPoint('node-q', 'answer', 200, 200);
+    (view as any).addNodeAtWorldPoint('answer', 200, 200, { fromNodeId: 'node-q' });
     await new Promise((r) => setTimeout(r, 0));
     const doc = (view as any).doc as ProtocolDocumentV1;
     const newEdge = doc.edges.find((e) => e.fromNodeId === 'node-q' && e.toNodeId !== 'node-a');
@@ -2311,15 +2430,33 @@ describe('ProtocolEditorView: optionOrder FR-6 append + FR-5 drag-persist', () =
     expect(doc.nodes.find((n) => n.id === 'node-q')!.fields['optionOrder']).toEqual(['e-a', newEdge!.id]);
   });
 
+  it.each(['outside', 'empty', 'port'])('scopes a connection drop to its own viewport: %s', destination => {
+    const { view } = createOptionOrderView();
+    const viewport = (view as any).viewportEl as MockEl;
+    const port = (destination === 'outside' ? makeEl() : viewport).createDiv({ cls: 'rp-protocol-editor-port-input' });
+    port.setAttr('data-node-id', 'node-a');
+    const events = new Map<string, (event: Partial<MouseEvent>) => void>();
+    Object.assign(document, {
+      elementFromPoint: () => destination === 'empty' ? viewport : port,
+      addEventListener: (name: string, handler: (event: Partial<MouseEvent>) => void) => events.set(name, handler),
+      removeEventListener: (name: string) => events.delete(name),
+    });
+    if (destination === 'empty') port.remove();
+    const finish = vi.spyOn(view as any, 'finishConnectionDrag').mockResolvedValue(undefined);
+    const create = vi.spyOn(view as any, 'openNodePickerAtPointer').mockImplementation(() => {});
+    const output = makeEl();
+    (view as any).bindNodeControls((view as any).doc.nodes[0], makeEl(), makeEl(), output);
+    for (const handler of output._listeners.get('mousedown') ?? []) handler({ button: 0, preventDefault() {}, stopPropagation() {} });
+    events.get('mouseup')!({ clientX: 10, clientY: 20 });
+    expect(finish).toHaveBeenCalledTimes(destination === 'port' ? 1 : 0);
+    expect(create).toHaveBeenCalledTimes(destination === 'empty' ? 1 : 0);
+    expect(events.size).toBe(0);
+  });
+
   it('FR-6: finishConnectionDrag appends the new edge id to an ordered question', async () => {
     const { view } = createOptionOrderView();
     (view as any).doc.nodes.push({ id: 'node-a2', kind: 'answer', x: 0, y: 0, width: 1, height: 1, fields: { answerText: 'A2' } });
-    (view as any).connectionDragState = { fromNodeId: 'node-q', previewPath: makeEl('path') };
-    const portEl = makeEl('div');
-    portEl.setAttr('data-node-id', 'node-a2');
-    (view as any).findInputPortAt = vi.fn(() => portEl);
-    (view as any).finishConnectionDrag({ clientX: 0, clientY: 0 } as MouseEvent);
-    await new Promise((r) => setTimeout(r, 0));
+    await (view as any).finishConnectionDrag('node-q', 'node-a2');
     const doc = (view as any).doc as ProtocolDocumentV1;
     const newEdge = doc.edges.find((e) => e.fromNodeId === 'node-q' && e.toNodeId === 'node-a2');
     expect(newEdge).toBeDefined();

@@ -25,7 +25,7 @@ For changes that touch host APIs, review the affected behavior at the declared m
 
 Use a synthetic vault, not real clinical data. Record the build, exact host/version, OS, scenarios and untested cases; do not infer untested platforms or sync behavior from local tests.
 
-- [ ] At the minimum and on current stable: create and save a protocol in a fresh vault and write its first output. Exercise floating, sidebar and integrated flows, including `F` on questions and loops, manual answers in the note, snippets, Back/Redo, completion and conclusion draft. Verify a legacy free-text answer blocks launch until explicitly replaced.
+- [ ] At the minimum and on current stable: create and save a protocol in a fresh vault and write its first output. Exercise the inline runner and its draft tab, including `F` on questions and loops, manual answers in the note, snippets, Back/Redo, completion and conclusion draft. Verify a legacy free-text answer blocks launch until explicitly replaced.
 - [ ] Check bound-note writes and recovery: concurrent edits/two tabs, wrong active note, rename/delete, write failure/retry, and pending text when closing. Distinguish Runner close from native tab/window close and real sync from local edits.
 - [ ] Check affected editor, picker and Settings flows: Save/Discard/Cancel, guarded close, failure/retry, focus return, keyboard navigation, read-only package paths and storage Apply.
 - [ ] For Library changes, use fake/local transport to check interrupted submission reconciliation, explicit retry, rejected links and unchanged installed namespaces. Do not use production submission as a test.

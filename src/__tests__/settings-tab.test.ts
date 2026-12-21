@@ -27,13 +27,9 @@ describe('Settings defaults (RUN-07)', () => {
     expect(DEFAULT_SETTINGS.protocolFolderPath).toBe('Protocols');
   });
 
-  it('defaults sidebar presentation to disabled for new and migrated installs', () => {
-    expect(DEFAULT_SETTINGS.useSidebarRunner).toBe(false);
-  });
-
-  it('defaults the runner conclusion draft and hint row to enabled', () => {
+  it('defaults the runner conclusion to enabled and hints to hidden', () => {
     expect(DEFAULT_SETTINGS.enableRunnerDraft).toBe(true);
-    expect(DEFAULT_SETTINGS.showRunnerKeyHints).toBe(true);
+    expect(DEFAULT_SETTINGS.showRunnerKeyHints).toBe(false);
   });
 
   it('defaults text expansion to disabled, editor enabled, with a valid structured phrase list', () => {
@@ -148,7 +144,7 @@ describe('Settings accessible control names', () => {
     expect(__getMockToggleComponents().map(toggle => toggle.toggleEl.getAttribute('aria-label')))
       .toEqual(toggleKeys.map(key => settings[key]));
     expect(__getMockDropdownComponents().map(drop => drop.selectEl.getAttribute('aria-label')))
-      .toEqual([settings.languageLabel, settings.textSeparator, settings.runnerPresentation]);
+      .toEqual([settings.languageLabel, settings.textSeparator]);
   }
 
   function renderLocalized(locale: 'en' | 'ru') {
@@ -188,31 +184,30 @@ describe('Settings button sizes', () => {
   it('uses 100% as the default and falls back on invalid stored values without writing', () => {
     const { plugin, containerEl } = renderSettings({ menuButtonScale: 900, runnerDraftScale: 99.5 });
     expect(DEFAULT_SETTINGS.menuButtonScale).toBe(100);
-    expect(DEFAULT_SETTINGS.sidebarButtonScale).toBe(100);
     expect(DEFAULT_SETTINGS.runnerDraftScale).toBe(100);
-    expect(controls(containerEl, 'range').map(input => input.value)).toEqual(['100', '100', '100']);
-    expect(controls(containerEl, 'number').map(input => input.value)).toEqual(['100', '100', '100']);
+    expect(controls(containerEl, 'range').map(input => input.value)).toEqual(['100', '100']);
+    expect(controls(containerEl, 'number').map(input => input.value)).toEqual(['100', '100']);
     expect(plugin.saveSettingsCalls).toBe(0);
   });
 
   it('applies and saves each surface separately', () => {
-    const { plugin, containerEl } = renderSettings({ menuButtonScale: 115, sidebarButtonScale: 85 });
-    const [menu, sidebar] = controls(containerEl, 'range');
-    const [menuNumber, sidebarNumber] = controls(containerEl, 'number');
-    expect([menu?.value, sidebar?.value]).toEqual(['115', '85']);
+    const { plugin, containerEl } = renderSettings({ menuButtonScale: 115, runnerDraftScale: 85 });
+    const [menu, draft] = controls(containerEl, 'range');
+    const [menuNumber, draftNumber] = controls(containerEl, 'number');
+    expect([menu?.value, draft?.value]).toEqual(['115', '85']);
     expect([menu!.getAttribute('min'), menu!.getAttribute('max'), menu!.getAttribute('step')]).toEqual(['10', '200', '1']);
     const fire = (el: HTMLElement, type: string) => el.dispatchEvent({ type } as Event);
     menu!.value = '10';
     fire(menu!, 'input');
     expect(menuNumber!.value).toBe('10');
-    expect(plugin.refreshButtonScale).toHaveBeenLastCalledWith('menuButtonScale', 10);
+    expect(plugin.refreshButtonScale).toHaveBeenLastCalledWith(10);
     expect(plugin.saveSettingsCalls).toBe(0);
     fire(menu!, 'change');
-    expect(plugin.settings).toMatchObject({ menuButtonScale: 10, sidebarButtonScale: 85 });
-    sidebarNumber!.value = '137';
-    fire(sidebarNumber!, 'change');
-    expect(sidebar!.value).toBe('137');
-    expect(plugin.settings).toMatchObject({ menuButtonScale: 10, sidebarButtonScale: 137 });
+    expect(plugin.settings).toMatchObject({ menuButtonScale: 10, runnerDraftScale: 85 });
+    draftNumber!.value = '137';
+    fire(draftNumber!, 'change');
+    expect(draft!.value).toBe('137');
+    expect(plugin.settings).toMatchObject({ menuButtonScale: 10, runnerDraftScale: 137 });
     expect(plugin.saveSettingsCalls).toBe(2);
     expect(plugin.rebuildLibraryServicesCalls).toBe(0);
   });
@@ -232,8 +227,8 @@ describe('Settings button sizes', () => {
 });
 
 describe('Settings draft size', () => {
-  it('previews and persists draft size independently from both button sizes', () => {
-    const { plugin, containerEl } = renderSettings({ menuButtonScale: 115, sidebarButtonScale: 85, runnerDraftScale: 120 });
+  it('previews and persists draft size independently from menu button size', () => {
+    const { plugin, containerEl } = renderSettings({ menuButtonScale: 115, runnerDraftScale: 120 });
     const findScale = (type: 'range' | 'number') => Array.from(containerEl.querySelectorAll<HTMLInputElement>(`input[type="${type}"]`))
       .find(input => input.getAttribute('aria-label') === 'settings.runnerDraftScale')!;
     const slider = findScale('range');
@@ -246,7 +241,7 @@ describe('Settings draft size', () => {
     expect(plugin.settings.runnerDraftScale).toBe(120);
     expect(plugin.saveSettingsCalls).toBe(0);
     slider.dispatchEvent({ type: 'change' } as Event);
-    expect(plugin.settings).toMatchObject({ menuButtonScale: 115, sidebarButtonScale: 85, runnerDraftScale: 72 });
+    expect(plugin.settings).toMatchObject({ menuButtonScale: 115, runnerDraftScale: 72 });
     expect(plugin.refreshButtonScale).not.toHaveBeenCalled();
     expect(plugin.saveSettingsCalls).toBe(1);
   });
@@ -276,19 +271,14 @@ describe('Settings menu visibility', () => {
   });
 });
 
-describe('Runner presentation', () => {
-  it('selects integrated, sidebar and floating independently of the follow preference', async () => {
-    const { plugin, toggleComponents } = renderSettings({ useSidebarRunner: false });
-    const selector = __getMockDropdownComponents()[2]!;
-    for (const mode of ['integrated', 'sidebar', 'floating']) {
-      await selector.trigger(mode);
-      expect(plugin.settings.runnerPresentation).toBe(mode);
-      expect(plugin.settings.useSidebarRunner).toBe(mode !== 'floating');
-    }
+describe('Inline runner', () => {
+  it('can disable following the text without a position selector', async () => {
+    const { plugin, toggleComponents } = renderSettings();
+    expect(__getMockDropdownComponents()).toHaveLength(2);
     expect(toggleComponents[0]!.value).toBe(true);
     await toggleComponents[0]!.trigger(false);
     expect(plugin.settings.integratedRunnerFollow).toBe(false);
-    expect(plugin.saveSettingsCalls).toBe(4);
+    expect(plugin.saveSettingsCalls).toBe(1);
   });
 });
 
@@ -303,8 +293,8 @@ describe('Settings runner conclusion draft toggle', () => {
     },
   );
 
-  it('persists disabling and enabling without changing sidebar presentation', async () => {
-    const { plugin, toggleComponents } = renderSettings({ useSidebarRunner: true });
+  it('persists disabling and enabling the draft', async () => {
+    const { plugin, toggleComponents } = renderSettings();
 
     await toggleComponents[1]!.trigger(false);
     expect(plugin.settings.enableRunnerDraft).toBe(false);
@@ -313,17 +303,16 @@ describe('Settings runner conclusion draft toggle', () => {
     await toggleComponents[1]!.trigger(true);
     expect(plugin.settings.enableRunnerDraft).toBe(true);
     expect(plugin.saveSettingsCalls).toBe(2);
-    expect(plugin.settings.useSidebarRunner).toBe(true);
     expect(plugin.rebuildLibraryServicesCalls).toBe(0);
   });
 });
 
 describe('Settings runner hint row', () => {
   it.each([undefined, true, false])(
-    'renders the persisted value %s (absent means enabled)',
+    'renders the persisted value %s (absent means hidden)',
     (showRunnerKeyHints) => {
       const { toggleComponents } = renderSettings({ showRunnerKeyHints });
-      expect(toggleComponents[2]!.value).toBe(showRunnerKeyHints !== false);
+      expect(toggleComponents[2]!.value).toBe(showRunnerKeyHints === true);
     },
   );
 

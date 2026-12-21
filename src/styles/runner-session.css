@@ -1,4 +1,4 @@
-/* Presentation-neutral runner session layout and controls. */
+/* Inline runner session layout and controls. */
 
 .rp-runner-session-root {
   display: flex;
@@ -6,63 +6,6 @@
   min-width: 0;
   min-height: 0;
   background: var(--background-primary);
-}
-
-.rp-runner-session-header {
-  flex-shrink: 0;
-  user-select: none;
-  background: var(--background-primary);
-}
-
-.rp-runner-session-title {
-  display: flex;
-  align-items: center;
-  gap: var(--size-2-2);
-  padding: var(--size-2-3) var(--size-4-2) 0;
-}
-
-.rp-runner-session-title-text {
-  overflow: hidden;
-  color: var(--text-normal);
-  font-size: var(--font-ui-small);
-  font-weight: var(--font-semibold);
-  line-height: 1.2;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.rp-runner-session-progress {
-  display: flex;
-  align-items: center;
-  gap: var(--size-2-2);
-  padding: var(--size-2-2) var(--size-4-2);
-  border-bottom: 1px solid var(--background-modifier-border);
-}
-
-.rp-runner-session-progress-track {
-  flex: 1 1 auto;
-  min-width: 32px;
-  height: 6px;
-  overflow: hidden;
-  border-radius: 999px;
-  background: var(--background-modifier-border);
-}
-
-.rp-runner-session-progress-fill {
-  width: 0%;
-  height: 100%;
-  border-radius: inherit;
-  background: var(--interactive-accent);
-  transition: width 0.16s ease;
-}
-
-.rp-runner-session-progress-text {
-  flex: 0 0 auto;
-  min-width: 3ch;
-  color: var(--text-muted);
-  font-size: var(--font-ui-smaller);
-  line-height: 1;
-  text-align: right;
 }
 
 .rp-runner-session-content {
@@ -218,10 +161,6 @@
   text-align: center;
 }
 
-.rp-edit-question-btn:not(:last-child) {
-  margin-inline-end: var(--size-4-1);
-}
-
 .rp-question-edit {
   min-width: 0;
   padding: 0;
@@ -309,42 +248,6 @@
   white-space: pre-wrap;
 }
 
-.rp-runner-session-footer-btn-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--size-2-2);
-}
-
-.rp-runner-session-close-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid var(--background-modifier-border);
-  border-radius: var(--radius-s);
-  background: transparent;
-  color: var(--text-muted);
-  cursor: pointer;
-}
-
-.rp-runner-session-close-btn:hover {
-  background: var(--background-modifier-hover);
-  color: var(--text-normal);
-}
-
-.rp-stp-runner-session-host {
-  display: flex;
-  flex: 1 1 auto;
-  flex-direction: column;
-  box-sizing: border-box;
-  width: 100%;
-  max-width: 100%;
-  min-width: 0;
-  min-height: 0;
-  height: 100%;
-  overflow: hidden;
-}
-
 .rp-runner-session-content .rp-error-panel {
   padding: var(--size-4-3);
   border-radius: var(--radius-s);
@@ -362,57 +265,6 @@
   padding-left: var(--size-4-4);
 }
 
-.rp-runner-footer-row {
-  display: flex;
-  justify-content: flex-end;
-  gap: var(--size-4-2);
-}
-
-.rp-complete-heading {
-  margin: 0 0 var(--size-4-2);
-  font-size: var(--font-ui-medium);
-  font-weight: var(--font-semibold);
-}
-
-.rp-runner-icon-btn {
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  width: calc(28px * var(--rp-button-scale, 1));
-  height: calc(28px * var(--rp-button-scale, 1));
-  padding: 0;
-  border: 1px solid var(--background-modifier-border);
-  border-radius: var(--radius-s);
-  background: transparent;
-  color: var(--text-muted);
-  cursor: pointer;
-}
-
-.rp-runner-icon-btn:hover {
-  background: var(--background-modifier-hover);
-  color: var(--text-normal);
-}
-
-.rp-runner-icon-btn svg {
-  width: calc(14px * var(--rp-button-scale, 1));
-  height: calc(14px * var(--rp-button-scale, 1));
-}
-
-.rp-runner-icon-btn:disabled,
-.rp-runner-icon-btn:disabled:hover {
-  background: transparent;
-  color: var(--text-muted);
-  opacity: 0.4;
-  cursor: not-allowed;
-}
-
-.rp-runner-session-root.rp-state-content-only
-  .rp-runner-session-content > .rp-runner-footer-row {
-  flex: 0 0 auto;
-  margin-top: var(--size-2-3);
-}
-
 .rp-runner-session-self-check {
   display: flex;
   flex-direction: column;
@@ -426,21 +278,12 @@
   line-height: 1.4;
 }
 
-.rp-sidebar-runner-view {
-  --rp-sidebar-button-height: calc(var(--input-height, 30px) * var(--rp-button-scale, 1));
-
+.rp-runner-session-view {
   box-sizing: border-box;
   height: 100%;
   min-height: 0;
   padding: 0;
   overflow: hidden;
-}
-
-/* Apply the setting to buttons, not to questions, draft text or the workspace. */
-.rp-sidebar-runner-view button {
-  --input-height: var(--rp-sidebar-button-height);
-
-  font-size: calc(var(--font-ui-small, 13px) * var(--rp-button-scale, 1));
 }
 
 .rp-sidebar-runner-shell {
@@ -493,22 +336,6 @@
   grid-column: 2;
   grid-row: 1;
   white-space: nowrap;
-}
-
-.rp-sidebar-runner-session {
-  display: flex;
-  flex: 1 1 auto;
-  flex-direction: column;
-  min-width: 0;
-  min-height: 0;
-  overflow: hidden;
-}
-
-.rp-sidebar-runner-session.rp-runner-session-root {
-  flex: 1 1 auto;
-  width: 100%;
-  min-height: 0;
-  overflow: hidden;
 }
 
 .rp-sidebar-runner-initializing {
@@ -680,15 +507,13 @@
   font-size: var(--rp-runner-draft-font-size);
 }
 
-/* Visible keyboard focus for every runner control that participates in the
- * numbered/letter dispatch, plus the icon buttons and the draft insert action. */
+/* Visible focus for answers and draft insertion. */
 .rp-runner-session-actions .rp-answer-btn:focus-visible,
 .rp-runner-session-actions .rp-question-transition-btn:focus-visible,
 .rp-runner-session-actions .rp-snippet-branch-btn:focus-visible,
 .rp-runner-session-actions .rp-loop-body-btn:focus-visible,
 .rp-runner-session-actions .rp-loop-exit-btn:focus-visible,
-.rp-runner-draft-insert:focus-visible,
-.rp-runner-icon-btn:focus-visible {
+.rp-runner-draft-insert:focus-visible {
   outline: none;
   box-shadow: 0 0 0 2px var(--interactive-accent);
 }
@@ -774,7 +599,7 @@ button.rp-draft-add-block {
   min-height: 0;
 }
 
-.rp-integrated-home > .rp-runner-draft-container:first-child {
+.rp-integrated-home > .rp-runner-draft-container {
   flex: 1 1 auto;
   max-height: none;
 }

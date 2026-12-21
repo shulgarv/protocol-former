@@ -8,7 +8,5 @@ export const CSS_CLASS = {
   ERROR_TITLE: 'rp-error-title',
 
   // Snippet tree picker host wrappers
-  STP_RUNNER_SESSION_HOST: 'rp-stp-runner-session-host',
-  STP_INLINE_HOST: 'rp-stp-inline-host',
   STP_EDITOR_HOST: 'rp-stp-editor-host',
 } as const;

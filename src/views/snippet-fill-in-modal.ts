@@ -47,7 +47,7 @@ function isInside(root: HTMLElement, target: EventTarget | null): boolean {
 export class SnippetFillInModal extends Modal {
   private form?: SnippetFillForm;
   private resolve!: (value: string | null) => void;
-  /** Double-resolve guard (T-5-11, RESEARCH.md Pitfall 3) */
+  /** Closing after confirmation must not resolve the same prompt as cancelled. */
   private resolved = false;
   /** Awaitable promise resolved on Confirm or null on Cancel/Escape */
   readonly result: Promise<string | null>;

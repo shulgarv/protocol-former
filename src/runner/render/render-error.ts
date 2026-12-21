@@ -8,7 +8,7 @@
 //
 // Hosts retain:
 //   - Outer chrome divergence: hosts decide whether to render whole-view or
-//     zone-local error panels. InlineRunnerModal renders inside `.rp-error-panel`.
+//     zone-local error panels. RunnerSessionHost renders inside `.rp-error-panel`.
 
 interface ErrorListOptions {
   /** Optional class for the "Protocol error" title paragraph. When omitted,

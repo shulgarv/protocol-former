@@ -1,56 +1,4 @@
-import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
-
-const floatingInstances = vi.hoisted(() => [] as Array<{
-  args: unknown[];
-  modal: unknown;
-  open: Mock<() => Promise<boolean>>;
-  close: Mock<(force: boolean) => void>;
-  focus: Mock<() => void>;
-}>);
-const floatingBoots = vi.hoisted(() => [] as Array<() => Promise<boolean>>);
-
-vi.mock('../../views/inline-runner-modal', () => ({
-  InlineRunnerModal: class {
-    private readonly instance: (typeof floatingInstances)[number];
-    private ready = false;
-    private closed = false;
-
-    constructor(...args: unknown[]) {
-      this.instance = {
-        args,
-        modal: this,
-        open: vi.fn(floatingBoots.shift() ?? (async () => true)),
-        close: vi.fn<(force: boolean) => void>(),
-        focus: vi.fn<() => void>(),
-      };
-      floatingInstances.push(this.instance);
-    }
-
-    async open(): Promise<void> {
-      const mounted = await this.instance.open();
-      this.ready = mounted && !this.closed;
-    }
-    focus(): void {
-      this.instance.focus();
-    }
-    isOpen(): boolean {
-      return this.ready && !this.closed;
-    }
-    matchesLaunch({ protocolPath, targetNote, startNodeId }: {
-      protocolPath: string; targetNote: unknown; startNodeId?: string;
-    }): boolean {
-      const [, , path, note, start] = this.instance.args;
-      return path === protocolPath && note === targetNote && start === startNodeId;
-    }
-    close(force = false): void {
-      if (this.closed) return;
-      this.closed = true;
-      this.instance.close(force);
-      const plugin = this.instance.args[1] as { unregisterInlineRunner: (modal: unknown) => void };
-      plugin.unregisterInlineRunner(this);
-    }
-  },
-}));
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const sidebarInstances = vi.hoisted(() => [] as Array<{
   order: string[];
@@ -58,9 +6,9 @@ const sidebarInstances = vi.hoisted(() => [] as Array<{
   focusForKeyboard: ReturnType<typeof vi.fn>;
 }>);
 
-vi.mock('../../views/sidebar-runner-view', () => {
+vi.mock('../../views/runner-session-view', () => {
   const marker = 'radiprotocol-sidebar-runner-launch';
-  class SidebarRunnerView {
+  class RunnerSessionView {
     order: string[] = [];
     isClosed = false;
     focusForKeyboard = vi.fn(() => this.order.push('focus'));
@@ -74,20 +22,20 @@ vi.mock('../../views/sidebar-runner-view', () => {
     }
   }
   return {
-    SidebarRunnerView,
-    SIDEBAR_RUNNER_VIEW_TYPE: 'radiprotocol-sidebar-runner',
-    SIDEBAR_RUNNER_LAUNCH_MARKER: marker,
-    createSidebarRunnerEphemeralState: () => ({ [marker]: true }),
+    RunnerSessionView,
+    RUNNER_SESSION_VIEW_TYPE: 'radiprotocol-sidebar-runner',
+    RUNNER_SESSION_LAUNCH_MARKER: marker,
+    createRunnerEphemeralState: () => ({ [marker]: true }),
   };
 });
 
 import { TFile } from 'obsidian';
 import RadiProtocolPlugin from '../../main';
 import {
-  SIDEBAR_RUNNER_LAUNCH_MARKER,
-  SIDEBAR_RUNNER_VIEW_TYPE,
-  SidebarRunnerView,
-} from '../../views/sidebar-runner-view';
+  RUNNER_SESSION_LAUNCH_MARKER,
+  RUNNER_SESSION_VIEW_TYPE,
+  RunnerSessionView,
+} from '../../views/runner-session-view';
 
 interface SidebarLeafHarness {
   leaf: any;
@@ -122,7 +70,7 @@ function makeSidebarLeaf(deferred = false): SidebarLeafHarness {
       order.push('setViewState');
       harness.viewState = state;
       harness.eState = eState;
-      const view = new SidebarRunnerView({} as never, {} as never) as any;
+      const view = new RunnerSessionView({} as never, {} as never) as any;
       view.order = order;
       leaf.view = view;
     }),
@@ -167,8 +115,7 @@ function makePlugin(
   }
   plugin.app = { workspace };
   plugin.settings = settings;
-  plugin.inlineRunners = new Set();
-  plugin.sidebarRunnersByNote = new Map();
+  plugin.runnerLeavesByNote = new Map();
   plugin.pickerModal = null;
   return { plugin, workspace };
 }
@@ -182,163 +129,24 @@ function launch(startNodeId?: string) {
 }
 
 beforeEach(() => {
-  floatingInstances.length = 0;
-  floatingBoots.length = 0;
   sidebarInstances.length = 0;
 });
 
-function holdFloatingBoot(): (mounted: boolean) => void {
-  let release!: (mounted: boolean) => void;
-  const boot = new Promise<boolean>((resolve) => { release = resolve; });
-  floatingBoots.push(() => boot);
-  return release;
-}
-
-describe('floating runner presentation routing', () => {
-  it.each([
-    ['absent', {}],
-    ['false', { useSidebarRunner: false }],
-  ])('keeps floating dedup when the setting is %s', async (_name, settings) => {
-    const { plugin, workspace } = makePlugin(settings);
-    const context = launch('question-2');
-
-    await plugin.openRunnerSession(context);
-    await plugin.openRunnerSession(context);
-
-    expect(workspace.getRightLeaf).not.toHaveBeenCalled();
-    expect(floatingInstances).toHaveLength(1);
-    expect(floatingInstances[0]!.args.slice(2)).toEqual([
-      context.protocolPath,
-      context.targetNote,
-      'question-2',
-    ]);
-    expect(floatingInstances[0]!.open).toHaveBeenCalledTimes(1);
-    expect(floatingInstances[0]!.focus).toHaveBeenCalledTimes(1);
-    expect(plugin.getOpenInlineRunners()).toHaveLength(1);
-  });
-
-  it('keeps floating sessions with different explicit start nodes distinct', async () => {
-    const { plugin } = makePlugin({ useSidebarRunner: false });
-    const first = launch('question-1');
-    const second = launch('question-2');
-
-    await plugin.openRunnerSession(first);
-    await plugin.openRunnerSession(second);
-    await plugin.openRunnerSession(first);
-
-    expect(floatingInstances).toHaveLength(2);
-    expect(floatingInstances[0]!.args.slice(2)).toEqual([
-      first.protocolPath,
-      first.targetNote,
-      'question-1',
-    ]);
-    expect(floatingInstances[1]!.args.slice(2)).toEqual([
-      second.protocolPath,
-      second.targetNote,
-      'question-2',
-    ]);
-    expect(floatingInstances[0]!.focus).toHaveBeenCalledTimes(1);
-    expect(floatingInstances[1]!.focus).not.toHaveBeenCalled();
-  });
-
-  it('reserves one floating session before asynchronous mount and reuses it', async () => {
-    const { plugin } = makePlugin({});
-    const context = launch();
-    const release = holdFloatingBoot();
-    const first = plugin.openRunnerSession(context);
-    const second = plugin.openRunnerSession(context);
-    const pending = plugin.getOpenInlineRunners();
-    release(true);
-    await Promise.all([first, second]);
-
-    expect(pending).toEqual([]);
-    expect(floatingInstances).toHaveLength(1);
-    expect(floatingInstances[0]!.open).toHaveBeenCalledTimes(1);
-    expect(floatingInstances[0]!.focus).toHaveBeenCalledTimes(1);
-    expect(plugin.getOpenInlineRunners()).toEqual([floatingInstances[0]!.modal]);
-  });
-
-  it('uses the same note object across a rename without claiming a different file at the old path', async () => {
-    const { plugin } = makePlugin({});
-    const original = launch();
-    await plugin.openRunnerSession(original);
-    original.targetNote.path = 'notes/renamed.md';
-    await plugin.openRunnerSession(original);
-    const afterRename = plugin.getOpenInlineRunners();
-    await plugin.openRunnerSession(launch());
-
-    expect(afterRename).toHaveLength(1);
-    expect(afterRename[0]).toBe(floatingInstances[0]!.modal);
-    expect(floatingInstances).toHaveLength(2);
-    expect(floatingInstances[0]!.focus).toHaveBeenCalledTimes(1);
-    expect(plugin.getOpenInlineRunners()).toEqual(floatingInstances.map(runner => runner.modal));
-  });
-
-  it('returns mounted sessions in completion order even when reservations finish out of order', async () => {
-    const { plugin } = makePlugin({});
-    const release = holdFloatingBoot();
-    const slow = plugin.openRunnerSession(launch('slow'));
-    await plugin.openRunnerSession(launch('fast'));
-    const whileLoading = plugin.getOpenInlineRunners();
-    release(true);
-    await slow;
-
-    expect(whileLoading).toEqual([floatingInstances[1]!.modal]);
-    expect(plugin.getOpenInlineRunners()).toEqual([floatingInstances[1]!.modal, floatingInstances[0]!.modal]);
-  });
-
-  it.each(['unmounted', 'rejected'])('releases a %s mount so that it can be retried', async (failure) => {
-    const { plugin } = makePlugin({});
-    const context = launch();
-    const error = new Error('test failed mount');
-    floatingBoots.push(async () => {
-      if (failure === 'rejected') throw error;
-      return false;
-    });
-    const opening = plugin.openRunnerSession(context);
-    if (failure === 'rejected') await expect(opening).rejects.toBe(error);
-    else await opening;
-    expect(plugin.getOpenInlineRunners()).toEqual([]);
-
-    await plugin.openRunnerSession(context);
-    expect(floatingInstances).toHaveLength(2);
-    expect(floatingInstances[0]!.close).toHaveBeenCalledWith(true);
-    expect(plugin.getOpenInlineRunners()).toEqual([floatingInstances[1]!.modal]);
-  });
-
-  it('closes a pending mount on unload without a late continuation claiming the replacement', async () => {
-    const { plugin } = makePlugin({});
-    const context = launch();
-    const release = holdFloatingBoot();
-    const old = plugin.openRunnerSession(context);
-    await plugin.onunload();
-    await plugin.openRunnerSession(context);
-    release(true);
-    await old;
-
-    expect(floatingInstances[0]!.close).toHaveBeenCalledTimes(1);
-    expect(floatingInstances[0]!.close).toHaveBeenCalledWith(true);
-    expect(floatingInstances).toHaveLength(2);
-    expect(plugin.getOpenInlineRunners()).toEqual([floatingInstances[1]!.modal]);
-  });
-});
-
-describe('sidebar runner presentation routing', () => {
+describe('inline runner routing', () => {
   it('uses the transient bound-note registry for the integrated shell without durable session data', async () => {
     const leaf = makeSidebarLeaf();
-    const { plugin } = makePlugin({ runnerPresentation: 'integrated', useSidebarRunner: false }, [leaf]);
+    const { plugin } = makePlugin({ runnerPresentation: 'floating', useSidebarRunner: false }, [leaf]);
     const context = launch();
     await plugin.openRunnerSession(context);
     await plugin.openRunnerSession(context);
-    expect(leaf.leaf.view.initialize).toHaveBeenCalledExactlyOnceWith({ ...context, integrated: true });
-    expect(plugin.getSidebarRunnerNotePaths()).toEqual([context.targetNote.path]);
-    expect(floatingInstances).toHaveLength(0);
+    expect(leaf.leaf.view.initialize).toHaveBeenCalledExactlyOnceWith(context);
+    expect(Array.from(plugin.runnerLeavesByNote.keys())).toEqual([context.targetNote.path]);
   });
 
   it('dedupes a relaunch for the same note by revealing the existing runner leaf', async () => {
     const leaf = makeSidebarLeaf();
     const { plugin, workspace } = makePlugin(
-      { useSidebarRunner: true },
+      {},
       [leaf],
     );
     const context = launch();
@@ -350,22 +158,21 @@ describe('sidebar runner presentation routing', () => {
     expect(workspace.getRightLeaf).toHaveBeenCalledTimes(1);
     expect(workspace.getRightLeaf).toHaveBeenCalledWith(false);
     expect(workspace.getLeavesOfType).not.toHaveBeenCalled();
-    expect(floatingInstances).toHaveLength(0);
     expect(sidebarInstances).toHaveLength(1);
-    expect((leaf.leaf.view as SidebarRunnerView).initialize).toHaveBeenCalledTimes(1);
+    expect((leaf.leaf.view as RunnerSessionView).initialize).toHaveBeenCalledTimes(1);
     // Both the launch and the deduped relaunch surface the same runner leaf.
     expect(workspace.revealLeaf).toHaveBeenNthCalledWith(1, leaf.leaf);
     expect(workspace.revealLeaf).toHaveBeenNthCalledWith(2, leaf.leaf);
     expect(leaf.leaf.view.focusForKeyboard).toHaveBeenCalledTimes(2);
     expect(workspace.setActiveLeaf).toHaveBeenCalledWith(leaf.leaf, { focus: false });
-    expect(plugin.getSidebarRunnerNotePaths()).toEqual([context.targetNote.path]);
+    expect(Array.from(plugin.runnerLeavesByNote.keys())).toEqual([context.targetNote.path]);
   });
 
   it('creates independent fresh leaves for parallel launches on different notes', async () => {
     const first = makeSidebarLeaf();
     const second = makeSidebarLeaf();
     const { plugin, workspace } = makePlugin(
-      { useSidebarRunner: true },
+      {},
       [first, second],
     );
     const firstContext = launch();
@@ -380,12 +187,11 @@ describe('sidebar runner presentation routing', () => {
     expect(workspace.getRightLeaf).toHaveBeenNthCalledWith(1, false);
     expect(workspace.getRightLeaf).toHaveBeenNthCalledWith(2, false);
     expect(workspace.getLeavesOfType).not.toHaveBeenCalled();
-    expect(floatingInstances).toHaveLength(0);
     expect(sidebarInstances).toHaveLength(2);
     expect(first.leaf).not.toBe(second.leaf);
-    expect((first.leaf.view as SidebarRunnerView).initialize).toHaveBeenCalledWith(firstContext);
-    expect((second.leaf.view as SidebarRunnerView).initialize).toHaveBeenCalledWith(secondContext);
-    expect(plugin.getSidebarRunnerNotePaths().sort()).toEqual([
+    expect((first.leaf.view as RunnerSessionView).initialize).toHaveBeenCalledWith(firstContext);
+    expect((second.leaf.view as RunnerSessionView).initialize).toHaveBeenCalledWith(secondContext);
+    expect(Array.from(plugin.runnerLeavesByNote.keys()).sort()).toEqual([
       firstContext.targetNote.path,
       secondContext.targetNote.path,
     ].sort());
@@ -393,24 +199,24 @@ describe('sidebar runner presentation routing', () => {
 
   it('passes an empty durable state and one-shot marker through leaf state and eState', async () => {
     const leaf = makeSidebarLeaf();
-    const { plugin } = makePlugin({ useSidebarRunner: true }, [leaf]);
+    const { plugin } = makePlugin({}, [leaf]);
 
     await plugin.openRunnerSession(launch());
 
     expect(leaf.viewState).toEqual({
-      type: SIDEBAR_RUNNER_VIEW_TYPE,
+      type: RUNNER_SESSION_VIEW_TYPE,
       active: true,
       state: {},
     });
-    expect(leaf.eState).toEqual({ [SIDEBAR_RUNNER_LAUNCH_MARKER]: true });
+    expect(leaf.eState).toEqual({ [RUNNER_SESSION_LAUNCH_MARKER]: true });
     expect(leaf.leaf.setEphemeralState).toHaveBeenCalledWith(
-      { [SIDEBAR_RUNNER_LAUNCH_MARKER]: true },
+      { [RUNNER_SESSION_LAUNCH_MARKER]: true },
     );
   });
 
   it('awaits set, deferred load, reveal, concrete verification, and initialization in order', async () => {
     const leaf = makeSidebarLeaf(true);
-    const { plugin } = makePlugin({ useSidebarRunner: true }, [leaf]);
+    const { plugin } = makePlugin({}, [leaf]);
 
     await plugin.openRunnerSession(launch('start-here'));
 
@@ -422,14 +228,14 @@ describe('sidebar runner presentation routing', () => {
       'focus',
     ]);
     expect(leaf.leaf.loadIfDeferred).toHaveBeenCalledTimes(1);
-    expect((leaf.leaf.view as SidebarRunnerView).initialize).toHaveBeenCalledWith(
+    expect((leaf.leaf.view as RunnerSessionView).initialize).toHaveBeenCalledWith(
       launch('start-here'),
     );
   });
 
   it('skips deferred loading when the concrete view is already loaded', async () => {
     const leaf = makeSidebarLeaf(false);
-    const { plugin } = makePlugin({ useSidebarRunner: true }, [leaf]);
+    const { plugin } = makePlugin({}, [leaf]);
 
     await plugin.openRunnerSession(launch());
 
@@ -439,7 +245,7 @@ describe('sidebar runner presentation routing', () => {
 
   it.each(['other leaf', 'other input', 'failed mount'])('does not move focus after %s while mounting', async (reason) => {
     const leaf = makeSidebarLeaf();
-    const { plugin, workspace } = makePlugin({ useSidebarRunner: true }, [leaf]);
+    const { plugin, workspace } = makePlugin({}, [leaf]);
     workspace.revealLeaf.mockImplementationOnce(async () => {
       leaf.leaf.view.initialize.mockImplementationOnce(async () => {
         if (reason === 'other leaf') workspace.activeView = {};
@@ -458,7 +264,7 @@ describe('sidebar runner presentation routing', () => {
       leaf.order.push('setViewState');
       leaf.leaf.view = {};
     });
-    const { plugin } = makePlugin({ useSidebarRunner: true }, [leaf]);
+    const { plugin } = makePlugin({}, [leaf]);
 
     await plugin.openRunnerSession(launch());
 
@@ -467,20 +273,12 @@ describe('sidebar runner presentation routing', () => {
 });
 
 describe('runner presentation unload wiring', () => {
-  it('closes floating sessions and detaches every transient sidebar leaf', async () => {
-    const { plugin, workspace } = makePlugin({ useSidebarRunner: true });
-    const firstClose = vi.fn();
-    const secondClose = vi.fn();
-    plugin.inlineRunners.add({ close: firstClose });
-    plugin.inlineRunners.add({ close: secondClose });
-
+  it('detaches every transient session leaf', async () => {
+    const { plugin, workspace } = makePlugin({});
     await plugin.onunload();
 
-    expect(firstClose).toHaveBeenCalledTimes(1);
-    expect(secondClose).toHaveBeenCalledTimes(1);
-    expect(plugin.inlineRunners.size).toBe(0);
     expect(workspace.detachLeavesOfType).toHaveBeenCalledWith(
-      SIDEBAR_RUNNER_VIEW_TYPE,
+      RUNNER_SESSION_VIEW_TYPE,
     );
   });
 });

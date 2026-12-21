@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createModalBackdropCloseGuard } from '../../views/protocol-editor-view';
+import { createModalBackdropCloseGuard } from '../../views/protocol-editor/modal-backdrop';
 
 function makeEl(): HTMLElement {
 	return {} as unknown as HTMLElement;

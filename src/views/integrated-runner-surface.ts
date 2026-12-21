@@ -71,6 +71,8 @@ export class IntegratedRunnerSurface {
     private readonly keydown: (event: KeyboardEvent) => void,
     private readonly separator: string,
   ) {
+    // Keep the question detached until its own editor is available.
+    root.remove();
     root.addClass('rp-integrated-runner');
     this.refs.push(workspace.on('layout-change', this.sync), workspace.on('file-open', this.sync),
       workspace.on('active-leaf-change', this.sync), workspace.on('editor-change', editor => {
@@ -87,7 +89,7 @@ export class IntegratedRunnerSurface {
       && a.view.contentEl.contains(a.cm.dom) && a.cm.dom.isConnected ? a : null;
   }
 
-  /** A closed editor or reading mode falls back to the same live session in the sidebar. */
+  /** Pause the question in reading mode; keep the draft and session alive. */
   private readonly sync = (): void => {
     if (this.disposed) return;
     const active = this.workspace.activeEditor;
@@ -292,7 +294,8 @@ export class IntegratedRunnerSurface {
     if (this.disposed) return;
     this.cancelManual();
     const a = this.current();
-    if (a) this.workspace.setActiveLeaf(a.view.leaf, { focus: false });
+    if (!a) { new Notice(this.t('runnerDraft.noEditor')); return; }
+    this.workspace.setActiveLeaf(a.view.leaf, { focus: false });
     this.root.focus({ preventScroll: true });
     this.schedule(true);
   }
@@ -379,7 +382,7 @@ export class IntegratedRunnerSurface {
     this.root.removeClass('rp-in-editor');
     this.root.removeClass('rp-pinned');
     for (const prop of ['left', 'top', 'width', 'max-height']) this.root.style.removeProperty(prop);
-    this.home.prepend(this.root);
+    this.root.remove();
   }
 
   destroy(): void {

@@ -1,16 +1,5 @@
-// src/donate/wallets.ts
-// Phase 71 (DONATE-01) — hard-coded crypto wallet constants for the Settings → donate section.
-//
-// Source of truth: docs/ARCHITECTURE-NOTES.md#donate-wallet-constants (literal addresses) and
-// 71-CONTEXT.md decisions Row-D-02, EVM-D-02, EVM-D-03, NTC-D-01..03.
-//
-// IMPORTANT: Addresses are copied byte-for-byte from REQUIREMENTS.md.
-// A typo here means the user sends crypto to a wrong wallet — there is no recovery.
-// The companion test src/__tests__/donate/wallets.test.ts is the anti-typo tripwire.
-//
-// This module is intentionally Obsidian-free: no imports from 'obsidian', no DOM access,
-// no runtime functions. It is pure data + types so the unit test runs without the
-// obsidian mock.
+// Donation addresses shown in Settings. A typo can irreversibly misdirect funds.
+// Verify any change independently; src/__tests__/donate/wallets.test.ts pins the exact strings.
 
 interface DonateWallet {
   readonly name: string;

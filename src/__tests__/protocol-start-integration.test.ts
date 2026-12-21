@@ -86,7 +86,7 @@ describe('first-run composition', () => {
   });
   it.each(['continue', 'close', 'delete', 'unload'])('handles %s while opening the chosen target before resuming', async reason => {
     const { plugin, modals, entries, openFile } = harness(null);
-    plugin.pickerModal = null; plugin.inlineRunners = new Set(); plugin.sidebarRunnersByNote = new Map();
+    plugin.pickerModal = null; plugin.runnerLeavesByNote = new Map();
     plugin.app.workspace.detachLeavesOfType = vi.fn();
     const note = file('chosen.md'); entries.set(note.path, note);
     const resolveFiles = vi.spyOn(resolver, 'resolveProtocolDocumentFiles').mockReturnValue([]);
@@ -114,7 +114,7 @@ describe('first-run composition', () => {
   });
   it('unload closes an open child picker and prevents a late target selection', async () => {
     const { plugin, modals } = harness(null);
-    plugin.pickerModal = null; plugin.inlineRunners = new Set(); plugin.sidebarRunnersByNote = new Map();
+    plugin.pickerModal = null; plugin.runnerLeavesByNote = new Map();
     plugin.app.workspace.detachLeavesOfType = vi.fn();
     const closeChild = vi.fn();
     const { MarkdownTargetPicker } = await import('../views/protocol-start-modal');
@@ -130,7 +130,7 @@ describe('first-run composition', () => {
   });
   it.each(['close', 'unload'])('does not open an editor picker after guidance %s during context lookup', async reason => {
     const { plugin, modals } = harness();
-    plugin.pickerModal = null; plugin.inlineRunners = new Set(); plugin.sidebarRunnersByNote = new Map();
+    plugin.pickerModal = null; plugin.runnerLeavesByNote = new Map();
     plugin.app.workspace.detachLeavesOfType = vi.fn();
     vi.spyOn(resolver, 'resolveProtocolDocumentFiles').mockReturnValue([]);
     let finish!: (records: never[]) => void;

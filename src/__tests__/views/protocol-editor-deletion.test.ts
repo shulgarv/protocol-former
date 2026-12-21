@@ -3,7 +3,8 @@
 // Covers: valid deletion preserving nodes, localized Notice on success,
 // early return when protocolPath is null, and error Notice on store rejection.
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { ProtocolEditorView, removeProtocolEditorEdge } from '../../views/protocol-editor-view';
+import { ProtocolEditorView } from '../../views/protocol-editor-view';
+import { removeProtocolEditorEdge } from '../../views/protocol-editor/edge-rules';
 import type { ProtocolDocumentV1, ProtocolNodeRecord, ProtocolEdgeRecord } from '../../protocol/protocol-document';
 
 // ── MockEl (shared DOM harness) ─────────────────────────────────────────────

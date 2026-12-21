@@ -1,4 +1,4 @@
-// Shared host fixtures for inline runner modal tests.
+// Shared host fixtures for inline runner tests.
 import { vi } from 'vitest';
 import { I18nService } from '../../i18n';
 
@@ -440,7 +440,6 @@ type EventRefLike<T> = { event: string; handler: T };
 export function makeBasePlugin(
   opts: { textSeparator?: 'newline' | 'space'; snippetFolderPath?: string } = {},
 ) {
-  const inlineRunners = new Set<unknown>();
   return {
     settings: {
       textSeparator: opts.textSeparator ?? 'newline',
@@ -470,13 +469,6 @@ export function makeBasePlugin(
     canvasLiveEditor: { getCanvasJSON: () => null },
     _vaultModifyCalls: [] as Array<[string, string]>,
     i18n: new I18nService('ru'),
-    inlineRunners,
-    unregisterInlineRunner: vi.fn<(modal: unknown) => void>((modal) => {
-      inlineRunners.delete(modal);
-    }),
-    getOpenInlineRunners: vi.fn<() => unknown[]>(() => Array.from(inlineRunners)),
-    getInlineRunnerPosition: vi.fn<() => null>(() => null),
-    saveInlineRunnerPosition: vi.fn<(layout: unknown) => Promise<void>>(async () => {}),
   };
 }
 

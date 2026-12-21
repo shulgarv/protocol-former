@@ -1,28 +1,13 @@
-// graph/graph-validator.ts
-// Pure module — zero Obsidian API imports (PARSE-07, NFR-01)
-// Phase 51 D-04 (PICKER-01): optional snippet-file probe injected via constructor.
-// See `docs/ARCHITECTURE-NOTES.md#snippet-node-binding-and-picker`.
-
 import type { ProtocolGraph, RPNode } from './graph-model';
 import { nodeLabel as sharedNodeLabel } from './node-label';
 import { shortestDistances } from './shortest-distances';
 import { defaultT, type Translator } from '../i18n';
 
-/**
- * Phase 51 D-04 (PICKER-01) — options bag for GraphValidator.
- * Optional to preserve the zero-arg construction used by pure-test sites.
- */
 interface GraphValidatorOptions {
-  /** Phase 51 D-04: probe used to verify radiprotocol_snippetPath references an existing snippet file.
-   *  Returns true if the file exists under snippetFolderPath. When undefined (legacy zero-arg
-   *  construction), the D-04 check is skipped silently. Production callers inject
-   *  `(absPath: string) => app.vault.getAbstractFileByPath(absPath) !== null`. */
+  /** Inject both probe and root to check file bindings without coupling validation to Obsidian. */
   snippetFileProbe?: (absPath: string) => boolean;
-  /** Phase 51 D-04: snippet root from settings.snippetFolderPath; required for absolute-path
-   *  composition and for the error message. When undefined, the D-04 check is skipped silently. */
   snippetFolderPath?: string;
-  /** Phase 84 I18N-02: translator for validator-emitted error messages. Defaults to English
-   *  (defaultT) for pure-test sites that don't carry a plugin reference. */
+  /** Defaults to English. */
   t?: Translator;
 }
 
@@ -63,10 +48,7 @@ export class GraphValidator {
     const startNodeId = startNodes[0];
     if (startNodeId === undefined) return errors; // Guard for noUncheckedIndexedAccess
 
-    // Check (migration): Legacy loop-start and loop-end nodes (Phase 43 D-07, MIGRATE-01).
-    // If any are found, return a single consolidated error and stop validation,
-    // otherwise LOOP-04 and the cycle-check would emit errors on top, which confuses
-    // the author (D-CL-02).
+    // Report legacy loops once, before they can cause misleading cycle or exit errors.
     const legacyLoopNodes: string[] = [];
     for (const [, node] of graph.nodes) {
       if (node.kind === 'loop-start' || node.kind === 'loop-end') {
@@ -74,7 +56,6 @@ export class GraphValidator {
       }
     }
     if (legacyLoopNodes.length > 0) {
-      // Phase 84 I18N-02: localized via injected translator (graphValidator.legacyLoopNodes).
       errors.push(this.t('graphValidator.legacyLoopNodes', { ids: legacyLoopNodes.join(', ') }));
       return errors;
     }
@@ -128,12 +109,7 @@ export class GraphValidator {
       }
     }
 
-    // Phase 51 D-04 (PICKER-01): Snippet node references a specific file via
-    // radiprotocol_snippetPath. Verify the file exists under snippetFolderPath; emit a
-    // hard Russian error if not. Skipped silently when no probe is injected (legacy
-    // zero-arg construction in pure tests). Directory-bound snippets (no snippetPath)
-    // are exempt — Pitfall #11 back-compat.
-    // See `docs/ARCHITECTURE-NOTES.md#snippet-node-binding-and-picker`.
+    // Directory bindings are resolved by the picker at run time, not by the file probe.
     if (this.snippetFileProbe !== undefined && this.snippetFolderPath !== undefined) {
       for (const [, node] of graph.nodes) {
         if (node.kind !== 'snippet') continue;
@@ -142,7 +118,6 @@ export class GraphValidator {
         const absPath = `${this.snippetFolderPath}/${relPath}`;
         if (!this.snippetFileProbe(absPath)) {
           const label = this.nodeLabel(node);
-          // Phase 84 I18N-02: localized via injected translator (graphValidator.snippetFileMissing).
           errors.push(this.t('graphValidator.snippetFileMissing', {
             label,
             relPath,
@@ -151,12 +126,6 @@ export class GraphValidator {
         }
       }
     }
-
-    // Check 6 (orphaned loop-end) was removed in Phase 43 D-10 — LoopEndNode no longer exists
-    // as a live kind in valid canvases. Legacy loop-end nodes are rejected by Migration Check
-    // (see above, Phase 43 D-07) before reaching this point.
-
-// Check 7: Snippet reference existence (deferred — handled at build/import time)
 
     return errors;
   }

@@ -630,15 +630,8 @@ export class SnippetManagerView extends ItemView {
       }
     };
 
-    // Phase 51 D-07 (PICKER-02) — inline Modal hosting a folder-only SnippetTreePicker
-    // replaces the legacy flat-list picker.
-    // Host wrapper class `rp-stp-modal-host` is defined in src/styles/snippet-tree-picker.css
-    // (owned by Plan 02). This plan does NOT modify CSS.
-    // See `docs/ARCHITECTURE-NOTES.md#snippet-node-binding-and-picker`.
     const rootPath = this.plugin.settings.snippetFolderPath;
-    // `folders` is the whitelist of valid move destinations (verified at
-    // snippet-manager-view.ts:642-654). Membership check: target is valid iff included
-    // in the `folders` whitelist.
+    // Browsing a folder does not make it a valid move destination.
     const allowedSet = new Set(folders);
 
     const modal = new Modal(this.app);

@@ -4,10 +4,10 @@ import path from 'node:path';
 
 import { TFile } from 'obsidian';
 import RadiProtocolPlugin from '../main';
-import { SidebarRunnerView } from '../views/sidebar-runner-view';
+import { RunnerSessionView } from '../views/runner-session-view';
 
 const mainSrc = fs.readFileSync(path.resolve(__dirname, '../main.ts'), 'utf8');
-const viewSrc = fs.readFileSync(path.resolve(__dirname, '../views/sidebar-runner-view.ts'), 'utf8');
+const viewSrc = fs.readFileSync(path.resolve(__dirname, '../views/runner-session-view.ts'), 'utf8');
 
 function makePluginHarness() {
   const revealed: unknown[] = [];
@@ -18,12 +18,12 @@ function makePluginHarness() {
   };
   const plugin = Object.create(RadiProtocolPlugin.prototype) as any;
   plugin.app = { workspace };
-  plugin.sidebarRunnersByNote = new Map();
+  plugin.runnerLeavesByNote = new Map();
   return { plugin, workspace, revealed };
 }
 
-function makeRunnerView(plugin: unknown, notePath: string): SidebarRunnerView {
-  const view = new SidebarRunnerView({} as never, plugin as never);
+function makeRunnerView(plugin: unknown, notePath: string): RunnerSessionView {
+  const view = new RunnerSessionView({} as never, plugin as never);
   (view as unknown as { launchContext: unknown }).launchContext = {
     protocolPath: 'Protocols/chest.rp.json',
     targetNote: new (TFile as any)(notePath),
@@ -31,11 +31,11 @@ function makeRunnerView(plugin: unknown, notePath: string): SidebarRunnerView {
   return view;
 }
 
-describe('sidebar runner note-binding registry', () => {
+describe('runner session note-binding registry', () => {
   it('does not reveal when no runner is bound to the active note', async () => {
     const { plugin, workspace } = makePluginHarness();
 
-    await plugin.revealSidebarRunnerForNote(new (TFile as any)('notes/unbound.md'));
+    await plugin.revealRunnerForNote(new (TFile as any)('notes/unbound.md'));
 
     expect(workspace.revealLeaf).not.toHaveBeenCalled();
   });
@@ -43,9 +43,9 @@ describe('sidebar runner note-binding registry', () => {
   it('reveals the bound runner leaf when its note becomes active', async () => {
     const { plugin, workspace } = makePluginHarness();
     const leaf = { view: makeRunnerView(plugin, 'notes/report.md') } as never;
-    plugin.sidebarRunnersByNote.set('notes/report.md', leaf);
+    plugin.runnerLeavesByNote.set('notes/report.md', leaf);
 
-    await plugin.revealSidebarRunnerForNote(new (TFile as any)('notes/report.md'));
+    await plugin.revealRunnerForNote(new (TFile as any)('notes/report.md'));
 
     expect(workspace.revealLeaf).toHaveBeenCalledTimes(1);
     expect(workspace.revealLeaf).toHaveBeenCalledWith(leaf);
@@ -53,55 +53,55 @@ describe('sidebar runner note-binding registry', () => {
 
   it('repairs a stale registry entry whose leaf no longer hosts a runner view', async () => {
     const { plugin, workspace } = makePluginHarness();
-    plugin.sidebarRunnersByNote.set('notes/report.md', { view: {} } as never);
+    plugin.runnerLeavesByNote.set('notes/report.md', { view: {} } as never);
 
-    await plugin.revealSidebarRunnerForNote(new (TFile as any)('notes/report.md'));
+    await plugin.revealRunnerForNote(new (TFile as any)('notes/report.md'));
 
     expect(workspace.revealLeaf).not.toHaveBeenCalled();
-    expect(plugin.sidebarRunnersByNote.has('notes/report.md')).toBe(false);
+    expect(plugin.runnerLeavesByNote.has('notes/report.md')).toBe(false);
   });
 
   it('rekeys the bound runner when its note is renamed', () => {
     const { plugin } = makePluginHarness();
     const leaf = { view: makeRunnerView(plugin, 'notes/old.md') } as never;
-    plugin.sidebarRunnersByNote.set('notes/old.md', leaf);
+    plugin.runnerLeavesByNote.set('notes/old.md', leaf);
 
     const renamed = new (TFile as any)('notes/new.md');
-    plugin.rekeySidebarRunnerForRename(renamed, 'notes/old.md');
+    plugin.rekeyRunnerForRename(renamed, 'notes/old.md');
 
-    expect(plugin.sidebarRunnersByNote.has('notes/old.md')).toBe(false);
-    expect(plugin.sidebarRunnersByNote.get('notes/new.md')).toBe(leaf);
+    expect(plugin.runnerLeavesByNote.has('notes/old.md')).toBe(false);
+    expect(plugin.runnerLeavesByNote.get('notes/new.md')).toBe(leaf);
   });
 
   it('ignores renames of notes without bound runners', () => {
     const { plugin } = makePluginHarness();
     const renamed = new (TFile as any)('notes/new.md');
 
-    plugin.rekeySidebarRunnerForRename(renamed, 'notes/unbound.md');
+    plugin.rekeyRunnerForRename(renamed, 'notes/unbound.md');
 
-    expect(plugin.sidebarRunnersByNote.size).toBe(0);
+    expect(plugin.runnerLeavesByNote.size).toBe(0);
   });
 });
 
 describe('note-binding registry wiring guards', () => {
   it('dedupes relaunches through the registry before creating a leaf', () => {
-    expect(mainSrc).toContain('this.sidebarRunnersByNote.get(options.targetNote.path)');
-    expect(mainSrc).toContain('this.revealSidebarRunnerForNote(options.targetNote, true)');
+    expect(mainSrc).toContain('this.runnerLeavesByNote.get(options.targetNote.path)');
+    expect(mainSrc).toContain('this.revealRunnerForNote(options.targetNote, true)');
   });
 
   it('switches runners on file-open and re-keys on rename, both via registerEvent', () => {
     expect(mainSrc).toContain("this.app.workspace.on('file-open', (file) => {");
-    expect(mainSrc).toContain('this.revealSidebarRunnerForNote(file)');
+    expect(mainSrc).toContain('this.revealRunnerForNote(file)');
     expect(mainSrc).toContain("this.registerEvent(this.app.vault.on('rename', (file, oldPath) => {");
-    expect(mainSrc).toContain('this.rekeySidebarRunnerForRename(file, oldPath)');
+    expect(mainSrc).toContain('this.rekeyRunnerForRename(file, oldPath)');
   });
 
   it('frees the note slot when the runner view closes', () => {
-    expect(viewSrc).toContain('this.plugin.unregisterSidebarRunnerLeaf');
+    expect(viewSrc).toContain('this.plugin.unregisterRunnerLeaf');
   });
 
   it('still clears the registry and detaches transient leaves on unload', () => {
-    expect(mainSrc).toContain('this.sidebarRunnersByNote.clear()');
-    expect(mainSrc).toContain('this.app.workspace.detachLeavesOfType(SIDEBAR_RUNNER_VIEW_TYPE)');
+    expect(mainSrc).toContain('this.runnerLeavesByNote.clear()');
+    expect(mainSrc).toContain('this.app.workspace.detachLeavesOfType(RUNNER_SESSION_VIEW_TYPE)');
   });
 });

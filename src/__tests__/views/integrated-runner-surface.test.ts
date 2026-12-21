@@ -62,7 +62,7 @@ function setup(follow = true) {
   } as unknown as EditorView;
   vi.spyOn(EditorView, 'findFromDOM').mockReturnValue(cm);
   const editor = { getValue: () => state.doc.toString(), focus: vi.fn(), offsetToPos: (n: number) => n, setCursor: vi.fn() };
-  const view = Object.assign(new MarkdownView({} as never), { file, editor, contentEl: pane, getMode: () => 'source' });
+  const view = Object.assign(new MarkdownView({} as never), { file, editor, contentEl: pane, getMode: (): 'source' | 'preview' => 'source' });
   const events = new Map<string, () => void>();
   const workspace = {
     on: (name: string, handler: () => void) => { events.set(name, handler); return name; },
@@ -380,7 +380,20 @@ describe('Integrated runner attachment', () => {
     s.surface.destroy();
   });
 
-  it('pins on scroll, falls back on note replacement and releases callbacks on disposal', () => {
+  it('resumes the same question after leaving reading mode without showing it in the draft tab', () => {
+    const s = setup();
+    s.view.getMode = () => 'preview';
+    s.events.get('layout-change')!();
+    expect(s.surface.available).toBe(false);
+    expect(s.home.contains(s.root)).toBe(false);
+    s.view.getMode = () => 'source';
+    s.events.get('layout-change')!();
+    expect(s.surface.available).toBe(true);
+    expect(s.dom.contains(s.root)).toBe(true);
+    s.surface.destroy();
+  });
+
+  it('pins on scroll, detaches on note replacement and releases callbacks on disposal', () => {
     const s = setup();
     s.paint();
     expect(s.root.hasClass('rp-in-editor')).toBe(true);
@@ -394,7 +407,7 @@ describe('Integrated runner attachment', () => {
     expect(s.input('Foreign')).toBe(false);
     expect(s.key(' ')).not.toHaveBeenCalled();
     s.events.get('file-open')!();
-    expect(s.home.contains(s.root)).toBe(true);
+    expect(s.home.contains(s.root)).toBe(false);
     expect(s.root.hasClass('rp-in-editor')).toBe(false);
     expect(s.surface.answering).toBe(false);
     expect(s.disconnect).toHaveBeenCalledOnce();
