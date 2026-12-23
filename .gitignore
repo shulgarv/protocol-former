@@ -20,3 +20,9 @@ CLAUDE.md
 
 # Local CodeGraph index
 .codegraph/
+
+# Local agent tooling and working notes
+.pi/
+.pi-lens.json
+HANDOFF.md
+prototypes/
