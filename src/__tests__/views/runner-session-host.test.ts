@@ -732,7 +732,7 @@ describe('RunnerSessionHost conclusion draft', () => {
     if (conclusion) {
       expect(h.host.hasUninsertedDraft()).toBe(true);
       expect(h.notify).toHaveBeenCalledWith(h.plugin.i18n.t('runnerDraft.insertUncertain'));
-    } else expect((h.host as any).output.isBlocked()).toBe(true);
+    } else expect((h.host as any).getWriteStatus()).toMatchObject({ kind: 'uncertain' });
     h.host.dispose();
   });
 
@@ -963,8 +963,39 @@ describe('RunnerSessionHost conclusion draft', () => {
     expect(bound.editor.replaceRange).toHaveBeenCalledTimes(2);
     expect(bound.save).toHaveBeenCalledTimes(1);
     expect(h.host.hasCloseProtection()).toBe(true);
-    expect((h.host as any).output.isBlocked()).toBe(true);
+    expect((h.host as any).getWriteStatus()).toMatchObject({ kind: 'uncertain' });
     expect(h.app.vault.process).not.toHaveBeenCalled();
+    h.host.dispose();
+  });
+
+  it('isolates a remounted draft from a rejected save in the previous session', async () => {
+    const h = harness(answerGraph(), '{}', true);
+    const bound = bindEditor(h);
+    const oldSave = deferred<void>();
+    bound.save.mockImplementationOnce(() => oldSave.promise);
+    await h.host.mount(h.root as unknown as HTMLElement);
+    typeDraft(h, 'First');
+    const oldInsert = insert(h);
+    expect(bound.save).toHaveBeenCalledOnce();
+    h.host.dispose();
+
+    const lock = deferred<void>();
+    h.withTargetNoteLock.mockImplementation(async (_path: string, operation: () => Promise<void>) => {
+      await lock.promise;
+      await operation();
+    });
+    await h.host.mount(h.root as unknown as HTMLElement);
+    typeDraft(h, 'Second');
+    const currentInsert = insert(h);
+    oldSave.reject(new Error('old save rejected'));
+    await oldInsert;
+    expect(h.notify).not.toHaveBeenCalled();
+    expect((h.host as any).getWriteStatus()).toEqual({ kind: 'writing' });
+    expect(h.host.hasUninsertedDraft()).toBe(true);
+    lock.resolve();
+    await currentInsert;
+    expect(bound.getText()).toBe('ABCDEF\n\nFirst\n\nSecond');
+    expect(h.host.hasUninsertedDraft()).toBe(false);
     h.host.dispose();
   });
 

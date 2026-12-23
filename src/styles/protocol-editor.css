@@ -22,21 +22,8 @@
   min-height: 0;
   overflow: hidden;
   background-color: var(--background-secondary);
-  background-image:
-    radial-gradient(
-      circle at center,
-      color-mix(in srgb, var(--background-modifier-border) 25%, transparent) 2px,
-      transparent 2px
-    ),
-    radial-gradient(
-      circle at center,
-      color-mix(in srgb, var(--background-modifier-border) 25%, transparent) 1px,
-      transparent 1px
-    );
-  background-position: 0 0, 0 0;
-  background-size:
-    calc(120px * var(--rp-protocol-editor-zoom, 1)) calc(120px * var(--rp-protocol-editor-zoom, 1)),
-    calc(24px * var(--rp-protocol-editor-zoom, 1)) calc(24px * var(--rp-protocol-editor-zoom, 1));
+  background-image: radial-gradient(circle, color-mix(in srgb, var(--text-muted) 16%, transparent) 1px, transparent 1px);
+  background-size: max(12px, calc(24px * var(--rp-protocol-editor-zoom, 1))) max(12px, calc(24px * var(--rp-protocol-editor-zoom, 1)));
   cursor: grab;
 }
 
@@ -94,9 +81,12 @@
   outline: none;
 }
 
-.rp-protocol-editor-edge-group:hover .rp-protocol-editor-edge,
-.rp-protocol-editor-edge-group:focus .rp-protocol-editor-edge {
-  stroke-width: 4;
+.rp-protocol-editor-edge-group:is(:hover, :focus, .rp-branch-active) .rp-protocol-editor-edge:not(.is-loop-exit) {
+  stroke: var(--interactive-accent);
+}
+
+.rp-protocol-editor-edge-group:is(:hover, :focus, .rp-branch-active) .rp-protocol-editor-edge {
+  stroke-width: 2.5;
 }
 
 .rp-protocol-editor-edge-label-group {
@@ -113,8 +103,8 @@
 
 .rp-protocol-editor-edge {
   fill: none;
-  stroke: var(--interactive-accent);
-  stroke-width: 2;
+  stroke: color-mix(in srgb, var(--text-muted) 65%, transparent);
+  stroke-width: 1.5;
   stroke-linejoin: round;
   stroke-linecap: round;
   vector-effect: non-scaling-stroke;
@@ -129,6 +119,7 @@
 }
 
 .rp-protocol-editor-edge-preview {
+  stroke: var(--interactive-accent);
   stroke-dasharray: 6 4;
   opacity: 0.75;
 }
@@ -150,11 +141,10 @@
 .rp-protocol-editor-node {
   position: absolute;
   box-sizing: border-box;
-  padding: var(--size-2-3);
+  padding: var(--size-4-2) var(--size-4-3);
   border: 1px solid var(--background-modifier-border);
   border-radius: var(--radius-m);
-  background: var(--rp-node-color, var(--background-primary));
-  box-shadow: var(--shadow-s);
+  background: var(--background-primary);
   color: var(--text-normal);
   overflow: visible;
 }
@@ -164,20 +154,252 @@
   color: var(--text-muted);
 }
 
+.rp-protocol-editor-node:hover {
+  box-shadow: var(--shadow-s);
+}
+
+.rp-protocol-editor-node.rp-branch-active {
+  border-color: color-mix(in srgb, var(--interactive-accent) 60%, var(--background-modifier-border));
+}
+
+.rp-protocol-editor-node:is(:hover, :focus-within) {
+  border-color: var(--interactive-accent);
+}
+
+.rp-branch-active .rp-protocol-editor-edge-label-bg {
+  stroke: var(--interactive-accent);
+}
+
+.rp-branch-actions {
+  position: absolute;
+  display: flex;
+  gap: 2px;
+  right: 6px;
+  top: 4px;
+}
+
+.rp-protocol-editor-node:has(.rp-protocol-editor-node-loop-badge) .rp-branch-actions {
+  right: 24px;
+}
+
+.rp-branch-actions button {
+  padding: 0 5px;
+  min-width: 24px;
+  height: 24px;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  background: transparent;
+  box-shadow: none;
+  cursor: pointer;
+}
+
+.rp-branch-actions .rp-branch-add {
+  font-size: 18px;
+}
+
+.rp-branch-actions button:is(:hover, :focus-visible),
+.rp-branch-actions .rp-branch-fold[aria-expanded='false'] {
+  background: var(--background-secondary);
+  color: var(--text-accent);
+}
+
+.rp-protocol-editor-node:not(:hover, :focus-within) .rp-branch-actions:not(:has([aria-expanded='false'])),
+.rp-protocol-editor-node:not(:hover, :focus-within) .rp-branch-add {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.rp-protocol-editor-node[data-node-kind='question'] {
+  container-type: inline-size;
+}
+
+/* Keep the type dot and reserve the header for actions on narrow cards. */
+@container (width < 146px) {
+  .rp-protocol-editor-node:is(:hover, :focus-within):has(.rp-branch-actions) .rp-protocol-editor-node-kind,
+  .rp-protocol-editor-node:has(.rp-branch-fold[aria-expanded='false']) .rp-protocol-editor-node-kind {
+    color: transparent;
+  }
+}
+
 .rp-protocol-editor-node-kind {
-  margin-bottom: var(--size-2-1);
+  display: flex;
+  align-items: center;
+  gap: var(--size-2-3);
+  margin-bottom: var(--size-4-1);
   font-size: var(--font-ui-smaller);
   color: var(--text-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+}
+
+.rp-protocol-editor-node[data-node-kind='start']:not(:has(.rp-protocol-editor-node-title)) {
+  display: grid;
+  place-items: center;
+}
+
+.rp-protocol-editor-node[data-node-kind='start'] .rp-protocol-editor-node-kind {
+  color: var(--text-normal);
+  font-size: var(--font-ui-small);
+}
+
+.rp-protocol-editor-node-kind::before {
+  content: '';
+  flex: 0 0 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: var(--rp-node-color, var(--text-muted));
+}
+
+@supports (color: rgb(from red r g b)) {
+  .rp-protocol-editor-node-kind::before {
+    background-color: rgb(from var(--rp-node-color, var(--text-muted)) r g b / 85%);
+  }
 }
 
 .rp-protocol-editor-node-title {
   font-size: var(--font-ui-small);
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.35;
 }
 
-/* Phase 4E — edge connection ports */
+/* Scenario projection: the output on the header still belongs to the question. */
+.rp-scenario-card {
+  min-width: 220px;
+}
+
+.rp-protocol-editor-node-title[role='button'] {
+  cursor: text;
+  border-radius: var(--radius-s);
+}
+
+.rp-protocol-editor-node-title[role='button']:is(:hover, :focus-visible),
+.rp-scenario-row:is(:hover, :focus-within, .rp-branch-active) {
+  background: color-mix(in srgb, var(--interactive-accent) 9%, transparent);
+}
+
+.rp-scenario-list {
+  margin: 8px -12px -8px;
+}
+
+.rp-scenario-row {
+  display: flex;
+  align-items: center;
+  position: relative;
+  min-width: 0;
+  padding: 5px 12px;
+  border-top: 1px solid var(--background-modifier-border);
+}
+
+.rp-scenario-row button {
+  background: transparent;
+  box-shadow: none;
+  padding: 0;
+  cursor: pointer;
+  color: var(--text-normal);
+  font-size: var(--font-ui-small);
+}
+
+.rp-scenario-row .rp-scenario-caption {
+  display: block;
+  min-width: 0;
+  height: auto;
+  min-height: 28px;
+  text-align: left;
+  flex: 1;
+}
+
+.rp-scenario-caption span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rp-scenario-preview {
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+}
+
+.rp-scenario-row .rp-scenario-more {
+  min-width: 24px;
+  color: var(--text-muted);
+  opacity: 0;
+}
+
+.rp-scenario-row:is(:hover, :focus-within) .rp-scenario-more {
+  opacity: 1;
+}
+
+.rp-protocol-editor-viewport[data-layout-direction='LR'] .rp-scenario-card > .rp-protocol-editor-port-output {
+  top: 18px;
+}
+
+.rp-protocol-editor-viewport[data-layout-direction='TB'] .rp-scenario-card > .rp-protocol-editor-port-output {
+  left: 16px;
+}
+
+.rp-protocol-editor-viewport[data-layout-direction='TB'] .rp-scenario-list {
+  display: flex;
+  margin-left: 12px;
+}
+
+.rp-protocol-editor-viewport[data-layout-direction='TB'] .rp-scenario-row {
+  flex: 1;
+  padding: 8px 6px;
+  border-left: 1px solid var(--background-modifier-border);
+}
+
+.rp-protocol-editor-surface:has(.rp-scenario-edit) {
+  z-index: 3;
+}
+
+.rp-protocol-editor-viewport:has(.rp-scenario-edit) .rp-protocol-editor-edges * {
+  pointer-events: none;
+}
+
+.rp-scenario-prompt {
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+}
+
+.rp-scenario-edit [aria-invalid='true'] {
+  border-color: var(--text-error);
+}
+
+.rp-protocol-editor-node:has(.rp-scenario-edit) {
+  z-index: 101;
+}
+
+.rp-scenario-edit {
+  display: grid;
+  gap: var(--size-4-2);
+  position: absolute;
+  inset: -1px -1px auto;
+  min-width: 230px;
+  min-height: calc(100% + 2px);
+  align-content: start;
+  padding: var(--size-4-2);
+  background: var(--background-primary);
+  border: 1px solid var(--interactive-accent);
+  border-radius: var(--radius-m);
+  box-shadow: var(--shadow-s);
+  z-index: 4;
+  cursor: default;
+}
+
+.rp-scenario-edit :is(input, textarea) {
+  width: 100%;
+  min-width: 0;
+  font: inherit;
+  resize: vertical;
+}
+
+.rp-scenario-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--size-4-1);
+}
+
+/* Keep the full hit area even when only a small connection point is visible. */
 .rp-protocol-editor-port {
   position: absolute;
 
@@ -186,23 +408,34 @@
   z-index: 2;
   width: 18px;
   height: 18px;
-  border: 2px solid var(--rp-protocol-editor-port-color);
-  border-radius: 50%;
-  background: var(--background-primary);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--rp-protocol-editor-port-color) 18%, transparent);
+  display: grid;
+  place-items: center;
   cursor: crosshair;
 }
 
-.rp-protocol-editor-port:hover {
+.rp-protocol-editor-port::after {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border: 1px solid var(--text-faint);
+  border-radius: 50%;
+  background: var(--background-primary);
+}
+
+.rp-protocol-editor-node:is(:hover, :focus-within) .rp-protocol-editor-port::after,
+.rp-protocol-editor-viewport:has(.rp-protocol-editor-edge-preview) .rp-protocol-editor-port-input::after {
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--rp-protocol-editor-port-color);
+}
+
+.rp-protocol-editor-port-output::after {
+  background: var(--text-faint);
+}
+
+.rp-protocol-editor-node:is(:hover, :focus-within) .rp-protocol-editor-port-output::after,
+.rp-protocol-editor-node .rp-protocol-editor-port:hover::after {
   background: var(--rp-protocol-editor-port-color);
-}
-
-.rp-protocol-editor-port-input {
-  --rp-protocol-editor-port-color: #4caf50;
-}
-
-.rp-protocol-editor-port-output {
-  --rp-protocol-editor-port-color: #ff9800;
 }
 
 .rp-protocol-editor-port[data-port-side="left"] {
@@ -381,9 +614,10 @@
 }
 
 .rp-protocol-editor-modal-btn-danger {
-  background: var(--background-modifier-error);
-  color: var(--text-on-accent);
-  border-color: var(--background-modifier-error);
+  background: transparent;
+  color: var(--text-error);
+  border-color: transparent;
+  box-shadow: none;
 }
 
 .rp-protocol-editor-modal-btn-danger:hover {
@@ -409,7 +643,7 @@
   width: 100%;
   padding: var(--size-4-1) var(--size-4-2);
   font-size: var(--font-ui-small);
-  font-family: var(--font-monospace);
+  font-family: var(--font-interface);
   border: 1px solid var(--background-modifier-border);
   border-radius: var(--radius-s);
   background: var(--background-secondary);
@@ -440,8 +674,73 @@
   width: auto;
 }
 
-.rp-protocol-editor-modal-field.is-hidden {
+.rp-protocol-editor-modal-field.is-hidden,
+.rp-node-settings.is-hidden {
   display: none;
+}
+
+.rp-node-settings-toggle,
+.rp-answer-add {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-2);
+  padding-inline: var(--size-4-1);
+  color: var(--text-muted);
+  background: transparent;
+  box-shadow: none;
+}
+
+.rp-node-settings-toggle::before {
+  content: '›';
+  font-size: var(--font-ui-medium);
+}
+
+.rp-node-settings-toggle[aria-expanded='true']::before {
+  transform: rotate(90deg);
+}
+
+.rp-node-settings {
+  padding: var(--size-4-2) var(--size-4-1) 0;
+}
+
+.rp-answer-add {
+  margin-bottom: var(--size-4-3);
+  color: var(--text-accent);
+}
+
+.rp-answer-add::before {
+  content: '+';
+}
+
+.rp-answer-drafts {
+  container-type: inline-size;
+}
+
+.rp-answer-draft {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) auto;
+  align-items: start;
+  gap: var(--size-4-2);
+  border-top: 1px solid var(--background-modifier-border);
+  padding-top: var(--size-4-3);
+}
+
+.rp-answer-draft textarea {
+  display: block;
+}
+
+.rp-answer-draft .clickable-icon {
+  margin-top: calc(1.4em + var(--size-4-1));
+}
+
+@container (width < 420px) {
+  .rp-answer-draft {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .rp-answer-draft .clickable-icon {
+    grid-area: 1 / 2;
+  }
 }
 
 .rp-protocol-editor-snippet-target-field {
@@ -552,8 +851,12 @@
   border-radius: 3px 0 0;
   background: var(--background-modifier-hover);
   cursor: nwse-resize;
-  opacity: 0.55;
+  opacity: 0;
   transition: opacity 0.15s ease, background 0.15s ease;
+}
+
+.rp-protocol-editor-node:is(:hover, :focus-within, .rp-node-resizing) .rp-protocol-editor-resize-handle {
+  opacity: 0.75;
 }
 
 .rp-protocol-editor-resize-handle::after {
@@ -804,6 +1107,7 @@
   height: 18px;
 }
 
+.rp-protocol-editor-floating-action[aria-pressed='true'],
 .rp-protocol-editor-floating-action:hover,
 .rp-protocol-editor-floating-action:focus-visible {
   border-color: var(--interactive-accent);

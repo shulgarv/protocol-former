@@ -10,7 +10,11 @@ import type { TemplateModalHost } from './protocol-editor/template-modal';
 import type { RPNodeKind } from '../graph/graph-model';
 import { createModalBackdropCloseGuard } from './protocol-editor/modal-backdrop';
 import { applyNodeEdit } from './protocol-editor/node-edit';
-import { openNodeEditModal } from './protocol-editor/node-edit-modal';
+import { applyInlineEdit, reserveCardSpace, scenarioGroups, scenarioOverview } from './protocol-editor/scenario';
+import { editOnCard, mountScenarioCard } from './protocol-editor/scenario-card';
+import { BranchHighlight, mountQuestionActions } from './protocol-editor/branch-controls';
+import { projectBranches, visibleBranches } from './protocol-editor/branch-projection';
+import { openNodeEditModal, type NodeEditOptions } from './protocol-editor/node-edit-modal';
 import { createEditorShell } from './protocol-editor/editor-shell';
 import { renderEditorNode, nodeTitle } from './protocol-editor/node-renderer';
 import { renderEditorEdges, updateEditorEdgePaths } from './protocol-editor/edge-renderer';
@@ -88,6 +92,13 @@ export class ProtocolEditorView extends ItemView {
   private svgEl: SVGSVGElement | null = null;
   private minimap: ProtocolEditorMinimap | null = null;
   private readonly nodeElementById = new Map<string, HTMLElement>();
+  private scenarioMode = false;
+  private scenario?: ReturnType<typeof scenarioGroups>;
+  private readonly scenarioPorts = new Map<string, HTMLElement>();
+  private readonly cardShifts = new Map<string, number>();
+  private readonly foldedQuestions = new Set<string>();
+  private hiddenNodes = new Set<string>();
+  private highlight = new BranchHighlight(this.nodeElementById);
   private readonly liveNodeGeometryById = new Map<string, Rect>();
   private viewportSaveTimer: number | null = null;
   private layoutDirection: LayoutDirection = 'LR';
@@ -122,6 +133,12 @@ export class ProtocolEditorView extends ItemView {
     this.svgEl = null;
     this.minimap = null;
     this.doc = null;
+    this.foldedQuestions.clear();
+    this.scenario = undefined;
+    this.scenarioPorts.clear();
+    this.cardShifts.clear();
+    this.hiddenNodes.clear();
+    this.highlight.resetEdges();
     this.protocolPath = null;
     this.libraryReadOnly = false;
     this.nodeElementById.clear();
@@ -144,6 +161,7 @@ export class ProtocolEditorView extends ItemView {
 
     try {
       const result = await this.documentOwner.load(file.path, (doc) => {
+        if (file.path !== this.protocolPath) this.foldedQuestions.clear();
         this.protocolPath = file.path;
         this.libraryReadOnly = isLibraryManagedPath(file.path, this.plugin.settings.protocolFolderPath);
         this.doc = doc;
@@ -185,6 +203,12 @@ export class ProtocolEditorView extends ItemView {
         selfCheck: () => this.openSelfCheckModal(),
         conclusion: () => this.openConclusionDraftModal(),
         layout: direction => this.autoLayoutNodes(direction),
+        scenarioMode: this.scenarioMode,
+        toggleScenario: () => {
+          this.scenarioMode = !this.scenarioMode;
+          this.renderDocument();
+          return this.scenarioMode;
+        },
       },
     );
     this.viewportEl = shell.viewport;
@@ -318,6 +342,15 @@ export class ProtocolEditorView extends ItemView {
     this.liveNodeGeometryById.clear();
     this.surfaceEl.empty();
     this.svgEl.empty();
+    this.highlight = new BranchHighlight(this.nodeElementById);
+    const { hidden, counts } = projectBranches(this.doc, this.foldedQuestions);
+    this.hiddenNodes = hidden;
+    this.scenarioPorts.clear();
+    this.cardShifts.clear();
+    this.scenario = this.scenarioMode ? scenarioGroups(this.doc) : undefined;
+    for (const id of this.foldedQuestions) {
+      if (!counts.has(id)) this.foldedQuestions.delete(id);
+    }
     this.applyZoom();
 
     if (this.doc.nodes.length === 0) {
@@ -329,23 +362,102 @@ export class ProtocolEditorView extends ItemView {
       return;
     }
 
-    for (const node of this.doc.nodes) {
-      this.renderNode(node);
-    }
+    const cards = this.doc.nodes.filter(node => !hidden.has(node.id) && !this.scenario?.owners.has(node.id));
+    for (const node of cards) this.renderNode(node, counts.get(node.id) ?? 0);
+    if (this.scenario) this.arrangeCards(cards);
 
     this.renderEdges();
     this.renderMinimap();
   }
 
-  private renderNode(node: ProtocolNodeRecord): HTMLElement | null {
+  private renderNode(node: ProtocolNodeRecord, count: number): HTMLElement | null {
     if (this.surfaceEl === null) return null;
     const { nodeEl, resizeHandle, outputPort } = renderEditorNode(
       this.surfaceEl, node, this.layoutDirection, this.plugin.i18n.t.bind(this.plugin.i18n), () => this.openEditModal(node),
     );
+    this.highlight.bind(node.id, nodeEl);
+    if (node.kind === 'question') {
+      if (this.scenario) this.mountScenario(nodeEl, node, outputPort);
+      mountQuestionActions(nodeEl, this.plugin.i18n.t.bind(this.plugin.i18n), {
+        count, folded: this.foldedQuestions.has(node.id),
+        toggle: () => this.toggleAnswers(node.id),
+        add: this.libraryReadOnly ? undefined : () => {
+          if (this.nodeElementById.get(node.id) === nodeEl && !this.isLibraryReadOnly()) {
+            this.openEditModal(node, { addAnswer: true });
+          }
+        },
+      });
+    }
     this.applyNodePosition(nodeEl, node);
     this.bindNodeControls(node, nodeEl, resizeHandle, outputPort);
     this.nodeElementById.set(node.id, nodeEl);
     return nodeEl;
+  }
+
+  private mountScenario(card: HTMLElement, question: ProtocolNodeRecord, output: HTMLElement): void {
+    const rows = this.scenario?.groups.get(question.id)?.filter(row => !this.hiddenNodes.has(row.id)) ?? [];
+    if (rows.length) this.scenarioPorts.set(question.id, output);
+    mountScenarioCard(card, question, rows, {
+      t: this.plugin.i18n.t.bind(this.plugin.i18n), direction: this.layoutDirection, readOnly: this.libraryReadOnly,
+      edit: (node, trigger) => this.startInlineEdit(card, question.id, node, trigger),
+      more: node => this.openEditModal(node),
+      connect: (node, row, port) => {
+        this.scenarioPorts.set(node.id, port);
+        this.nodeElementById.set(node.id, row);
+        this.highlight.bind(node.id, row);
+        this.bindOutput(node, port);
+      },
+    });
+  }
+
+  private startInlineEdit(card: HTMLElement, questionId: string, node: ProtocolNodeRecord, trigger: HTMLElement): void {
+    const owner = this.documentOwner.capture();
+    const docId = this.doc?.id;
+    if (!owner || this.isLibraryReadOnly() || this.nodeElementById.get(questionId) !== card) return;
+    const t = this.plugin.i18n.t.bind(this.plugin.i18n);
+    editOnCard(card, node, trigger, {
+      t, own: dispose => this.documentOwner.own(owner, dispose),
+      save: async values => {
+        if (!this.documentOwner.isCurrent(owner) || this.isLibraryReadOnly()) return false;
+        try {
+          const updated = await this.documentOwner.update(owner, existing => {
+            if (!existing) protocolMissingFileError();
+            const next = existing.id === docId ? applyInlineEdit(existing, node, values, questionId) : null;
+            if (!next) throw new Error(t('protocolEditor.inlineConflict'));
+            return { ...next, updatedAt: new Date().toISOString(), viewport: this.currentViewportState() };
+          });
+          if (!updated || !this.documentOwner.isCurrent(owner)) return false;
+          this.doc = updated;
+          this.renderDocument();
+          this.nodeElementById.get(questionId)?.focus({ preventScroll: true });
+          return true;
+        } catch (error) {
+          if (this.documentOwner.isCurrent(owner)) new Notice(t('protocolEditor.saveFailed', { error: String(error) }));
+          return false;
+        }
+      },
+    });
+  }
+
+  private arrangeCards(cards: ProtocolNodeRecord[]): void {
+    const sizes = new Map<string, Rect>();
+    for (const node of cards) {
+      const el = this.nodeElementById.get(node.id)!;
+      sizes.set(node.id, { x: node.x, y: node.y, width: el.offsetWidth || node.width, height: el.offsetHeight || node.height });
+    }
+    const positions = reserveCardSpace(cards, sizes);
+    for (const node of cards) {
+      const rect = positions.get(node.id)!;
+      this.cardShifts.set(node.id, rect.y - node.y);
+      this.applyNodePosition(this.nodeElementById.get(node.id)!, node);
+      this.liveNodeGeometryById.set(node.id, rect);
+    }
+  }
+
+  private toggleAnswers(id: string): void {
+    if (!this.foldedQuestions.delete(id)) this.foldedQuestions.add(id);
+    this.renderDocument();
+    this.nodeElementById.get(id)?.querySelector<HTMLElement>('.rp-branch-fold')?.focus({ preventScroll: true });
   }
 
   private applyCreatedProtocolDocument(updated: ProtocolDocumentV1, newNodeId: string): ProtocolNodeRecord | null {
@@ -353,40 +465,56 @@ export class ProtocolEditorView extends ItemView {
     this.layoutDirection = protocolEditorLayoutDirectionFromDocument(updated);
     this.viewportEl?.setAttr('data-layout-direction', this.layoutDirection);
 
-    const createdNode = updated.nodes.find((node) => node.id === newNodeId) ?? null;
-    if (createdNode === null) {
-      this.renderDocument();
-      return null;
-    }
-
-    const existingNodeEl = this.nodeElementById.get(createdNode.id);
-    if (existingNodeEl === undefined || !existingNodeEl.isConnected) {
-      this.renderNode(createdNode);
-    } else {
-      this.applyNodePosition(existingNodeEl, createdNode);
-    }
-
-    this.renderEdges();
-    this.renderMinimap();
+    const createdNode = updated.nodes.find(node => node.id === newNodeId) ?? null;
+    // Recompute the source card's count and reveal newly connected answers.
+    const source = updated.edges.find(edge => edge.toNodeId === newNodeId)?.fromNodeId;
+    if (source) this.foldedQuestions.delete(source);
+    this.renderDocument();
     return createdNode;
+  }
+
+  private scenarioOutput(node: ProtocolNodeRecord): Point | undefined {
+    const port = this.scenarioPorts.get(node.id);
+    if (!port) return undefined;
+    const rect = port.getBoundingClientRect();
+    return this.clientPointToWorldPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+  }
+
+  private routedDocument(doc: ProtocolDocumentV1): ProtocolDocumentV1 {
+    const visible = visibleBranches(doc, this.hiddenNodes);
+    if (!this.scenario) return visible;
+    return { ...visible, edges: visible.edges.filter(edge => !this.scenario?.owners.has(edge.toNodeId)) };
   }
 
   private renderEdges(): void {
     if (this.doc === null || this.svgEl === null) return;
-    renderEditorEdges(this.svgEl, this.doc, this.layoutDirection, this.nodeElementById, {
+    this.highlight.resetEdges();
+    if (this.scenario) {
+      for (const edge of this.doc.edges) {
+        if (this.scenario.owners.has(edge.toNodeId) && !this.hiddenNodes.has(edge.toNodeId)) this.highlight.connect(edge);
+      }
+    }
+    renderEditorEdges(this.svgEl, this.routedDocument(this.doc), this.layoutDirection, this.nodeElementById, {
+      output: node => this.scenarioOutput(node),
       editLabel: this.plugin.i18n.t('protocolEditor.editEdge'),
+      register: (edge, group) => this.highlight.connect(edge, group),
       edit: edge => this.openEdgeModal(edge),
       remove: id => { void this.deleteEdge(id); },
     });
+    this.highlight.paint();
   }
 
   private updateEdgePaths(): void {
     if (this.doc === null || this.svgEl === null) return;
-    updateEditorEdgePaths(this.svgEl, this.doc, this.layoutDirection, node => this.currentNodeGeometry(node));
+    updateEditorEdgePaths(this.svgEl, this.routedDocument(this.doc), this.layoutDirection,
+      node => this.currentNodeGeometry(node), node => this.scenarioOutput(node));
   }
 
   private renderMinimap(): void {
-    if (this.doc !== null) this.minimap?.render(this.doc, this.viewportEl, this.zoom);
+    if (!this.doc) return;
+    const doc = visibleBranches(this.doc, this.hiddenNodes);
+    const overview = this.scenario ? scenarioOverview(doc, this.scenario.owners, this.liveNodeGeometryById) : doc;
+    this.minimap?.render(overview, this.viewportEl, this.zoom);
   }
 
   private updateMinimapViewport(): void {
@@ -430,10 +558,13 @@ export class ProtocolEditorView extends ItemView {
   }
 
   private applyNodePosition(nodeEl: HTMLElement, node: ProtocolNodeRecord): void {
-    const { x, y, width, height } = node;
+    const { x, width, height } = node;
+    const y = node.y + (this.cardShifts.get(node.id) ?? 0);
     this.liveNodeGeometryById.set(node.id, { x, y, width, height });
-    const point = worldToSurface(node);
-    nodeEl.setAttr('style', `left:${point.x}px;top:${point.y}px;width:${width}px;min-height:${height}px;${node.color !== undefined ? `--rp-node-color:${node.color};` : ''}`);
+    const point = worldToSurface({ x, y });
+    const columns = this.layoutDirection === 'TB' && this.scenarioPorts.has(node.id) ? this.scenario?.groups.get(node.id)?.length : 0;
+    const displayWidth = columns ? Math.max(width, 124 * columns + 28) : width;
+    nodeEl.setAttr('style', `left:${point.x}px;top:${point.y}px;width:${displayWidth}px;min-height:${height}px;${node.color !== undefined ? `--rp-node-color:${node.color};` : ''}`);
   }
 
   private currentNodeGeometry(node: ProtocolNodeRecord): Rect {
@@ -459,16 +590,27 @@ export class ProtocolEditorView extends ItemView {
       zoom: () => this.zoom,
       paint: (preview, rebuildEdges) => {
         this.applyNodePosition(nodeEl, preview);
+        if (this.scenario) {
+          const rect = this.currentNodeGeometry(preview);
+          rect.width = nodeEl.offsetWidth || preview.width;
+          rect.height = nodeEl.offsetHeight || preview.height;
+        }
         if (rebuildEdges) this.renderEdges();
         else this.updateEdgePaths();
       },
       restoreFocus: () => this.restoreEditorFocus(),
       save: () => { void this.saveNodeGeometry(node); },
     }, node, nodeEl, resizeHandle);
+    this.bindOutput(node, outputPort);
+  }
+
+  private bindOutput(node: ProtocolNodeRecord, outputPort: HTMLElement): void {
+    const scope = captureGestures(this.documentOwner);
+    if (!scope) return;
     if (this.svgEl && this.viewportEl) {
       bindConnectionDrag(scope, {
-        canEdit,
-        start: () => worldToSurface(portAnchor(node, outputPortSide(this.layoutDirection))),
+        canEdit: () => !this.libraryReadOnly,
+        start: () => worldToSurface(this.scenarioOutput(node) ?? portAnchor(this.currentNodeGeometry(node), outputPortSide(this.layoutDirection))),
         direction: () => this.layoutDirection,
         canvasPoint: event => this.clientPointToCanvasPoint(event.clientX, event.clientY),
         drop: (event, targetId) => {
@@ -510,6 +652,7 @@ export class ProtocolEditorView extends ItemView {
         return { ...existing, nodes, edges: [...existing.edges, newEdge], viewport: this.currentViewportState(), updatedAt: new Date().toISOString() };
       });
       if (updated === null || !this.documentOwner.isCurrent(owner)) return;
+      this.foldedQuestions.delete(fromNodeId);
       new Notice(this.plugin.i18n.t('protocolEditor.edgeCreated'));
       await this.loadProtocol(owner.path, owner);
     } catch (err) {
@@ -584,6 +727,10 @@ export class ProtocolEditorView extends ItemView {
       if (updated === null || !this.documentOwner.isCurrent(owner)) return;
 
       this.doc = updated;
+      if (this.scenario && !this.surfaceEl?.querySelector('.rp-scenario-edit')) {
+        this.renderDocument();
+        return;
+      }
       const nodeEl = this.nodeElementById.get(geometry.id);
       const updatedNode = updated.nodes.find((n) => n.id === geometry.id);
       if (nodeEl !== undefined && updatedNode !== undefined) {
@@ -605,7 +752,9 @@ export class ProtocolEditorView extends ItemView {
         this.zoom = zoom;
         this.applyZoom();
       },
-      createAt: event => this.openNodePickerAtPointer(event),
+      createAt: event => {
+        if (!this.surfaceEl?.querySelector('.rp-scenario-edit')) this.openNodePickerAtPointer(event);
+      },
       updateMinimap: () => this.updateMinimapViewport(),
       scheduleSave: () => this.scheduleViewportSave(),
       finishPan: () => {
@@ -620,7 +769,8 @@ export class ProtocolEditorView extends ItemView {
     if (this.isLibraryReadOnly()) return;
     const { nodes, edges } = this.doc;
     if (nodes.length === 0) return;
-    const layout = layoutProtocolNodes(nodes, edges, this.collectNodeMeasurements(nodes), direction);
+    // Inline rows are not standalone card measurements in the stored layout.
+    const layout = layoutProtocolNodes(nodes, edges, this.scenario ? new Map() : this.collectNodeMeasurements(nodes), direction);
 
     this.layoutDirection = direction;
     const owner = this.documentOwner.capture();
@@ -820,7 +970,7 @@ export class ProtocolEditorView extends ItemView {
   }
 
   /* Phase 4D — open edit modal for a node */
-  private openEditModal(node: ProtocolNodeRecord, options?: { autofocusFirstTextField?: boolean }): void {
+  private openEditModal(node: ProtocolNodeRecord, options?: NodeEditOptions): void {
     if (this.protocolPath === null) return;
     const owner = this.documentOwner.capture();
     if (owner === null) return;
@@ -832,7 +982,9 @@ export class ProtocolEditorView extends ItemView {
         if (active?.isConnected && active !== document.body && active !== this.viewportEl) return;
         const target = Array.from(this.surfaceEl?.querySelectorAll<HTMLElement>('.rp-protocol-editor-node') ?? [])
           .find(element => element.getAttribute('data-node-id') === node.id && element.isConnected);
-        if (target !== undefined) target.focus({ preventScroll: true });
+        const row = this.nodeElementById.get(node.id)?.querySelector<HTMLElement>('.rp-scenario-caption');
+        if (row && this.scenario?.owners.has(node.id)) row.focus({ preventScroll: true });
+        else if (target !== undefined) target.focus({ preventScroll: true });
         else if (this.viewportEl?.isConnected) {
           this.viewportEl.setAttr('tabindex', '-1');
           this.viewportEl.focus({ preventScroll: true });
@@ -858,7 +1010,10 @@ export class ProtocolEditorView extends ItemView {
           updatedAt: new Date().toISOString(),
         };
       }),
-      accept: updated => { this.doc = updated; },
+      accept: (updated, addedAnswers) => {
+        if (addedAnswers) this.foldedQuestions.delete(node.id);
+        this.doc = updated;
+      },
       renderDocument: () => this.renderDocument(),
       reload: () => this.loadProtocol(owner.path, owner),
       restoreNodeFocus,

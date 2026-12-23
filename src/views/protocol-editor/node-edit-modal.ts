@@ -1,8 +1,10 @@
 import { Notice } from 'obsidian';
 import type { Translator } from '../../i18n';
 import { isLegacyFreeTextAnswer, type ProtocolDocumentV1, type ProtocolEdgeRecord, type ProtocolNodeRecord } from '../../protocol/protocol-document';
+import { orderItemsByOptionOrder } from './option-order';
 import { mountOptionOrderChips, type OptionOrderChipItem } from '../option-order-chip-editor';
 import { SnippetTreePicker, type SnippetTreePickerOptions, type SnippetTreePickerResult } from '../snippet-tree-picker';
+import { mountAnswerDrafts } from './answer-drafts';
 import { deriveProtocolEditorEdgeLabel } from './edge-rules';
 import { createModalBackdropCloseGuard } from './modal-backdrop';
 import { withNodeFields, type NodeEdit } from './node-edit';
@@ -15,7 +17,7 @@ interface NodeEditHost {
   isReadOnly(): boolean;
   own(dispose: () => void): () => void;
   commit(edit: NodeEdit): Promise<ProtocolDocumentV1 | null>;
-  accept(doc: ProtocolDocumentV1): void;
+  accept(doc: ProtocolDocumentV1, addedAnswers?: number): void;
   renderDocument(): void;
   reload(): Promise<void>;
   restoreNodeFocus(): void;
@@ -50,44 +52,36 @@ function optionOrderChipLabel(
   return targetNode.id;
 }
 
-// Order on-disk outgoing-edge items by the question's `fields.optionOrder`.
-// Mirrors `orderedOutgoingEdges` (src/graph/edge-order.ts) but operates on a
-// generic `{ id }` item list (the editor works with on-disk records, not the
-// runtime ProtocolGraph). Listed ids emit in order (stale + duplicates dropped);
-// unlisted items append at the end in original order; absent `optionOrder`
-// returns items unchanged (fallback). Stale ids are dropped here so the chip
-// list shows only currently-outgoing edges (FR-3/FR-9); the on-disk field is
-// rebuilt from the chip draft on save.
-function orderItemsByOptionOrder<T extends { id: string }>(items: T[], optionOrder: string[] | undefined): T[] {
-  if (optionOrder === undefined) return items;
-  const byId = new Map<string, T>();
-  for (const item of items) byId.set(item.id, item);
-  const ordered: T[] = [];
-  const seen = new Set<string>();
-  for (const id of optionOrder) {
-    if (typeof id !== 'string') continue;
-    const item = byId.get(id);
-    if (item === undefined || seen.has(id)) continue;
-    seen.add(id);
-    ordered.push(item);
-  }
-  for (const item of items) {
-    if (seen.has(item.id)) continue;
-    seen.add(item.id);
-    ordered.push(item);
-  }
-  return ordered;
-}
-
 export function normalizeProtocolEditorSnippetFolderSelection(relativePath: string): string | undefined {
   const trimmed = relativePath.trim().replace(/^\/+|\/+$/g, '');
   return trimmed === '' ? undefined : trimmed;
 }
 
+function createAdvancedSettings(body: HTMLElement, node: ProtocolNodeRecord, t: Translator, titleId: string): HTMLElement {
+  const toggle = body.createEl('button', {
+    cls: 'rp-node-settings-toggle', text: t('protocolEditor.advanced'),
+    attr: { type: 'button', 'aria-controls': `${titleId}-settings` },
+  });
+  const settings = body.createDiv({ cls: 'rp-node-settings', attr: { id: `${titleId}-settings` } });
+  const expand = (show: boolean) => {
+    toggle.setAttr('aria-expanded', String(show));
+    settings.toggleClass('is-hidden', !show);
+  };
+  toggle.addEventListener('click', () => expand(toggle.getAttribute('aria-expanded') !== 'true'));
+  expand(node.fields['loop'] === true || node.fields['startPointEnabled'] === true
+    || node.fields['separator'] !== undefined || node.fields['snippetSeparator'] !== undefined);
+  return settings;
+}
+
+export interface NodeEditOptions {
+  autofocusFirstTextField?: boolean;
+  addAnswer?: boolean;
+}
+
 export function openNodeEditModal(
   host: NodeEditHost,
   node: ProtocolNodeRecord,
-  options?: { autofocusFirstTextField?: boolean },
+  options?: NodeEditOptions,
 ): void {
   // Keep this local overlay: public Modal exposes close/onClose, not a
   // cancellable close request or pointer-origin backdrop contract. Migrating
@@ -99,7 +93,9 @@ export function openNodeEditModal(
 
   const header = modal.createDiv({ cls: 'rp-protocol-editor-modal-header' });
   const titleId = `rp-node-editor-title-${++nextNodeEditorDialogId}`;
-  header.createEl('h3', { text: t('protocolEditor.editNode'), attr: { id: titleId } });
+  const hasContent = node.kind === 'question' || node.kind === 'answer' || node.kind === 'snippet' || node.kind === 'text-block';
+  const title = hasContent ? t(`protocolEditor.nodeKind.${node.kind}`) : t('protocolEditor.editNode');
+  header.createEl('h3', { text: title, attr: { id: titleId } });
   const closeBtn = header.createEl('button', { cls: 'rp-protocol-editor-modal-close', text: '✕', attr: { 'aria-label': t('protocolEditor.close') } });
   modal.setAttr('role', 'dialog');
   modal.setAttr('aria-modal', 'true');
@@ -139,7 +135,7 @@ export function openNodeEditModal(
     if (candidates.length === 0) { event.preventDefault(); root.focus(); return; }
     const index = candidates.indexOf(document.activeElement as HTMLElement);
     const next = event.shiftKey ? (index <= 0 ? candidates.length - 1 : index - 1) : (index + 1) % candidates.length;
-    event.preventDefault(); candidates[next]?.focus({ preventScroll: true });
+    event.preventDefault(); candidates[next]?.focus();
   };
   modalEl.setAttr('tabindex', '-1');
   modalEl.addEventListener('keydown', (e: KeyboardEvent) => {
@@ -185,8 +181,8 @@ export function openNodeEditModal(
       if (firstEditableField.length === 0) firstEditableField.push(input);
     }
   };
-  const addStartPointCheckbox = (): HTMLInputElement => {
-    const field = body.createDiv({ cls: 'rp-protocol-editor-modal-field rp-protocol-editor-modal-checkbox-field rp-protocol-editor-modal-start-point-field' });
+  const addStartPointCheckbox = (parent: HTMLElement): HTMLInputElement => {
+    const field = parent.createDiv({ cls: 'rp-protocol-editor-modal-field rp-protocol-editor-modal-checkbox-field rp-protocol-editor-modal-start-point-field' });
     const label = field.createEl('label');
     const input = label.createEl('input', { attr: { type: 'checkbox' } }) as HTMLInputElement;
     input.checked = node.fields['startPointEnabled'] === true;
@@ -197,7 +193,7 @@ export function openNodeEditModal(
     // Optional per-node label shown by the "start from specific node" picker
     // instead of the node's own caption. Only persisted while enabled.
     let labelInput: HTMLInputElement | null = null;
-    const labelField = body.createDiv({
+    const labelField = parent.createDiv({
       cls: 'rp-protocol-editor-modal-field rp-protocol-editor-modal-start-point-label-field',
     });
     const controlId = `${titleId}-startPointLabel`;
@@ -226,11 +222,11 @@ export function openNodeEditModal(
     return input;
   };
 
-  const addLoopToggle = (nodeRecord: ProtocolNodeRecord) => {
-    const field = body.createDiv({ cls: 'rp-protocol-editor-modal-field rp-protocol-editor-checkbox-field' });
+  const addLoopToggle = (parent: HTMLElement) => {
+    const field = parent.createDiv({ cls: 'rp-protocol-editor-modal-field rp-protocol-editor-checkbox-field' });
     const label = field.createEl('label');
     const input = label.createEl('input', { attr: { type: 'checkbox' } }) as HTMLInputElement;
-    input.checked = nodeRecord.fields['loop'] === true;
+    input.checked = node.fields['loop'] === true;
     rawControls.push(() => input.checked);
     label.createSpan({ text: t('protocolEditor.loopToggleLabel') });
     textControls.push({ key: 'loop', value: () => input.checked ? true : undefined });
@@ -238,6 +234,7 @@ export function openNodeEditModal(
 
   const addOptionOrderChips = (nodeRecord: ProtocolNodeRecord) => {
     const outgoing = (host.doc?.edges ?? []).filter((e) => e.fromNodeId === nodeRecord.id);
+    if (outgoing.length === 0) return;
     const nodeById = new Map((host.doc?.nodes ?? []).map((n) => [n.id, n] as [string, ProtocolNodeRecord]));
     const items: OptionOrderChipItem[] = outgoing.map((e) => ({
       id: e.id,
@@ -273,8 +270,8 @@ export function openNodeEditModal(
     });
   };
 
-  const addSeparator = (key: string, label: string, value: unknown) => {
-    const field = body.createDiv({ cls: 'rp-protocol-editor-modal-field' });
+  const addSeparator = (parent: HTMLElement, key: string, label: string, value: unknown) => {
+    const field = parent.createDiv({ cls: 'rp-protocol-editor-modal-field' });
     const controlId = `${titleId}-${key}`;
     field.createEl('label', { text: label, attr: { for: controlId } });
     const select = field.createEl('select') as HTMLSelectElement;
@@ -450,11 +447,13 @@ export function openNodeEditModal(
     textControls.push({ key: 'snippetPath', value: () => selectedFile });
   };
 
+  let answers: ReturnType<typeof mountAnswerDrafts> | undefined;
   switch (node.kind) {
     case 'question':
       addInput('questionText', t('protocolEditor.questionTextLabel'), node.fields['questionText'] ?? node.text, true);
-      addLoopToggle(node);
       addOptionOrderChips(node);
+      answers = mountAnswerDrafts(body, t, titleId, () => alive() && !busy && !confirmation && !host.isReadOnly());
+      rawControls.push(answers.read);
       break;
     case 'answer': {
       const legacy = isLegacyFreeTextAnswer(node);
@@ -467,17 +466,14 @@ export function openNodeEditModal(
       }
       addInput('displayLabel', t('protocolEditor.answerButtonLabelLabel'), legacy ? label || text : label);
       addInput('answerText', t('protocolEditor.answerTextLabel'), legacy ? '' : text, true);
-      addSeparator('separator', t('protocolEditor.answerSeparatorLabel'), node.fields['separator']);
       break;
     }
     case 'text-block':
       addInput('content', t('protocolEditor.contentLabel'), node.fields['content'] ?? node.text, true);
-      addSeparator('separator', t('protocolEditor.textSeparatorLabel'), node.fields['separator']);
       break;
     case 'snippet':
       addSnippetTargetPicker(node.fields['subfolderPath'], node.fields['snippetPath']);
       addInput('snippetLabel', t('protocolEditor.snippetNodeLabelLabel'), node.fields['snippetLabel']);
-      addSeparator('snippetSeparator', t('protocolEditor.snippetSeparatorLabel'), node.fields['snippetSeparator']);
       break;
     case 'start':
     case 'loop-start':
@@ -487,7 +483,14 @@ export function openNodeEditModal(
       break;
   }
 
-  addStartPointCheckbox();
+  const settings = hasContent ? createAdvancedSettings(body, node, t, titleId) : body;
+  if (hasContent) {
+    if (node.kind === 'question') addLoopToggle(settings);
+    if (node.kind === 'answer') addSeparator(settings, 'separator', t('protocolEditor.answerSeparatorLabel'), node.fields['separator']);
+    if (node.kind === 'text-block') addSeparator(settings, 'separator', t('protocolEditor.textSeparatorLabel'), node.fields['separator']);
+    if (node.kind === 'snippet') addSeparator(settings, 'snippetSeparator', t('protocolEditor.snippetSeparatorLabel'), node.fields['snippetSeparator']);
+  }
+  addStartPointCheckbox(settings);
 
   const footer = modal.createDiv({ cls: 'rp-protocol-editor-modal-footer' });
   const deleteBtn = footer.createEl('button', {
@@ -505,10 +508,16 @@ export function openNodeEditModal(
   });
 
   cancelBtn.addEventListener('click', () => requestClose());
+  if (options?.addAnswer) answers?.append();
   baseline = snapshot();
 
   const save = async () => {
     if (!alive() || busy || host.isReadOnly()) return;
+    if (answers && !answers.validate()) {
+      new Notice(t('runnerEdit.emptyAnswer'));
+      return;
+    }
+    const additions = answers?.read();
     const savingSnapshot = snapshot();
     const nextFields: Record<string, unknown> = { ...node.fields };
     for (const control of textControls) {
@@ -520,10 +529,13 @@ export function openNodeEditModal(
 
     busy = true;
     try {
-      const updated = await host.commit({ type: 'save', node: updatedNode });
+      // New branches are append-only. Freeze this batch until acknowledgement so
+      // a follow-up save cannot accidentally submit the same drafts twice.
+      if (additions?.length) body.inert = true;
+      const updated = await host.commit({ type: 'save', node: updatedNode, answers: additions });
       if (updated === null || !alive()) return;
       baseline = savingSnapshot;
-      host.accept(updated);
+      host.accept(updated, additions?.length);
       if (snapshot() !== savingSnapshot) {
         // Project the confirmed write without rebuilding/losing newer form input.
         host.renderDocument();
@@ -535,7 +547,10 @@ export function openNodeEditModal(
       void host.reload().then(restoreNodeFocus);
     } catch (err) {
       if (alive()) new Notice(t('protocolEditor.saveFailed', { error: String(err) }));
-    } finally { busy = false; }
+    } finally {
+      if (additions?.length) body.inert = false;
+      busy = false;
+    }
   };
   saveBtn.addEventListener('click', async () => { if (confirmation === null) await save(); });
 
@@ -614,6 +629,7 @@ export function openNodeEditModal(
 
   // Ordinary editing starts on the safe close control; new-node creation
   // retains its existing select-first-field workflow.
+  if (options?.addAnswer && answers) return; // The new answer already owns focus.
   closeBtn.focus({ preventScroll: true });
   if (options?.autofocusFirstTextField && firstEditableField.length > 0) {
     const field = firstEditableField[0]!;

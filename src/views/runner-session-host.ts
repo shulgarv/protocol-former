@@ -1,4 +1,4 @@
-import { TFile, TFolder, type App, type Editor, type EventRef } from 'obsidian';
+import { TFile, TFolder, type App, type EventRef } from 'obsidian';
 import { GraphValidator } from '../graph/graph-validator';
 import type { AnswerNode, ParseResult, ProtocolGraph, QuestionNode, RPEdge } from '../graph/graph-model';
 import { isLibraryManagedPath } from '../library/library-paths';
@@ -13,7 +13,8 @@ import type { RunnerShortcut, ShortcutOverrides } from '../runner/shortcuts';
 import { RunnerSnippetModal } from './runner-snippet-modal';
 import type { RunnerOptionTarget } from '../runner/option-target';
 import { ProtocolRunner } from '../runner/protocol-runner';
-import { RunnerOutput, type AccumulatorDelta } from '../runner/runner-output';
+import type { AccumulatorDelta } from '../runner/runner-output';
+import { accumulatedText, outputDelta, withOpening } from '../runner/output-delta';
 import { renderErrorList } from '../runner/render/render-error';
 import { applyOptionBadges, createKeyHints } from '../runner/render/render-key-hints';
 import { renderLoopPicker } from '../runner/render/render-loop-picker';
@@ -34,7 +35,7 @@ import { SnippetFillInModal } from './snippet-fill-in-modal';
 import { SnippetTreePicker } from './snippet-tree-picker';
 import { ConfirmModal } from './confirm-modal';
 import { RunnerConclusionDraft } from './runner-conclusion-draft';
-import { RunnerDraftTarget } from './runner-draft-target';
+import { RunnerSessionWrites } from './runner-session-writes';
 import { applyQuestionEdit, questionEditRevision } from './protocol-editor/question-edit';
 import { RunnerQuestionModal } from './runner-question-modal';
 
@@ -86,7 +87,7 @@ export interface RunnerSessionHostOptions {
 export class RunnerSessionHost {
   private readonly options: RunnerSessionHostOptions;
   private readonly runner: ProtocolRunner;
-  private output: RunnerOutput | null = null;
+  private writes: RunnerSessionWrites | null = null;
   private deferredOpening: AccumulatorDelta | null = null;
 
   private mounted = false;
@@ -121,10 +122,6 @@ export class RunnerSessionHost {
   private fillModal: SnippetFillInModal | null = null;
   private completionTimer: ReturnType<typeof globalThis.setTimeout> | null = null;
   private conclusionDraft: RunnerConclusionDraft | null = null;
-  private draftTarget: RunnerDraftTarget | null = null;
-  private draftEditorEventRef: EventRef | null = null;
-  private draftWriting = false;
-  private draftInsertionAttempt: { editor: Editor; text: string; content: string | null; applied: boolean } | null = null;
   private closeConfirmation: ConfirmModal | null = null;
   private readonly checkedSelfCheckItems = new Set<number>();
 
@@ -155,15 +152,14 @@ export class RunnerSessionHost {
 
   /** Shared guard for cancellable shell gestures; dispose is a forced boundary. */
   hasCloseProtection(): boolean {
-    return this.questionModal !== null || this.output?.isBlocked() === true || this.draftWriting
-      || this.draftInsertionAttempt !== null
+    return this.questionModal !== null || this.writes?.isBlocked() === true
       || this.hasUninsertedDraft();
   }
 
   /** User-requested closes are cancellable. Disposal/unload remains unconditional. */
   requestClose(): void {
     if (!this.mounted || this.closeConfirmation !== null || this.questionModal !== null) return;
-    if (this.draftWriting || this.output?.isWriting()) {
+    if (this.writes?.isWriting()) {
       this.options.notify(this.options.t('protocolRunner.processing'));
       return;
     }
@@ -186,7 +182,7 @@ export class RunnerSessionHost {
       if (this.closeConfirmation !== confirmation) return;
       this.closeConfirmation = null;
       if (result === 'confirm' && this.isLifecycleCurrent(generation)) {
-        if (this.draftWriting || this.output?.isWriting()) this.requestClose();
+        if (this.writes?.isWriting()) this.requestClose();
         else this.options.onRequestClose();
       }
     });
@@ -197,61 +193,7 @@ export class RunnerSessionHost {
 
     this.mounted = true;
     const lifecycleGeneration = ++this.lifecycleGeneration;
-    const outputTarget = new RunnerDraftTarget(this.options.app, this.options.targetNote);
-    this.draftTarget = outputTarget;
-    outputTarget.resolve();
-    this.draftEditorEventRef = this.options.app.workspace.on('active-leaf-change', () => {
-      outputTarget.resolve();
-    });
-    let appliedEditor: Editor | null = null;
-    let appliedContent: string | null = null;
-    const requireBoundFile = () => {
-      if (this.options.app.vault.getAbstractFileByPath(this.options.targetNote.path) !== this.options.targetNote) {
-        throw new Error('Bound note is no longer available');
-      }
-    };
-    this.output = new RunnerOutput({
-      withLock: (operation) => this.options.withTargetNoteLock(this.options.targetNote.path, operation),
-      read: () => {
-        requireBoundFile();
-        // Fallback recovery must verify persisted bytes, not another unsaved
-        // editor buffer. Live-editor recovery above requires a confirmed save.
-        return this.options.app.vault.read(this.options.targetNote);
-      },
-      process: async transform => {
-        requireBoundFile();
-        const target = outputTarget.resolve();
-        if (target === null) {
-          await this.options.app.vault.process(this.options.targetNote, current => {
-            requireBoundFile();
-            return transform(current);
-          });
-          return;
-        }
-        const current = target.editor.getValue();
-        const next = transform(current);
-        target.editor.replaceRange(next.slice(current.length), target.editor.offsetToPos(current.length));
-        appliedEditor = target.editor;
-        appliedContent = target.editor.getValue();
-        await target.save();
-        appliedEditor = null;
-        appliedContent = null;
-      },
-      recoverApplied: async () => {
-        requireBoundFile();
-        const target = outputTarget.resolve();
-        // Runtime limitation: even unrelated edits make a rejected save
-        // uncertain. Only the exact post-insertion snapshot can be retried;
-        // editor identity alone cannot prove the output survived undo/deletion.
-        if (target === null || target.editor !== appliedEditor
-          || target.editor.getValue() !== appliedContent) return false;
-        await target.save();
-        appliedEditor = null;
-        appliedContent = null;
-        return true;
-      },
-      isCurrent: () => this.isLifecycleCurrent(lifecycleGeneration),
-    });
+    this.writes = new RunnerSessionWrites(this.options);
     this.rootEl = rootEl;
     this.buildDom(rootEl);
     this.focusAfterRender = false;
@@ -341,14 +283,9 @@ export class RunnerSessionHost {
     this.closeConfirmation = null;
     this.conclusionDraft?.destroy();
     this.conclusionDraft = null;
-    this.draftTarget?.clear();
-    this.draftTarget = null;
-    this.draftInsertionAttempt = null;
+    this.writes?.dispose();
+    this.writes = null;
     this.deferredOpening = null;
-    if (this.draftEditorEventRef !== null) {
-      this.options.app.workspace.offref(this.draftEditorEventRef);
-      this.draftEditorEventRef = null;
-    }
     this.checkedSelfCheckItems.clear();
     if (this.targetDeleteEventRef !== null) {
       this.options.app.vault.offref(this.targetDeleteEventRef);
@@ -457,7 +394,7 @@ export class RunnerSessionHost {
       case 'focus-note':
         if (this.options.integrated.surface.available && this.canSkipCurrentQuestion(this.runner.getState())) {
           void this.manualAnswer();
-        } else if (!this.draftTarget?.focus()) {
+        } else if (!this.writes?.focus()) {
           this.options.notify(this.options.t('runnerDraft.noEditor'));
         }
         return true;
@@ -505,9 +442,7 @@ export class RunnerSessionHost {
   private isOperationCurrent(lifecycleGeneration: number, operationGeneration: number): boolean {
     return this.isRenderCurrent(lifecycleGeneration, operationGeneration)
       && this.questionModal === null
-      && !this.output?.isBlocked()
-      && !this.draftWriting
-      && this.draftInsertionAttempt === null;
+      && !this.writes?.isBlocked();
   }
 
   private failBootstrap(message: string, lifecycleGeneration: number): void {
@@ -575,12 +510,7 @@ export class RunnerSessionHost {
   }
 
   private getWriteStatus(): WriteStatus | null {
-    if (this.draftWriting || this.output?.isWriting()) return { kind: 'writing' };
-    if (this.output?.isBlocked()) {
-      return { kind: this.output.isUncertain() ? 'uncertain' : 'failed', text: this.output.getPendingText() };
-    }
-    if (this.draftInsertionAttempt !== null) return { kind: 'draft', text: this.draftInsertionAttempt.text };
-    return null;
+    return this.writes?.status() ?? null;
   }
 
   private renderState({ pickedTemplate }: RenderRequests): void {
@@ -760,7 +690,7 @@ export class RunnerSessionHost {
   }
 
   renderShortcuts(): void {
-    if (!this.mounted || (this.output?.isWriting() && this.renderedOptions.length)) return;
+    if (!this.mounted || (this.writes?.output.isWriting() && this.renderedOptions.length)) return;
     const context = this.buildKeyContext();
     applyOptionBadges(this.renderedOptions, context.mode === 'ready');
     this.renderHints?.(this.hintsVisible ? context : null, this.options.getShortcuts?.());
@@ -967,66 +897,33 @@ export class RunnerSessionHost {
 
   private async insertConclusionDraft(): Promise<void> {
     const draft = this.conclusionDraft;
-    if (!this.mounted || this.questionModal !== null || draft === null || this.options.integrated.surface.answering
-      || this.draftWriting || this.output?.isBlocked()
-      || this.runner.getState().status === 'awaiting-snippet-fill') return;
-    const text = this.draftInsertionAttempt?.text ?? draft.getText();
+    const writes = this.writes;
+    if (!this.mounted || this.questionModal !== null || draft === null || writes === null
+      || this.options.integrated.surface.answering || this.runner.getState().status === 'awaiting-snippet-fill') return;
+    const status = writes.status();
+    if (status !== null && status.kind !== 'draft') return;
+    const text = status?.text ?? draft.getText();
     if (text.trim() === '') return;
     const lifecycleGeneration = this.lifecycleGeneration;
-    this.draftWriting = true;
     this.clearCompletionTimer();
     try {
-      // Replace recovery controls immediately, but leave a normal question intact on first insertion.
-      if (this.draftInsertionAttempt !== null) this.render();
-      else {
-        draft.setBusy(true);
-        this.renderShortcuts();
-      }
-      await this.options.withTargetNoteLock(this.options.targetNote.path, async () => {
-        if (!this.isLifecycleCurrent(lifecycleGeneration)) return;
-        const target = this.draftTarget?.resolve();
-        if (target === null || target === undefined) {
-          this.options.notify(this.options.t('runnerDraft.noEditor'));
-          return;
-        }
-        const { editor } = target;
-        const previous = this.draftInsertionAttempt;
-        if (this.options.app.vault.getAbstractFileByPath(this.options.targetNote.path) !== this.options.targetNote) {
-          throw new Error('Bound note is no longer available');
-        }
-        // As with automatic output, any changed snapshot is uncertain, even
-        // in the same editor. Never reinsert or acknowledge removed output.
-        if (previous !== null && previous.content !== editor.getValue()) {
-          this.options.notify(this.options.t('runnerDraft.insertUncertain'));
-          return;
-        }
-        if (previous === null) {
-          const content = editor.getValue();
-          const cursor = editor.offsetToPos(content.length);
-          const offset = editor.posToOffset(cursor);
-          const gap = !content || content.endsWith('\n\n') ? '' : content.endsWith('\n') ? '\n' : '\n\n';
-          const attempt = { editor, text, content: null as string | null, applied: false };
-          this.draftInsertionAttempt = attempt;
-          editor.replaceRange(gap + text, cursor);
-          attempt.applied = true;
-          attempt.content = editor.getValue();
-          editor.setCursor(editor.offsetToPos(offset + gap.length + text.length));
-        }
-        // Obsidian debounces autosave by two seconds. Flush inside the same
-        // note lock before a following Runner append can read stale disk data.
-        await target.save();
-        if (this.isLifecycleCurrent(lifecycleGeneration)) {
-          this.draftInsertionAttempt = null;
-          draft.markInserted(previous?.text ?? text);
+      const result = await writes.insertDraft(text, () => {
+        // Retire recovery controls immediately, but keep the question on first insertion.
+        if (status !== null) this.render();
+        else {
+          draft.setBusy(true);
+          this.renderShortcuts();
         }
       });
-    } catch (error) {
+      if (!this.isLifecycleCurrent(lifecycleGeneration)) return;
+      if (result === 'saved') draft.markInserted(text);
+      else if (result === 'noEditor') this.options.notify(this.options.t('runnerDraft.noEditor'));
+      else if (result === 'insertUncertain') this.options.notify(this.options.t('runnerDraft.insertUncertain'));
+    } catch {
       if (this.isLifecycleCurrent(lifecycleGeneration)) {
-        console.error('[Protocol Former] Failed to insert conclusion draft', error);
         this.options.notify(this.options.t('runnerDraft.insertFailed'));
       }
     } finally {
-      this.draftWriting = false;
       if (this.isLifecycleCurrent(lifecycleGeneration)) this.render();
     }
   }
@@ -1035,7 +932,7 @@ export class RunnerSessionHost {
     const lifecycleGeneration = this.lifecycleGeneration;
     const operationGeneration = this.operationGeneration;
     const isLoop = 'toNodeId' in choice;
-    const beforeText = this.extractAccumulatedText(this.runner.getState());
+    const beforeText = accumulatedText(this.runner.getState());
     const accepted = isLoop
       ? this.runner.chooseLoopBranch(choice.id)
       : this.runner.chooseAnswer(choice.id);
@@ -1071,7 +968,7 @@ export class RunnerSessionHost {
   private async handleSkipClick(): Promise<void> {
     const lifecycleGeneration = this.lifecycleGeneration;
     const operationGeneration = this.operationGeneration;
-    const beforeText = this.extractAccumulatedText(this.runner.getState());
+    const beforeText = accumulatedText(this.runner.getState());
     this.runner.skip();
     await this.finishAdvance(beforeText, lifecycleGeneration, operationGeneration);
   }
@@ -1083,64 +980,25 @@ export class RunnerSessionHost {
     if (this.isOperationCurrent(lifecycleGeneration, operationGeneration)) this.render();
   }
 
-  private extractAccumulatedText(state: RunnerState): string {
-    switch (state.status) {
-      case 'at-node':
-      case 'awaiting-loop-pick':
-      case 'awaiting-snippet-pick':
-      case 'awaiting-snippet-fill':
-        return state.accumulatedText;
-      case 'complete':
-        return state.finalText;
-      case 'idle':
-      case 'error':
-        return '';
-      default: {
-        const exhaustive: never = state;
-        return exhaustive;
-      }
-    }
-  }
-
   private captureAccumulatorDelta(beforeText: string): AccumulatorDelta | null {
-    const afterText = this.extractAccumulatedText(this.runner.getState());
-    if (afterText.length <= beforeText.length) return null;
-    if (!afterText.startsWith(beforeText)) {
-      console.warn('[Protocol Former] Text changed non-monotonically, skipping append');
-      return null;
-    }
-    const text = afterText.slice(beforeText.length);
-    const hasSyntheticLeadingSeparator = beforeText.length > 0;
-    return {
-      text,
-      // TextAccumulator prefixes every non-first chunk with its effective
-      // separator. A first chunk has no generated prefix, so any leading
-      // whitespace there is authored and must never be de-duplicated.
-      hasSyntheticLeadingSeparator,
-      separator: hasSyntheticLeadingSeparator
-        ? (text.startsWith('\n') ? '\n' : ' ')
-        : this.runner.getInitialTextSeparator(),
-    };
+    return outputDelta(beforeText, accumulatedText(this.runner.getState()), this.runner.getInitialTextSeparator());
   }
 
   private async appendToTargetNote(
     delta: AccumulatorDelta | null,
     lifecycleGeneration: number,
   ): Promise<void> {
-    if (!this.isLifecycleCurrent(lifecycleGeneration) || this.output === null) return;
-    const opening = this.deferredOpening;
-    // Queue one delta: the opening owns the note boundary, while the advance
-    // already owns the separator between its text and the opening.
-    const accepted = opening === null ? delta : { ...opening, text: opening.text + (delta?.text ?? '') };
+    if (!this.isLifecycleCurrent(lifecycleGeneration) || this.writes === null) return;
+    const accepted = withOpening(this.deferredOpening, delta);
     if (accepted === null) return;
-    this.output.accept(accepted);
+    this.writes.output.accept(accepted);
     this.deferredOpening = null;
     await this.flushOutput(lifecycleGeneration);
   }
 
   private async flushOutput(lifecycleGeneration: number): Promise<void> {
-    if (!this.isLifecycleCurrent(lifecycleGeneration) || this.output === null || this.output.isWriting()) return;
-    const output = this.output;
+    const output = this.writes?.output;
+    if (!this.isLifecycleCurrent(lifecycleGeneration) || !output || output.isWriting()) return;
     const flushing = output.flush();
     if (this.renderedOptions.length) {
       // Freeze this projection until acknowledgement. Replacing it with a busy
@@ -1155,9 +1013,8 @@ export class RunnerSessionHost {
     }
     try {
       await flushing;
-    } catch (error) {
+    } catch {
       if (!this.isLifecycleCurrent(lifecycleGeneration)) return;
-      console.error('[Protocol Former] Failed to append runner output to bound note', error);
       this.options.notify(this.options.t('inlineRunner.noteWriteFailed'));
     }
     if (this.isLifecycleCurrent(lifecycleGeneration)) this.render();

@@ -17,6 +17,8 @@ function measuredPortAnchor(nodeEl: HTMLElement, side: PortSide): Point {
 
 interface EdgeActions {
   editLabel: string;
+  output?(node: ProtocolNodeRecord): Point | undefined;
+  register(edge: ProtocolEdgeRecord, group: SVGGElement): void;
   edit(edge: ProtocolEdgeRecord): void;
   remove(id: string): void;
 }
@@ -47,6 +49,8 @@ export function renderEditorEdges(
 ): void {
   svg.empty();
   const anchor = (node: ProtocolNodeRecord, side: PortSide) => {
+    const output = side === outputPortSide(direction) ? actions.output?.(node) : undefined;
+    if (output) return output;
     const element = elements.get(node.id);
     return element ? measuredPortAnchor(element, side) : portAnchor(node, side);
   };
@@ -61,6 +65,7 @@ export function renderEditorEdges(
         'aria-label': actions.editLabel,
       },
     }) as SVGGElement;
+    actions.register(edge, group);
     const openEdge = (e: Event) => {
       e.preventDefault();
       e.stopPropagation();
@@ -129,8 +134,13 @@ export function renderEditorEdges(
 /** Reposition existing paths and labels from live geometry without replacing focused elements. */
 export function updateEditorEdgePaths(
   svg: SVGSVGElement, doc: ProtocolDocumentV1, direction: LayoutDirection, geometry: (node: ProtocolNodeRecord) => Rect,
+  output?: EdgeActions['output'],
 ): void {
-  visitEdges(doc, direction, (node, side) => portAnchor(geometry(node), side), (edge, route) => {
+  const anchor = (node: ProtocolNodeRecord, side: PortSide) => {
+    const point = side === outputPortSide(direction) ? output?.(node) : undefined;
+    return point ?? portAnchor(geometry(node), side);
+  };
+  visitEdges(doc, direction, anchor, (edge, route) => {
     const group = svg.querySelector(`[data-edge-id="${CSS.escape(edge.id)}"]`) as SVGGElement | null;
     if (group === null) return;
     const hitboxEl = group.querySelector('.rp-protocol-editor-edge-hitbox') as SVGPathElement | null;

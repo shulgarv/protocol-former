@@ -38,6 +38,36 @@ describe('protocol editor node edits', () => {
     expect(result.edges[1]?.label).toBe('Custom');
   });
 
+  it.each(['TB', 'LR'] as const)('places new answers in free slots (%s) without moving existing nodes or opting into ordering', direction => {
+    const { doc } = fixture();
+    doc.layoutDirection = direction;
+    const question = doc.nodes[2]!;
+    const vertical = direction === 'TB';
+    const first = { x: vertical ? 0 : 280, y: vertical ? 160 : 0 };
+    Object.assign(doc.nodes[1]!, first);
+    const original = structuredClone(doc);
+    const result = applyNodeEdit(doc, {
+      type: 'save', node: withNodeFields(question, { questionText: 'Choose' }),
+      answers: [{ label: 'One', answerText: '' }, { label: '', answerText: 'Two' }],
+    });
+    expect(doc).toEqual(original);
+    expect(result.nodes[1]).toEqual(doc.nodes[1]);
+    expect(result.nodes[2]?.fields).toEqual({ questionText: 'Choose' });
+    expect(result.nodes.slice(3).map(({ x, y }) => ({ x, y }))).toEqual(vertical
+      ? [{ x: 224, y: 160 }, { x: 448, y: 160 }]
+      : [{ x: 280, y: 104 }, { x: 280, y: 208 }]);
+    expect(result.edges.slice(4).map(edge => edge.label)).toEqual(['One', 'Two']);
+    expect(result.edges.slice(4).map(edge => edge.toNodeId)).toEqual(result.nodes.slice(3).map(n => n.id));
+  });
+
+  it('does not append dangling answers if the question disappeared before save', () => {
+    const { doc } = fixture();
+    const node = doc.nodes.pop()!;
+    expect(() => applyNodeEdit(doc, { type: 'save', node, answers: [{ label: 'Yes', answerText: '' }] })).toThrow();
+    expect(doc.nodes).toHaveLength(2);
+    expect(doc.edges).toHaveLength(4);
+  });
+
   it('deletes only the node and its incoming and outgoing edges', () => {
     const { doc } = fixture();
     const result = applyNodeEdit(doc, { type: 'delete', id: 'a' });

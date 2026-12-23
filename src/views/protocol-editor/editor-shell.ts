@@ -7,6 +7,8 @@ interface ShellActions {
   selfCheck(): void;
   conclusion(): void;
   layout(direction: LayoutDirection): void;
+  scenarioMode: boolean;
+  toggleScenario(): boolean;
 }
 
 export function createEditorShell(
@@ -17,17 +19,22 @@ export function createEditorShell(
   const workspace = rootEl.createDiv({ cls: 'rp-protocol-editor-workspace' });
 
   const floatingActions = workspace.createDiv({ cls: 'rp-protocol-editor-floating-actions' });
-  function action(label: string, icon: string, click: (event: MouseEvent) => void): void {
+  function action(label: string, icon: string, click: (event: MouseEvent) => void): HTMLButtonElement {
     const button = floatingActions.createEl('button', {
       cls: 'rp-protocol-editor-floating-action',
       attr: { type: 'button', 'aria-label': label },
     });
     setIcon(button, icon);
     button.addEventListener('click', click);
+    return button;
   }
 
   action(t('selfCheck.title'), 'list-checks', actions.selfCheck);
   action(t('protocolEditor.conclusionDraftTitle'), 'pencil', actions.conclusion);
+  const builder = action(t('protocolEditor.scenarioMode'), 'list-tree', () => {
+    builder.setAttr('aria-pressed', String(actions.toggleScenario()));
+  });
+  builder.setAttr('aria-pressed', String(actions.scenarioMode));
   action(t('protocolEditor.toggleMinimap'), 'map', () => minimap?.toggle());
   action(t('protocolEditor.autoLayout'), 'layout', event => {
     const menu = new Menu();

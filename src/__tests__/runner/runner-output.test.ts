@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { RunnerOutput, type AccumulatorDelta } from '../../runner/runner-output';
+import { outputDelta, withOpening } from '../../runner/output-delta';
 
 function harness(content = 'Seed\n') {
   let note = content;
@@ -19,6 +20,31 @@ function harness(content = 'Seed\n') {
 }
 
 const delta: AccumulatorDelta = { text: '\nFinding', separator: '\n', hasSyntheticLeadingSeparator: true };
+
+describe('Runner output deltas', () => {
+  it('does not append after a rewind, replacement or unchanged step', () => {
+    for (const after of ['A', 'ABC', 'AXYZ']) expect(outputDelta('ABC', after, '\n')).toBeNull();
+  });
+
+  it('keeps authored opening whitespace and the actual separator of the advance', async () => {
+    const opening = outputDelta('', '  Intro', '\n');
+    const advance = outputDelta('  Intro', '  Intro\nFinding', ' ');
+    expect(advance).toEqual(delta);
+    const combined = withOpening(opening, advance);
+    expect(combined).toEqual({ text: '  Intro\nFinding', separator: '\n', hasSyntheticLeadingSeparator: false });
+    const h = harness('Seed');
+    h.output.accept(combined!);
+    await h.output.flush();
+    expect(h.note()).toBe('Seed\n  Intro\nFinding');
+  });
+
+  it('retains the opening when the first advance produces no text', () => {
+    const opening = outputDelta('', 'Intro', ' ');
+    expect(withOpening(opening, null)).toEqual(opening);
+    expect(withOpening(null, delta)).toEqual(delta);
+    expect(withOpening(null, null)).toBeNull();
+  });
+});
 
 describe('RunnerOutput acknowledgement', () => {
   it('retains output on a read failure, then retries against fresh note contents', async () => {

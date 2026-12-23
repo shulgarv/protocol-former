@@ -9,9 +9,17 @@
 Try a two-answer protocol in a test note:
 
 1. Run **Open protocol editor**, type a name and create a `.rp.json` file. It already has a **Start** node.
-2. Connect **Start** to a **Question** named `Comparison available?`. Connect the question to two **Answer** nodes.
+2. Connect **Start** to a **Question** named `Comparison available?`. In the question dialog, click **Add answer** twice.
 3. Set the first button label to `Yes` and its answer text to `Comparison available.` Set the other to `No` and `No comparison available.` The label appears in the runner; only the answer text goes into the note.
-4. Save, open the test note and choose **Run protocol**. Select `No` and check that the note contains `No comparison available.`
+4. Click **Save**. Two answer cards appear on the canvas, already connected to the question. Open the test note and choose **Run protocol**. Select `No` and check that the note contains `No comparison available.`
+
+Double-click an existing answer card to edit it. For a button that continues without inserting text, enter a label and leave the text to insert blank. You can still draw connections manually. Look under **Advanced** on the relevant node for the separator, loop and start point settings.
+
+**On the canvas.** Hover over a card or use `Tab` to focus it and highlight its connections. On a question, click **+** to start typing a new answer. The numbered arrow collapses or expands answer branches on the canvas and minimap. The number counts only the options you can collapse. Shared nodes, start points and answers with warnings stay visible. Collapsing branches does not change the file or affect a run.
+
+**Builder.** Click the tree icon **Builder: show answers inside questions** in the editor toolbar. Simple answers appear inside their question in the specified order. Drag from the dot beside an answer (below it in vertical layout) to continue its branch. The editor makes room for expanded cards without changing saved coordinates.
+
+Click the question text or an answer row to edit it on the canvas. Choose **Save** or press `Ctrl+Enter` (`Cmd+Enter` on Mac) to confirm, or `Esc` to cancel. Choose **…** for all answer settings. Shared nodes, answers with warnings, start points and loop options stay separate. To edit the connection between a question and an embedded answer, turn off Builder with the same button.
 
 To extend the example:
 

@@ -117,12 +117,13 @@ export function applyQuestionEdit(
     if (option.nextId !== null && (!routes.includes(option.nextId) || removeIds.has(option.nextId))) {
       throw new Error('Invalid continuation');
     }
-    addOption(updated, source, option);
+    appendQuestionOption(updated, source, option);
   }
   return updated;
 }
 
-function addOption(doc: ProtocolDocumentV1, source: ProtocolNodeRecord, option: NewOption): void {
+/** Mutates a working copy with its own edge array; callers validate continuations. */
+export function appendQuestionOption(doc: ProtocolDocumentV1, source: ProtocolNodeRecord, option: NewOption): void {
   const label = option.label.trim();
   const node = createEditorNode(option.kind, 0, 0);
   if (option.kind === 'answer') {

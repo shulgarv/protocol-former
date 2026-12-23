@@ -368,6 +368,8 @@ const t = (key: string, _params?: Record<string, string>): string => {
     'protocolEditor.nodeKind.text-block': 'Text block',
     'protocolEditor.nodeKind.snippet': 'Snippet',
     'protocolEditor.questionTextLabel': 'Question text',
+    'protocolEditor.addAnswer': 'Add answer',
+    'protocolEditor.advanced': 'Advanced',
     'protocolEditor.answerTextLabel': 'Answer text',
     'protocolEditor.convertAnswer': 'Save as regular answer',
     'protocolEditor.legacyAnswerHelp': 'Legacy answer',
@@ -388,6 +390,7 @@ const t = (key: string, _params?: Record<string, string>): string => {
     'protocolEditor.conclusionDraftPlaceholder': 'One draft item per line',
     'protocolEditor.toggleMinimap': 'Minimap',
     'protocolEditor.autoLayout': 'Auto layout',
+    'protocolEditor.scenarioMode': 'Builder',
     'protocolEditor.autoLayoutVertical': 'Vertical layout',
     'protocolEditor.autoLayoutHorizontal': 'Horizontal layout',
     'protocolEditor.noEditableFields': 'No editable fields',
@@ -610,6 +613,8 @@ describe('ProtocolEditorView: node keyboard activation', () => {
     expect(titles.length).toBe(0);
     const kinds = findAllByClass(nodes[0]!, 'rp-protocol-editor-node-kind');
     expect(kinds.length).toBe(1);
+    expect(kinds[0]!._text).toBe('Start');
+    expect(nodes[0]!._attrs['aria-label']).toBe('Start');
   });
 });
 
@@ -660,6 +665,19 @@ describe('ProtocolEditorView: floating action button aria-labels', () => {
     const rootEl = contentArea.children.find((c: MockEl) => c.classList.has('rp-protocol-editor'))!;
     return { view, rootEl };
   }
+
+  it('switches the builder projection without rewriting the document', () => {
+    const { view, rootEl } = createShellView();
+    const toggle = findAllByTag(rootEl, 'button').find(button => button._attrs['aria-label'] === 'Builder')!;
+    const before = structuredClone((view as any).doc);
+    expect(toggle._attrs['aria-pressed']).toBe('false');
+    for (const pressed of [true, false]) {
+      for (const handler of toggle._listeners.get('click') ?? []) handler({ target: toggle });
+      expect(toggle._attrs['aria-pressed']).toBe(String(pressed));
+      expect((view as any).scenarioMode).toBe(pressed);
+      expect((view as any).doc).toEqual(before);
+    }
+  });
 
   it('self-check floating button has localized aria-label', () => {
     const { rootEl } = createShellView();
@@ -2402,6 +2420,236 @@ describe('ProtocolEditorView: optionOrder FR-6 append + FR-5 drag-persist', () =
     (view as any).doc = doc;
     return { view, documentBody, updateSpy };
   }
+
+  async function press(root: MockEl, text: string) {
+    const button = findAllByTag(root, 'button').find(b => b._text === text)!;
+    for (const handler of button._listeners.get('click') ?? []) await handler({ target: button });
+  }
+
+  function builder(readOnly = false) {
+    const h = createOptionOrderView();
+    const editor = h.view as any;
+    editor.scenarioMode = true;
+    editor.libraryReadOnly = readOnly;
+    editor.renderDocument();
+    const surface = editor.surfaceEl as MockEl;
+    const click = (selector: string) => {
+      const target = surface.querySelector(selector)!;
+      for (const handler of target._listeners.get('click') ?? []) handler({ target });
+    };
+    return { ...h, editor, surface, click };
+  }
+
+  it('edits an answer in place, keeps the draft on failure, and restores separate cards on switching back', async () => {
+    const { editor, surface, click, documentBody, updateSpy } = builder();
+    expect(surface.querySelectorAll('.rp-protocol-editor-node')).toHaveLength(1);
+    expect(editor.svgEl.children).toHaveLength(0);
+    expect(surface.querySelector('.rp-scenario-row')!.querySelector('.rp-protocol-editor-port-output')!._attrs['data-node-id']).toBe('node-a');
+    click('.rp-scenario-caption');
+    expect(documentBody.children).toHaveLength(0);
+    const form = surface.querySelector('.rp-scenario-edit')!;
+    const label = findAllByTag(form, 'input')[0]!;
+    label.value = 'Updated';
+    findAllByTag(form, 'textarea')[0]!.value = 'New text';
+    updateSpy.mockRejectedValueOnce(new Error('Write failed'));
+    await press(form, 'Save');
+    expect(label.value).toBe('Updated');
+    expect(surface.querySelector('.rp-scenario-edit')).toBe(form);
+    expect(editor.doc.nodes[1].text).toBe('A');
+    await press(form, 'Save');
+    expect(editor.doc.nodes[1].fields).toMatchObject({ displayLabel: 'Updated', answerText: 'New text' });
+    expect(editor.doc.edges[0].label).toBe('Updated');
+    expect(surface.querySelector('.rp-scenario-edit')).toBeNull();
+    editor.scenarioMode = false;
+    editor.renderDocument();
+    expect(surface.querySelectorAll('.rp-protocol-editor-node')).toHaveLength(2);
+    expect(editor.svgEl.children).toHaveLength(1);
+  });
+
+  it('cancels inline question text on Escape and retains option order on save', async () => {
+    const { editor, surface, click, updateSpy } = builder();
+    click('.rp-protocol-editor-node-title');
+    const form = surface.querySelector('.rp-scenario-edit')!;
+    findAllByTag(form, 'textarea')[0]!.value = 'Discard';
+    for (const handler of form._listeners.get('keydown') ?? []) handler({ key: 'Escape', preventDefault() {}, stopPropagation() {} });
+    expect(surface.querySelector('.rp-scenario-edit')).toBeNull();
+    expect(updateSpy).not.toHaveBeenCalled();
+    click('.rp-protocol-editor-node-title');
+    findAllByTag(surface, 'textarea')[0]!.value = 'Pick again';
+    await press(surface, 'Save');
+    expect(editor.doc.nodes[0].fields).toEqual({ questionText: 'Pick again', optionOrder: ['e-a'] });
+    expect(updateSpy).toHaveBeenCalledOnce();
+  });
+
+  it.each(['LR', 'TB'])('routes the continuation from the row port at the current zoom (%s)', direction => {
+    const { editor, surface } = builder();
+    const doc = editor.doc as ProtocolDocumentV1;
+    doc.nodes.push({ ...doc.nodes[0]!, id: 'next', x: 800, y: 400 });
+    editor.layoutDirection = direction;
+    editor.zoom = 2;
+    editor.renderDocument();
+    const port = surface.querySelector('.rp-scenario-row')!.querySelector('.rp-protocol-editor-port-output')!;
+    expect(port._attrs['data-port-side']).toBe(direction === 'LR' ? 'right' : 'bottom');
+    Object.assign(port, { getBoundingClientRect: () => ({ left: 301, top: 211, width: 18, height: 18 }) });
+    Object.assign(editor.viewportEl, { getBoundingClientRect: () => ({ left: 10, top: 20 }), scrollLeft: 100, scrollTop: 40 });
+    Object.assign(editor.nodeElementById.get('next'), { offsetWidth: 200, offsetHeight: 80 });
+    doc.edges.push({ id: 'continuation', fromNodeId: 'node-a', toNodeId: 'next' });
+    editor.renderEdges();
+    expect(editor.svgEl.children).toHaveLength(1);
+    expect(editor.svgEl.children[0]._attrs['data-edge-id']).toBe('continuation');
+    expect(editor.svgEl.children[0].children[0]._attrs.d).toMatch(/^M 200 120 /);
+    expect(doc.edges[1]?.fromNodeId).toBe('node-a');
+  });
+
+  it('does not open inline controls in a managed protocol', () => {
+    const { surface, click, updateSpy } = builder(true);
+    expect(surface.querySelector('.rp-scenario-more')).toBeNull();
+    expect(surface.querySelector('.rp-scenario-caption')!.disabled).toBe(true);
+    click('.rp-protocol-editor-node-title');
+    expect(surface.querySelector('.rp-scenario-edit')).toBeNull();
+    expect(updateSpy).not.toHaveBeenCalled();
+  });
+
+  it('does not repaint a late inline save over a different document', async () => {
+    const { editor, surface, click, updateSpy } = builder();
+    click('.rp-protocol-editor-node-title');
+    let finish!: (doc: ProtocolDocumentV1) => void;
+    updateSpy.mockReturnValueOnce(new Promise<ProtocolDocumentV1>(resolve => { finish = resolve; }));
+    const redraw = vi.spyOn(editor, 'renderDocument');
+    const pending = press(surface, 'Save');
+    editor.protocolPath = 'different.rp.json';
+    finish({ ...editor.doc, title: 'Stale' });
+    await pending;
+    expect(redraw).not.toHaveBeenCalled();
+    expect(editor.doc.title).toBe('Test');
+  });
+
+  it('opens a focused draft from the card, cancels cleanly and reveals saved answers in a folded group', async () => {
+    const { view, documentBody, updateSpy } = createOptionOrderView();
+    const editor = view as any;
+    const surface = editor.surfaceEl as MockEl;
+    editor.renderDocument();
+    await press(surface, '▾ 1');
+    await press(surface, '+');
+    const row = documentBody.querySelector('.rp-answer-draft')!;
+    expect(findAllByTag(row, 'input')[0]!.focus).toHaveBeenCalledOnce();
+    await press(documentBody, 'Cancel');
+    expect(documentBody.children).toHaveLength(0);
+    expect(updateSpy).not.toHaveBeenCalled();
+    expect(surface.querySelector('.rp-branch-fold')!._attrs['aria-expanded']).toBe('false');
+    await press(surface, '+');
+    findAllByTag(documentBody.querySelector('.rp-answer-draft')!, 'input')[0]!.value = 'New';
+    await press(documentBody, 'Save');
+    expect(updateSpy).toHaveBeenCalledOnce();
+    editor.renderDocument();
+    expect(surface.querySelector('.rp-branch-fold')!._text).toBe('▾ 2');
+    expect(surface.querySelectorAll('.rp-protocol-editor-node')).toHaveLength(3);
+  });
+
+  it('collapses only the projection, including edges and minimap, even in a read-only library', async () => {
+    const { view, updateSpy } = createOptionOrderView();
+    const editor = view as any;
+    const surface = editor.surfaceEl as MockEl;
+    editor.libraryReadOnly = true;
+    const render = vi.fn();
+    editor.minimap = { render, setZoom: vi.fn() };
+    editor.renderDocument();
+    expect(surface.querySelector('.rp-branch-add')).toBeNull();
+    await press(surface, '▾ 1');
+    expect(surface.querySelector('.rp-branch-fold')!.focus).toHaveBeenCalledOnce();
+    expect(editor.svgEl.children).toHaveLength(0);
+    expect(render.mock.lastCall![0].nodes).toHaveLength(1);
+    expect(render.mock.lastCall![0].edges).toHaveLength(0);
+    expect(editor.doc.nodes).toHaveLength(2);
+    expect(editor.doc.edges).toHaveLength(1);
+    await press(surface, '▸ 1');
+    expect(editor.svgEl.children).toHaveLength(1);
+    expect(render.mock.lastCall![0].nodes).toHaveLength(2);
+    expect(updateSpy).not.toHaveBeenCalled();
+  });
+
+  it('highlights an answer chain up to the next question, restores keyboard focus after hover and clears on blur', () => {
+    const { view } = createOptionOrderView();
+    const editor = view as any;
+    const doc = editor.doc as ProtocolDocumentV1;
+    doc.nodes.push({ ...doc.nodes[0]!, id: 'next' }, { ...doc.nodes[1]!, id: 'end' });
+    doc.edges.push({ id: 'e2', fromNodeId: 'node-a', toNodeId: 'next' }, { id: 'e3', fromNodeId: 'next', toNodeId: 'end' });
+    editor.renderDocument();
+    const fire = (id: string, type: string) => {
+      const node = editor.nodeElementById.get(id) as MockEl;
+      for (const handler of node._listeners.get(type) ?? []) handler({ target: node });
+    };
+    const active = () => (editor.svgEl as MockEl).querySelectorAll('.rp-branch-active').map(group => group._attrs['data-edge-id']);
+    fire('node-q', 'focusin');
+    expect(active()).toEqual(['e-a', 'e2']);
+    expect(editor.nodeElementById.get('next').hasClass('rp-branch-active')).toBe(true);
+    fire('end', 'mouseenter');
+    expect(active()).toEqual(['e3']);
+    fire('end', 'mouseleave');
+    expect(active()).toEqual(['e-a', 'e2']);
+    fire('node-q', 'focusout');
+    expect(active()).toEqual([]);
+  });
+
+  it('saves a question and its new answers in one write and appends to existing option order', async () => {
+    const { view, documentBody, updateSpy } = createOptionOrderView();
+    (view as any).openEditModal((view as any).doc.nodes[0]);
+    const settings = documentBody.querySelector('.rp-node-settings')!;
+    expect(settings.hasClass('is-hidden')).toBe(true);
+    await press(documentBody, 'Advanced');
+    expect(settings.hasClass('is-hidden')).toBe(false);
+    findAllByTag(documentBody, 'textarea')[0]!.value = 'Compare?';
+    await press(documentBody, 'Add answer');
+    await press(documentBody, 'Add answer');
+    const [yes, skip] = documentBody.querySelectorAll('.rp-answer-draft');
+    const label = findAllByTag(yes!, 'input')[0]!;
+    expect(label.focus).toHaveBeenCalledOnce();
+    label.value = 'Yes';
+    findAllByTag(yes!, 'textarea')[0]!.value = 'Comparison available.';
+    findAllByTag(skip!, 'input')[0]!.value = 'Skip';
+    expect(updateSpy).not.toHaveBeenCalled();
+    await press(documentBody, 'Save');
+    expect(updateSpy).toHaveBeenCalledOnce();
+    const doc = (view as any).doc as ProtocolDocumentV1;
+    expect(doc.nodes[0]?.fields).toEqual({ questionText: 'Compare?', optionOrder: doc.edges.map(e => e.id) });
+    expect(doc.nodes.slice(2).map(n => n.fields)).toEqual([
+      { displayLabel: 'Yes', answerText: 'Comparison available.' }, { displayLabel: 'Skip', answerText: '' },
+    ]);
+    expect(doc.edges.slice(1).map(e => e.fromNodeId)).toEqual(['node-q', 'node-q']);
+    expect(doc.edges.slice(1).map(e => e.label)).toEqual(['Yes', 'Skip']);
+    expect(documentBody.children).toHaveLength(0);
+  });
+
+  it('validates empty drafts, allows removing them, and discards additions without writing', async () => {
+    const { view, documentBody, updateSpy } = createOptionOrderView();
+    (view as any).openEditModal((view as any).doc.nodes[0]);
+    await press(documentBody, 'Add answer');
+    await press(documentBody, 'Save');
+    const row = documentBody.querySelector('.rp-answer-draft')!;
+    expect(findAllByTag(row, 'input')[0]!.focus).toHaveBeenCalledTimes(2);
+    await press(row, '×');
+    expect(documentBody.querySelector('.rp-answer-draft')).toBeNull();
+    await press(documentBody, 'Add answer');
+    await press(documentBody, 'Cancel');
+    await press(documentBody, 'Discard');
+    expect(documentBody.children).toHaveLength(0);
+    expect(updateSpy).not.toHaveBeenCalled();
+  });
+
+  it('keeps new answers after a failed write and retries without duplicating them', async () => {
+    const { view, documentBody, updateSpy } = createOptionOrderView();
+    (view as any).openEditModal((view as any).doc.nodes[0]);
+    await press(documentBody, 'Add answer');
+    const row = documentBody.querySelector('.rp-answer-draft')!;
+    findAllByTag(row, 'input')[0]!.value = 'Skip';
+    updateSpy.mockRejectedValueOnce(new Error('Failed write'));
+    await press(documentBody, 'Save');
+    expect((view as any).doc.nodes).toHaveLength(2);
+    expect((documentBody.querySelector('.rp-protocol-editor-modal-body') as any).inert).toBe(false);
+    await press(documentBody, 'Save');
+    expect((view as any).doc.nodes).toHaveLength(3);
+    expect((view as any).doc.edges[1].label).toBe('Skip');
+  });
 
   it('FR-6: appendEdgeIdToOptionOrder appends to a question optionOrder; no-op otherwise; immutable', () => {
     const nodes: ProtocolNodeRecord[] = [

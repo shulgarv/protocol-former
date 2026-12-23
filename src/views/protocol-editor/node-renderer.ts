@@ -35,8 +35,11 @@ export function renderEditorNode(
   nodeEl.setAttr('data-node-kind', nodeKindToken(node.kind));
   nodeEl.setAttr('tabindex', '0');
   nodeEl.setAttr('role', 'group');
-  const displayTitle = nodeTitle(node, t);
-  nodeEl.setAttr('aria-label', displayTitle);
+  const kindLabel = node.kind === null ? t('protocolEditor.untyped')
+    : node.kind === 'loop-start' || node.kind === 'loop-end' ? node.kind : t(`protocolEditor.nodeKind.${node.kind}`);
+  const title = nodeTitle(node, t);
+  const displayTitle = title === node.kind || !title.trim() ? '' : title;
+  nodeEl.setAttr('aria-label', displayTitle || kindLabel);
   if (node.color === undefined) node.color = defaultColorForProtocolEditorNodeKind(node.kind);
 
   const inputPort = nodeEl.createDiv({ cls: 'rp-protocol-editor-port rp-protocol-editor-port-input' });
@@ -51,8 +54,8 @@ export function renderEditorNode(
   outputPort.setAttr('data-port-side', outputPortSide(direction));
   outputPort.setAttr('aria-label', t('protocolEditor.outputPortLabel'));
 
-  nodeEl.createDiv({ cls: 'rp-protocol-editor-node-kind', text: node.kind ?? t('protocolEditor.untyped') });
-  if (displayTitle !== (node.kind ?? t('protocolEditor.untyped'))) {
+  nodeEl.createDiv({ cls: 'rp-protocol-editor-node-kind', text: kindLabel });
+  if (displayTitle && displayTitle !== kindLabel) {
     nodeEl.createDiv({ cls: 'rp-protocol-editor-node-title', text: displayTitle });
   }
   if (node.kind === 'question' && node.fields['loop'] === true) {
