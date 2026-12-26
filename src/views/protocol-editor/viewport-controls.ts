@@ -5,14 +5,13 @@ interface ViewportHost {
   zoom(): number;
   setZoom(zoom: number): void;
   createAt(event: MouseEvent): void;
-  updateMinimap(): void;
   scheduleSave(): void;
   finishPan(): void;
 }
 
 function isBackground(event: MouseEvent): boolean {
   const target = event.target as Element;
-  return !target.closest('.rp-protocol-editor-minimap, .rp-protocol-editor-node, .rp-protocol-editor-port, .rp-protocol-editor-edge-group');
+  return !target.closest('.rp-protocol-editor-node, .rp-protocol-editor-port, .rp-protocol-editor-edge-group');
 }
 
 export function bindViewportControls(scope: GestureScope, viewport: HTMLElement, host: ViewportHost): void {
@@ -31,7 +30,6 @@ export function bindViewportControls(scope: GestureScope, viewport: HTMLElement,
     const move = (pointer: MouseEvent) => {
       viewport.scrollLeft = scrollLeft - (pointer.clientX - event.clientX);
       viewport.scrollTop = scrollTop - (pointer.clientY - event.clientY);
-      host.updateMinimap();
     };
     const cleanup = () => viewport.removeClass('is-panning');
     scope.track(move, () => {
@@ -40,10 +38,6 @@ export function bindViewportControls(scope: GestureScope, viewport: HTMLElement,
     }, cleanup);
   });
 
-  const changed = () => {
-    host.updateMinimap();
-    host.scheduleSave();
-  };
   viewport.addEventListener('wheel', event => {
     if (!scope.isCurrent() || (!event.ctrlKey && !event.metaKey)) return;
     event.preventDefault();
@@ -60,10 +54,10 @@ export function bindViewportControls(scope: GestureScope, viewport: HTMLElement,
     host.setZoom(next);
     viewport.scrollLeft = anchorX * next - x;
     viewport.scrollTop = anchorY * next - y;
-    changed();
+    host.scheduleSave();
   }, { passive: false });
 
   viewport.addEventListener('scroll', () => {
-    if (scope.isCurrent()) changed();
+    if (scope.isCurrent()) host.scheduleSave();
   });
 }

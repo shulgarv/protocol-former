@@ -57,15 +57,6 @@ export function reserveCardSpace(nodes: readonly ProtocolNodeRecord[], sizes: Re
   return placed;
 }
 
-export function scenarioOverview(doc: ProtocolDocumentV1, owners: ReadonlyMap<string, string>, sizes: ReadonlyMap<string, Rect>) {
-  return {
-    nodes: doc.nodes.filter(node => !owners.has(node.id)).map(node => ({ ...node, ...sizes.get(node.id) })),
-    edges: doc.edges.filter(edge => !owners.has(edge.toNodeId)).map(edge => ({
-      ...edge, fromNodeId: owners.get(edge.fromNodeId) ?? edge.fromNodeId,
-    })),
-  };
-}
-
 export function inlineValues(node: ProtocolNodeRecord) {
   const fields = node.fields;
   const label = fields['displayLabel'] ?? fields['radiprotocol_displayLabel'];

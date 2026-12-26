@@ -54,9 +54,19 @@ export function renderEditorNode(
   outputPort.setAttr('data-port-side', outputPortSide(direction));
   outputPort.setAttr('aria-label', t('protocolEditor.outputPortLabel'));
 
-  nodeEl.createDiv({ cls: 'rp-protocol-editor-node-kind', text: kindLabel });
+  const showKindLine = displayTitle === '' || node.kind === null;
+  if (showKindLine) {
+    nodeEl.createDiv({ cls: 'rp-protocol-editor-node-kind', text: kindLabel });
+  }
   if (displayTitle && displayTitle !== kindLabel) {
-    nodeEl.createDiv({ cls: 'rp-protocol-editor-node-title', text: displayTitle });
+    if (showKindLine) {
+      nodeEl.createDiv({ cls: 'rp-protocol-editor-node-title', text: displayTitle });
+    } else {
+      const head = nodeEl.createDiv({ cls: 'rp-protocol-editor-node-head' });
+      const dot = head.createSpan({ cls: 'rp-protocol-editor-node-dot' });
+      dot.setAttr('aria-hidden', 'true');
+      head.createDiv({ cls: 'rp-protocol-editor-node-title', text: displayTitle });
+    }
   }
   if (node.kind === 'question' && node.fields['loop'] === true) {
     const badge = nodeEl.createDiv({ cls: 'rp-protocol-editor-node-loop-badge' });

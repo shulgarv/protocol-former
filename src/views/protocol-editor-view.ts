@@ -3,6 +3,7 @@ import { ItemView, Notice, TFile, WorkspaceLeaf } from 'obsidian';
 import { isLibraryManagedPath } from '../library/library-paths';
 import type RadiProtocolPlugin from '../main';
 import { type ProtocolDocumentV1, type ProtocolEdgeRecord, type ProtocolNodeRecord } from '../protocol/protocol-document';
+import type { Translator } from '../i18n';
 import { openSelfCheckModal } from './protocol-editor/self-check-modal';
 import { openConclusionDraftModal } from './protocol-editor/conclusion-draft-modal';
 import { openEdgeEditModal } from './protocol-editor/edge-edit-modal';
@@ -10,7 +11,7 @@ import type { TemplateModalHost } from './protocol-editor/template-modal';
 import type { RPNodeKind } from '../graph/graph-model';
 import { createModalBackdropCloseGuard } from './protocol-editor/modal-backdrop';
 import { applyNodeEdit } from './protocol-editor/node-edit';
-import { applyInlineEdit, reserveCardSpace, scenarioGroups, scenarioOverview } from './protocol-editor/scenario';
+import { applyInlineEdit, reserveCardSpace, scenarioGroups } from './protocol-editor/scenario';
 import { editOnCard, mountScenarioCard } from './protocol-editor/scenario-card';
 import { BranchHighlight, mountQuestionActions } from './protocol-editor/branch-controls';
 import { projectBranches, visibleBranches } from './protocol-editor/branch-projection';
@@ -27,12 +28,15 @@ import {
   removeProtocolEditorEdge,
 } from './protocol-editor/edge-rules';
 import {
+  centeredScrollFor,
   clampProtocolEditorZoom,
+  contentBoundsOf,
   DEFAULT_NODE_HEIGHT,
   DEFAULT_NODE_WIDTH,
   DEFAULT_VIEWPORT_HEIGHT,
   DEFAULT_VIEWPORT_WIDTH,
   documentNodeRect,
+  fitZoomForBounds,
   normalizeNodeSize,
   outputPortSide,
   portAnchor,
@@ -45,7 +49,7 @@ import {
   type Rect,
   type Size,
 } from './protocol-editor/geometry';
-import { ProtocolEditorMinimap } from './protocol-editor/minimap';
+import { openEditorOverview, overviewItems, type OverviewItem } from './protocol-editor/overview';
 import { captureGestures } from './protocol-editor/pointer-gesture';
 import { bindNodeGestures } from './protocol-editor/node-gestures';
 import { bindConnectionDrag } from './protocol-editor/connection-drag';
@@ -90,7 +94,12 @@ export class ProtocolEditorView extends ItemView {
   private viewportEl: HTMLElement | null = null;
   private surfaceEl: HTMLElement | null = null;
   private svgEl: SVGSVGElement | null = null;
-  private minimap: ProtocolEditorMinimap | null = null;
+  private workspaceEl: HTMLElement | null = null;
+  private zoomPillEl: HTMLElement | null = null;
+  private zoomPillTimer: number | null = null;
+  private overviewClose: (() => void) | null = null;
+  private locatedEl: HTMLElement | null = null;
+  private locatedTimer: number | null = null;
   private readonly nodeElementById = new Map<string, HTMLElement>();
   private scenarioMode = false;
   private scenario?: ReturnType<typeof scenarioGroups>;
@@ -127,11 +136,15 @@ export class ProtocolEditorView extends ItemView {
 
   async onClose(): Promise<void> {
     this.documentOwner.close();
+    this.closeOverview(false);
     this.clearPendingViewportSave();
+    this.clearTransientTimers();
     this.viewportEl = null;
     this.surfaceEl = null;
     this.svgEl = null;
-    this.minimap = null;
+    this.workspaceEl = null;
+    this.zoomPillEl = null;
+    this.locatedEl = null;
     this.doc = null;
     this.foldedQuestions.clear();
     this.scenario = undefined;
@@ -197,27 +210,30 @@ export class ProtocolEditorView extends ItemView {
   private renderShell(): void {
     const container = this.containerEl.children[1] as HTMLElement | undefined;
     if (container === undefined) return;
+    this.closeOverview(false);
     const shell = createEditorShell(
       container, this.plugin.i18n.t.bind(this.plugin.i18n), this.doc?.title ?? null, this.libraryReadOnly, this.zoom,
       {
-        selfCheck: () => this.openSelfCheckModal(),
-        conclusion: () => this.openConclusionDraftModal(),
-        layout: direction => this.autoLayoutNodes(direction),
+        selfCheck: () => { this.closeOverview(false); this.openSelfCheckModal(); },
+        conclusion: () => { this.closeOverview(false); this.openConclusionDraftModal(); },
+        layout: direction => { this.closeOverview(false); this.autoLayoutNodes(direction); },
         scenarioMode: this.scenarioMode,
         toggleScenario: () => {
+          this.closeOverview(false);
           this.scenarioMode = !this.scenarioMode;
           this.renderDocument();
           return this.scenarioMode;
         },
+        overview: () => this.toggleOverview(),
       },
     );
+    this.workspaceEl = shell.workspace;
     this.viewportEl = shell.viewport;
     this.surfaceEl = shell.surface;
     this.svgEl = shell.svg;
-    this.minimap = shell.minimap;
+    this.zoomPillEl = shell.zoomPill;
     this.applyZoom();
     this.bindViewportControls();
-    this.bindMinimapControls();
     this.restoreViewportState();
   }
 
@@ -277,45 +293,57 @@ export class ProtocolEditorView extends ItemView {
     });
   }
 
-  private openNodeKindPickerAtWorldPoint(x: number, y: number, fromNodeId?: string): void {
+  private openNodeKindPickerAtWorldPoint(x: number, y: number, fromNodeId?: string, clientPoint?: Point): void {
     if (this.doc === null || this.protocolPath === null) return;
     if (this.isLibraryReadOnly()) return;
     const owner = this.documentOwner.capture();
     if (owner === null) return;
     const t = this.plugin.i18n.t.bind(this.plugin.i18n);
-    const modalEl = document.body.createDiv({ cls: 'rp-protocol-editor-modal-backdrop' });
-    const modal = modalEl.createDiv({ cls: 'rp-protocol-editor-modal rp-protocol-editor-node-kind-modal' });
-    const header = modal.createDiv({ cls: 'rp-protocol-editor-modal-header' });
-    header.createEl('h3', { text: t('protocolEditor.chooseNodeType') });
-    const closeBtn = header.createEl('button', { cls: 'rp-protocol-editor-modal-close', text: '✕', attr: { 'aria-label': t('protocolEditor.close') } });
-    let isCreating = false;
-    const disposeModal = this.documentOwner.own(owner, () => modalEl.remove());
-    const closeModal = (options?: { restoreFocus?: boolean }) => {
-      disposeModal();
-      if (options?.restoreFocus !== false && this.documentOwner.isCurrent(owner)) this.restoreEditorFocus();
-    };
-    const setCreating = (busy: boolean) => {
-      isCreating = busy;
-      modalEl.toggleClass('is-saving', busy);
-      modalEl.querySelectorAll('button').forEach(button => { button.disabled = busy; });
-    };
-    closeBtn.addEventListener('click', () => {
-      if (isCreating) return;
-      closeModal();
-    });
-
-    const body = modal.createDiv({ cls: 'rp-protocol-editor-modal-body' });
-    const grid = body.createDiv({ cls: 'rp-protocol-editor-node-kind-grid' });
     const hasStart = this.doc.nodes.some(node => node.kind === 'start');
     const availableKinds = hasStart
       ? EDITABLE_NODE_KINDS.filter(kind => kind !== 'start')
       : EDITABLE_NODE_KINDS;
+
+    const backdrop = document.body.createDiv({ cls: 'rp-protocol-editor-kind-backdrop' });
+    const picker = backdrop.createDiv({ cls: 'rp-protocol-editor-kind-picker' });
+    picker.setAttr('role', 'dialog');
+    picker.setAttr('aria-label', t('protocolEditor.chooseNodeType'));
+
+    const anchor = clientPoint ?? this.clientPointForWorldPoint(x, y);
+    const pickerWidth = 196;
+    const pickerHeight = availableKinds.length * 38 + 12;
+    let left = anchor.x + 8;
+    let top = anchor.y + 8;
+    const windowWidth = typeof window !== 'undefined' ? window.innerWidth : 0;
+    const windowHeight = typeof window !== 'undefined' ? window.innerHeight : 0;
+    if (Number.isFinite(windowWidth) && windowWidth > 0) {
+      left = Math.min(Math.max(8, left), Math.max(8, windowWidth - pickerWidth - 8));
+    }
+    if (Number.isFinite(windowHeight) && windowHeight > 0) {
+      top = Math.min(Math.max(8, top), Math.max(8, windowHeight - pickerHeight - 8));
+    }
+    picker.setAttr('style', `left:${Math.round(left)}px;top:${Math.round(top)}px;`);
+
+    let isCreating = false;
+    const buttons: HTMLButtonElement[] = [];
+    const disposePicker = this.documentOwner.own(owner, () => backdrop.remove());
+    const closeModal = (options?: { restoreFocus?: boolean }) => {
+      disposePicker();
+      if (options?.restoreFocus !== false && this.documentOwner.isCurrent(owner)) this.restoreEditorFocus();
+    };
+    const setCreating = (busy: boolean) => {
+      isCreating = busy;
+      backdrop.toggleClass('is-saving', busy);
+      for (const button of buttons) button.disabled = busy;
+    };
     for (const kind of availableKinds) {
-      const btn = grid.createEl('button', {
+      const btn = picker.createEl('button', {
         cls: 'rp-protocol-editor-node-kind-choice',
+        type: 'button',
         text: t(`protocolEditor.nodeKind.${kind}`),
       });
       btn.setAttr('data-node-kind', kind);
+      buttons.push(btn);
       btn.addEventListener('click', () => {
         if (!this.documentOwner.isCurrent(owner)) return;
         if (isCreating) return;
@@ -328,12 +356,27 @@ export class ProtocolEditorView extends ItemView {
         });
       });
     }
-    const backdropGuard = createModalBackdropCloseGuard(modalEl);
-    modalEl.addEventListener('pointerdown', backdropGuard.onPointerDown);
-    modalEl.addEventListener('click', (e) => {
+    picker.addEventListener('keydown', (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+        if (!isCreating) closeModal();
+        return;
+      }
+      if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+      event.preventDefault();
+      const index = buttons.indexOf(event.target as HTMLButtonElement);
+      const offset = event.key === 'ArrowDown' ? 1 : -1;
+      const next = index < 0 ? buttons[0] : buttons[Math.min(buttons.length - 1, Math.max(0, index + offset))];
+      next?.focus();
+    });
+    const backdropGuard = createModalBackdropCloseGuard(backdrop);
+    backdrop.addEventListener('pointerdown', backdropGuard.onPointerDown);
+    backdrop.addEventListener('click', (e) => {
       if (isCreating) return;
       if (backdropGuard.shouldCloseOnClick(e)) closeModal();
     });
+    buttons[0]?.focus();
   }
 
   private renderDocument(): void {
@@ -358,16 +401,14 @@ export class ProtocolEditorView extends ItemView {
         cls: 'rp-protocol-editor-empty',
         text: this.plugin.i18n.t('protocolEditor.noNodes'),
       });
-      this.renderMinimap();
       return;
     }
 
-    const cards = this.doc.nodes.filter(node => !hidden.has(node.id) && !this.scenario?.owners.has(node.id));
+    const cards = this.doc.nodes.filter(node => !this.hiddenNodes.has(node.id) && !this.scenario?.owners.has(node.id));
     for (const node of cards) this.renderNode(node, counts.get(node.id) ?? 0);
     if (this.scenario) this.arrangeCards(cards);
 
     this.renderEdges();
-    this.renderMinimap();
   }
 
   private renderNode(node: ProtocolNodeRecord, count: number): HTMLElement | null {
@@ -510,26 +551,150 @@ export class ProtocolEditorView extends ItemView {
       node => this.currentNodeGeometry(node), node => this.scenarioOutput(node));
   }
 
-  private renderMinimap(): void {
-    if (!this.doc) return;
-    const doc = visibleBranches(this.doc, this.hiddenNodes);
-    const overview = this.scenario ? scenarioOverview(doc, this.scenario.owners, this.liveNodeGeometryById) : doc;
-    this.minimap?.render(overview, this.viewportEl, this.zoom);
+  private visibleContentRects(): Rect[] {
+    if (this.doc === null) return [];
+    const cards = this.doc.nodes.filter(node => !this.hiddenNodes.has(node.id) && !this.scenario?.owners.has(node.id));
+    const rects: Rect[] = [];
+    for (const node of cards) {
+      const base = this.currentNodeGeometry(node);
+      const element = this.nodeElementById.get(node.id);
+      rects.push({
+        x: base.x,
+        y: base.y,
+        width: Math.max(base.width, element?.offsetWidth ?? 0),
+        height: Math.max(base.height, element?.offsetHeight ?? 0),
+      });
+    }
+    return rects;
   }
 
-  private updateMinimapViewport(): void {
-    this.minimap?.updateViewport(this.viewportEl, this.zoom);
+  private fitToContent(options: { persist?: boolean; revealZoom?: boolean } = {}): boolean {
+    if (this.viewportEl === null) return false;
+    const bounds = contentBoundsOf(this.visibleContentRects());
+    if (bounds === null) return false;
+    const viewportSize = { width: this.viewportEl.clientWidth, height: this.viewportEl.clientHeight };
+    if (!(viewportSize.width > 0) || !(viewportSize.height > 0)) return false;
+    this.zoom = fitZoomForBounds(bounds, viewportSize);
+    this.applyZoom();
+    const scroll = centeredScrollFor(bounds, this.zoom, viewportSize);
+    this.viewportEl.scrollLeft = scroll.x;
+    this.viewportEl.scrollTop = scroll.y;
+    if (options.revealZoom !== false) this.showZoomPill();
+    if (options.persist !== false) this.scheduleViewportSave();
+    return true;
   }
 
-  private panViewportFromMinimapPointer(clientX: number, clientY: number): void {
-    if (this.viewportEl === null) return;
-    const worldPoint = this.minimap?.worldPointAt(clientX, clientY) ?? null;
-    if (worldPoint === null) return;
-    const point = worldToSurface(worldPoint);
-    this.viewportEl.scrollLeft = point.x * this.zoom - this.viewportEl.clientWidth / 2;
-    this.viewportEl.scrollTop = point.y * this.zoom - this.viewportEl.clientHeight / 2;
-    this.updateMinimapViewport();
+  private showZoomPill(): void {
+    if (this.zoomPillEl === null) return;
+    this.zoomPillEl.setText(`${Math.round(this.zoom * 100)}%`);
+    this.zoomPillEl.addClass('is-visible');
+    if (this.zoomPillTimer !== null) window.clearTimeout?.(this.zoomPillTimer);
+    this.zoomPillTimer = window.setTimeout(() => {
+      this.zoomPillTimer = null;
+      this.zoomPillEl?.removeClass('is-visible');
+    }, 1500);
+  }
+
+  private toggleOverview(): void {
+    if (this.overviewClose !== null) {
+      this.closeOverview(true);
+      return;
+    }
+    this.openOverview();
+  }
+
+  private openOverview(): void {
+    if (this.workspaceEl === null || this.doc === null) return;
+    const owner = this.documentOwner.capture();
+    if (owner === null) return;
+    const t = this.plugin.i18n.t.bind(this.plugin.i18n);
+    const uiClose = openEditorOverview(this.workspaceEl, {
+      t,
+      items: () => this.overviewItems(t),
+      fit: () => {
+        this.closeOverview(false);
+        if (this.fitToContent()) this.restoreEditorFocus();
+      },
+      select: id => {
+        this.closeOverview(false);
+        this.centerOnNode(id);
+        this.restoreEditorFocus();
+      },
+      close: () => this.closeOverview(true),
+    });
+    let disposed = false;
+    const release = this.documentOwner.own(owner, () => {
+      disposed = true;
+      uiClose();
+      this.overviewClose = null;
+    });
+    this.overviewClose = disposed ? null : release;
+  }
+
+  private closeOverview(restoreFocus: boolean): void {
+    const release = this.overviewClose;
+    if (release !== null) {
+      this.overviewClose = null;
+      release();
+    }
+    if (restoreFocus && this.documentOwner.capture() !== null) this.restoreEditorFocus();
+  }
+
+  private overviewItems(t: Translator): OverviewItem[] {
+    if (this.doc === null) return [];
+    const visible = visibleBranches(this.doc, this.hiddenNodes).nodes.filter(node => this.nodeElementById.has(node.id));
+    return overviewItems(visible, t);
+  }
+
+  private centerOnNode(id: string): void {
+    if (this.viewportEl === null || this.doc === null) return;
+    const targetId = this.scenario?.owners.get(id) ?? id;
+    const target = this.doc.nodes.find(node => node.id === targetId);
+    if (target === undefined) return;
+    const viewportSize = { width: this.viewportEl.clientWidth, height: this.viewportEl.clientHeight };
+    if (!(viewportSize.width > 0) || !(viewportSize.height > 0)) return;
+    const rect = this.currentNodeGeometry(target);
+    const element = this.nodeElementById.get(targetId);
+    const bounds: Rect = {
+      x: rect.x,
+      y: rect.y,
+      width: Math.max(rect.width, element?.offsetWidth ?? 0),
+      height: Math.max(rect.height, element?.offsetHeight ?? 0),
+    };
+    const scroll = centeredScrollFor(bounds, this.zoom, viewportSize);
+    this.viewportEl.scrollLeft = scroll.x;
+    this.viewportEl.scrollTop = scroll.y;
+    this.flashLocatedNode(id);
     this.scheduleViewportSave();
+  }
+
+  private flashLocatedNode(id: string): void {
+    this.clearLocatedFlash();
+    const element = this.nodeElementById.get(id);
+    if (element === undefined) return;
+    this.locatedEl = element;
+    element.addClass('rp-node-located');
+    this.locatedTimer = window.setTimeout(() => {
+      this.locatedTimer = null;
+      this.clearLocatedFlash();
+    }, 1200);
+  }
+
+  private clearLocatedFlash(): void {
+    if (this.locatedTimer !== null) {
+      window.clearTimeout?.(this.locatedTimer);
+      this.locatedTimer = null;
+    }
+    this.locatedEl?.removeClass('rp-node-located');
+    this.locatedEl = null;
+  }
+
+  private clearTransientTimers(): void {
+    if (this.zoomPillTimer !== null) {
+      window.clearTimeout?.(this.zoomPillTimer);
+      this.zoomPillTimer = null;
+    }
+    this.clearLocatedFlash();
   }
 
   private async deleteEdge(edgeId: string): Promise<void> {
@@ -623,7 +788,12 @@ export class ProtocolEditorView extends ItemView {
 
   private openNodePickerAtPointer(event: MouseEvent, fromNodeId?: string): void {
     const point = this.clientPointToWorldPoint(event.clientX, event.clientY);
-    this.openNodeKindPickerAtWorldPoint(point.x - DEFAULT_NODE_WIDTH / 2, point.y - DEFAULT_NODE_HEIGHT / 2, fromNodeId);
+    this.openNodeKindPickerAtWorldPoint(
+      point.x - DEFAULT_NODE_WIDTH / 2,
+      point.y - DEFAULT_NODE_HEIGHT / 2,
+      fromNodeId,
+      { x: event.clientX, y: event.clientY },
+    );
   }
 
   private async finishConnectionDrag(fromNodeId: string, toNodeId: string): Promise<void> {
@@ -737,7 +907,6 @@ export class ProtocolEditorView extends ItemView {
         this.applyNodePosition(nodeEl, updatedNode);
       }
       this.updateEdgePaths();
-      this.renderMinimap();
     } catch (err) {
       new Notice(this.plugin.i18n.t('protocolEditor.saveFailed', { error: String(err) }));
     }
@@ -751,11 +920,11 @@ export class ProtocolEditorView extends ItemView {
       setZoom: zoom => {
         this.zoom = zoom;
         this.applyZoom();
+        this.showZoomPill();
       },
       createAt: event => {
         if (!this.surfaceEl?.querySelector('.rp-scenario-edit')) this.openNodePickerAtPointer(event);
       },
-      updateMinimap: () => this.updateMinimapViewport(),
       scheduleSave: () => this.scheduleViewportSave(),
       finishPan: () => {
         this.restoreEditorFocus();
@@ -797,38 +966,6 @@ export class ProtocolEditorView extends ItemView {
     });
   }
 
-  private bindMinimapControls(): void {
-    const scope = captureGestures(this.documentOwner);
-    const element = this.minimap?.element;
-    if (!scope || !element) return;
-
-    element.addEventListener('keydown', (e: KeyboardEvent) => {
-      if (e.key === 'Enter' || e.key === ' ') {
-        e.preventDefault();
-        this.minimap?.toggle();
-      }
-    });
-
-    element.addEventListener('mousedown', (e: MouseEvent) => {
-      if (!scope.isCurrent()) return;
-      if (e.button !== 0) return;
-      e.preventDefault();
-      e.stopPropagation();
-      this.minimap?.element.addClass('is-dragging');
-      this.panViewportFromMinimapPointer(e.clientX, e.clientY);
-
-      const onMove = (ev: MouseEvent) => {
-        ev.preventDefault();
-        this.panViewportFromMinimapPointer(ev.clientX, ev.clientY);
-      };
-      const onUp = () => {
-        this.minimap?.element.removeClass('is-dragging');
-        void this.persistViewportState();
-      };
-      scope.track(onMove, onUp, () => element.removeClass('is-dragging'));
-    });
-  }
-
   private applyZoom(): void {
     const scaledWidth = `${DEFAULT_VIEWPORT_WIDTH * this.zoom}px`;
     const scaledHeight = `${DEFAULT_VIEWPORT_HEIGHT * this.zoom}px`;
@@ -836,7 +973,9 @@ export class ProtocolEditorView extends ItemView {
       this.viewportEl.setAttr('data-zoom', String(this.zoom));
       this.viewportEl.setAttr('data-layout-direction', this.layoutDirection);
       this.viewportEl.style.setProperty('--rp-protocol-editor-zoom', String(this.zoom));
-      this.minimap?.setZoom(this.zoom);
+    }
+    if (this.zoomPillEl !== null) {
+      this.zoomPillEl.setText(`${Math.round(this.zoom * 100)}%`);
     }
     if (this.surfaceEl !== null) {
       this.surfaceEl.setAttr('style', `width:${DEFAULT_VIEWPORT_WIDTH}px;height:${DEFAULT_VIEWPORT_HEIGHT}px;transform:scale(${this.zoom});`);
@@ -864,6 +1003,19 @@ export class ProtocolEditorView extends ItemView {
     return surfaceToWorld(this.clientPointToCanvasPoint(clientX, clientY));
   }
 
+  private clientPointForWorldPoint(x: number, y: number): Point {
+    const element = this.viewportEl;
+    if (element === null) return { x: 0, y: 0 };
+    const readRect = (element as Partial<Pick<HTMLElement, 'getBoundingClientRect'>>).getBoundingClientRect;
+    if (typeof readRect !== 'function') return { x: 0, y: 0 };
+    const rect = readRect.call(element);
+    const surface = worldToSurface({ x, y });
+    return {
+      x: rect.left + surface.x * this.zoom - element.scrollLeft,
+      y: rect.top + surface.y * this.zoom - element.scrollTop,
+    };
+  }
+
   private restoreEditorFocus(): void {
     const owner = this.documentOwner.capture();
     if (owner === null) return;
@@ -880,12 +1032,17 @@ export class ProtocolEditorView extends ItemView {
     if (this.viewportEl === null || this.doc === null) return;
     const owner = this.documentOwner.capture();
     if (owner === null) return;
-    const viewport = this.doc.viewport ?? { x: 0, y: 0, zoom: this.zoom };
+    const saved = this.doc.viewport;
     window.requestAnimationFrame(() => {
       if (!this.documentOwner.isCurrent(owner) || this.viewportEl === null) return;
-      this.viewportEl.scrollLeft = Math.max(0, viewport.x + PROTOCOL_EDITOR_ORIGIN_X * this.zoom);
-      this.viewportEl.scrollTop = Math.max(0, viewport.y + PROTOCOL_EDITOR_ORIGIN_Y * this.zoom);
-      this.updateMinimapViewport();
+      if (saved === undefined) {
+        if (this.fitToContent({ persist: false })) return;
+        this.viewportEl.scrollLeft = Math.max(0, PROTOCOL_EDITOR_ORIGIN_X * this.zoom);
+        this.viewportEl.scrollTop = Math.max(0, PROTOCOL_EDITOR_ORIGIN_Y * this.zoom);
+        return;
+      }
+      this.viewportEl.scrollLeft = Math.max(0, saved.x + PROTOCOL_EDITOR_ORIGIN_X * this.zoom);
+      this.viewportEl.scrollTop = Math.max(0, saved.y + PROTOCOL_EDITOR_ORIGIN_Y * this.zoom);
     });
   }
 
@@ -917,7 +1074,8 @@ export class ProtocolEditorView extends ItemView {
 
   private async persistViewportState(): Promise<void> {
     if (this.protocolPath === null || this.doc === null) return;
-    if (this.isLibraryReadOnly()) return;
+    // Viewport persistence is still a document write: stay silent in read-only mode.
+    if (this.libraryReadOnly) return;
     this.clearPendingViewportSave();
     const viewport = this.currentViewportState();
     const owner = this.documentOwner.capture();

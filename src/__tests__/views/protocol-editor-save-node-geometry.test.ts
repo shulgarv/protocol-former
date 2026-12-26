@@ -92,12 +92,11 @@ function createView(update: StoreUpdate, doc = makeDoc()) {
   (view as any).viewportEl = { scrollLeft: 15010, scrollTop: 12020 };
   (view as any).nodeElementById.set(doc.nodes[0]!.id, nodeEl as unknown as HTMLElement);
   const updateEdgePaths = vi.spyOn(view as any, 'updateEdgePaths').mockImplementation(() => {});
-  const renderMinimap = vi.spyOn(view as any, 'renderMinimap').mockImplementation(() => {});
-  return { view, nodeEl, updateEdgePaths, renderMinimap };
+  return { view, nodeEl, updateEdgePaths };
 }
 
 describe('ProtocolEditorView — saveNodeGeometry', () => {
-  it('updates node DOM, edges, and minimap after a successful geometry save', async () => {
+  it('updates node DOM and edges after a successful geometry save', async () => {
     const node = makeNode({ x: 12.6, y: 34.2, width: 210.7, height: 88.4 });
     let savedDoc: ProtocolDocumentV1 | null = null;
     const update = vi.fn<StoreUpdate>(async (_protocolPath, mutator) => {
@@ -105,7 +104,7 @@ describe('ProtocolEditorView — saveNodeGeometry', () => {
       savedDoc = nextDoc;
       return nextDoc;
     });
-    const { view, nodeEl, updateEdgePaths, renderMinimap } = createView(update, makeDoc(node));
+    const { view, nodeEl, updateEdgePaths } = createView(update, makeDoc(node));
 
     await (view as any).saveNodeGeometry(node);
 
@@ -115,7 +114,6 @@ describe('ProtocolEditorView — saveNodeGeometry', () => {
     expect((view as any).doc).toBe(savedDoc);
     expect(nodeEl.attrs['style']).toContain('left:15013px;top:12034px;width:211px;min-height:88px;');
     expect(updateEdgePaths).toHaveBeenCalledTimes(1);
-    expect(renderMinimap).toHaveBeenCalledTimes(1);
   });
 
   it('does not mutate the active view when a concurrent loadProtocol occurs while saving', async () => {
@@ -130,7 +128,7 @@ describe('ProtocolEditorView — saveNodeGeometry', () => {
       const existingDoc = makeDoc(makeNode());
       return mutator(existingDoc);
     });
-    const { view, nodeEl, updateEdgePaths, renderMinimap } = createView(update, makeDoc(node));
+    const { view, nodeEl, updateEdgePaths } = createView(update, makeDoc(node));
     viewRef = view;
 
     await (view as any).saveNodeGeometry(node);
@@ -140,7 +138,6 @@ describe('ProtocolEditorView — saveNodeGeometry', () => {
     expect((view as any).doc).toBe(otherDoc);
     expect(nodeEl.attrs['style']).toBeUndefined();
     expect(updateEdgePaths).not.toHaveBeenCalled();
-    expect(renderMinimap).not.toHaveBeenCalled();
   });
 
   it('abandons stale save when a concurrent loadProtocol occurs on the same path', async () => {
@@ -154,7 +151,7 @@ describe('ProtocolEditorView — saveNodeGeometry', () => {
       const existingDoc = makeDoc(makeNode());
       return mutator(existingDoc);
     });
-    const { view, nodeEl, updateEdgePaths, renderMinimap } = createView(update, makeDoc(node));
+    const { view, nodeEl, updateEdgePaths } = createView(update, makeDoc(node));
     viewRef = view;
 
     await (view as any).saveNodeGeometry(node);
@@ -164,7 +161,6 @@ describe('ProtocolEditorView — saveNodeGeometry', () => {
     expect((view as any).doc).toBe(updatedDoc);
     expect(nodeEl.attrs['style']).toBeUndefined();
     expect(updateEdgePaths).not.toHaveBeenCalled();
-    expect(renderMinimap).not.toHaveBeenCalled();
   });
 
   it('updates edge paths from live geometry after doc replacement leaves drag listeners with older node objects', () => {

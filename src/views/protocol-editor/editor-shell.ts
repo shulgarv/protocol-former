@@ -1,7 +1,6 @@
 import { Menu, setIcon } from 'obsidian';
 import type { Translator } from '../../i18n';
 import type { LayoutDirection } from './geometry';
-import { ProtocolEditorMinimap } from './minimap';
 
 interface ShellActions {
   selfCheck(): void;
@@ -9,11 +8,16 @@ interface ShellActions {
   layout(direction: LayoutDirection): void;
   scenarioMode: boolean;
   toggleScenario(): boolean;
+  overview(): void;
+}
+
+function formatZoom(zoom: number): string {
+  return `${Math.round(zoom * 100)}%`;
 }
 
 export function createEditorShell(
   container: HTMLElement, t: Translator, title: string | null, readOnly: boolean, zoom: number, actions: ShellActions,
-): { viewport: HTMLElement; surface: HTMLElement; svg: SVGSVGElement; minimap: ProtocolEditorMinimap | null } {
+): { workspace: HTMLElement; viewport: HTMLElement; surface: HTMLElement; svg: SVGSVGElement; zoomPill: HTMLElement } {
   container.empty();
   const rootEl = container.createDiv({ cls: 'rp-protocol-editor' });
   const workspace = rootEl.createDiv({ cls: 'rp-protocol-editor-workspace' });
@@ -35,7 +39,7 @@ export function createEditorShell(
     builder.setAttr('aria-pressed', String(actions.toggleScenario()));
   });
   builder.setAttr('aria-pressed', String(actions.scenarioMode));
-  action(t('protocolEditor.toggleMinimap'), 'map', () => minimap?.toggle());
+  action(t('protocolEditor.overview'), 'compass', actions.overview);
   action(t('protocolEditor.autoLayout'), 'layout', event => {
     const menu = new Menu();
     menu.addItem((item) => item
@@ -63,9 +67,13 @@ export function createEditorShell(
   const viewport = workspace.createDiv({ cls: 'rp-protocol-editor-viewport' });
   const surface = viewport.createDiv({ cls: 'rp-protocol-editor-surface' });
   const svg = viewport.createSvg('svg', { cls: 'rp-protocol-editor-edges' });
-  const minimap = title === null ? null : new ProtocolEditorMinimap(workspace, zoom);
+  const zoomPill = workspace.createDiv({
+    cls: 'rp-protocol-editor-zoom-pill',
+    text: formatZoom(zoom),
+    attr: { 'aria-hidden': 'true' },
+  });
   if (title === null) {
     surface.createDiv({ cls: 'rp-protocol-editor-empty', text: t('protocolEditor.emptyState') });
   }
-  return { viewport, surface, svg, minimap };
+  return { workspace, viewport, surface, svg, zoomPill };
 }

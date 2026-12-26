@@ -15,7 +15,9 @@ Try a two-answer protocol in a test note:
 
 Double-click an existing answer card to edit it. For a button that continues without inserting text, enter a label and leave the text to insert blank. You can still draw connections manually. Look under **Advanced** on the relevant node for the separator, loop and start point settings.
 
-**On the canvas.** Hover over a card or use `Tab` to focus it and highlight its connections. On a question, click **+** to start typing a new answer. The numbered arrow collapses or expands answer branches on the canvas and minimap. The number counts only the options you can collapse. Shared nodes, start points and answers with warnings stay visible. Collapsing branches does not change the file or affect a run.
+**On the canvas.** Hover over a card or use `Tab` to focus it and highlight its connections. On a question, click **+** to start typing a new answer. The numbered arrow collapses or expands answer branches on the canvas. The number counts only the options you can collapse. Shared nodes, start points and answers with warnings stay visible. Collapsing branches does not change the file or affect a run.
+
+**Navigating.** Click the compass icon **Overview** in the editor toolbar to search visible nodes by text or kind and jump to one; the editor centers the node and flashes its outline. **Show all** fits the whole protocol into the canvas. Hold `Ctrl` (`Cmd` on Mac) and scroll to zoom; the current percentage appears briefly in the corner.
 
 **Builder.** Click the tree icon **Builder: show answers inside questions** in the editor toolbar. Simple answers appear inside their question in the specified order. Drag from the dot beside an answer (below it in vertical layout) to continue its branch. The editor makes room for expanded cards without changing saved coordinates.
 

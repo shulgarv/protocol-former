@@ -68,8 +68,7 @@ function collectSourceClasses(path, rawContent) {
 walk(cssDir, (path) => extname(path) === '.css', (_path, content) => collectCssClasses(content));
 walk(sourceDir, (path) => /\.(?:ts|tsx|js|jsx|mjs)$/.test(extname(path)), (path, content) => collectSourceClasses(path, content));
 const ignoreOrphaned = new Set(['is-active', 'is-committed', 'is-current', 'is-disabled', 'is-expanded', 'is-hidden', 'is-loading', 'is-selected', 'is-untyped', 'is-visible', 'rp-admin-crumb', 'rp-library-crumb', 'rp-stp-select-folder-btn']);
-const ignoreMissing = new Set(['is-open', 'is-active', 'rp-insert-snippet-picker-host', 'rp-protocol-editor-drag-active', 'rp-protocol-editor-resize-active', 'rp-protocol-editor-snippet-folder-picker', 'rp-skip-btn', 'rp-step-back-btn', 'rp-step-redo-btn', 'rp-node-kind-badge', 'rp-protocol-editor-modal-checkbox-field', 'rp-protocol-editor-node-kind-modal', 'rp-validation-banner']);
-generatedClassPrefixes.add('rp-protocol-editor-minimap-node-');
+const ignoreMissing = new Set(['is-open', 'is-active', 'rp-insert-snippet-picker-host', 'rp-protocol-editor-drag-active', 'rp-protocol-editor-resize-active', 'rp-protocol-editor-snippet-folder-picker', 'rp-skip-btn', 'rp-step-back-btn', 'rp-step-redo-btn', 'rp-node-kind-badge', 'rp-protocol-editor-modal-checkbox-field', 'rp-validation-banner']);
 function isGeneratedClass(cls) { for (const prefix of generatedClassPrefixes) if (cls.startsWith(prefix)) return true; return false; }
 const orphaned = [...cssClasses].filter((cls) => CLASS_RE.test(cls)).filter((cls) => !sourceClasses.has(cls) && !ignoreOrphaned.has(cls) && !isGeneratedClass(cls)).sort();
 const missing = [...sourceClasses].filter((cls) => CLASS_RE.test(cls)).filter((cls) => !cssClasses.has(cls) && !ignoreMissing.has(cls) && !isGeneratedClass(cls)).sort();

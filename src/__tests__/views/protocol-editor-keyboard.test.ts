@@ -411,7 +411,10 @@ const t = (key: string, _params?: Record<string, string>): string => {
     'protocolEditor.snippetFilePlaceholder': 'File',
     'protocolEditor.clearSnippetTarget': 'Clear',
     'protocolEditor.chooseNodeType': 'Choose node type',
-    'protocolEditor.minimapLabel': 'Minimap — click or drag to pan',
+    'protocolEditor.overview': 'Overview',
+    'protocolEditor.overviewSearchPlaceholder': 'Find a node…',
+    'protocolEditor.overviewFitAll': 'Show all',
+    'protocolEditor.overviewNoMatches': 'No matching nodes',
     'protocolEditor.useGlobalSeparator': 'Use global',
     'settings.newline': 'Newline',
     'settings.space': 'Space',
@@ -616,6 +619,18 @@ describe('ProtocolEditorView: node keyboard activation', () => {
     expect(kinds[0]!._text).toBe('Start');
     expect(nodes[0]!._attrs['aria-label']).toBe('Start');
   });
+
+  it('renders a compact header with a kind dot and no duplicate kind text for titled nodes', () => {
+    const { view, surfaceEl } = createTestView();
+    (view as any).renderDocument();
+
+    const nodes = findAllByClass(surfaceEl, 'rp-protocol-editor-node');
+    expect(findAllByClass(nodes[0]!, 'rp-protocol-editor-node-kind')).toHaveLength(0);
+    const heads = findAllByClass(nodes[0]!, 'rp-protocol-editor-node-head');
+    expect(heads).toHaveLength(1);
+    expect(findAllByClass(heads[0]!, 'rp-protocol-editor-node-dot')).toHaveLength(1);
+    expect(findAllByClass(nodes[0]!, 'rp-protocol-editor-node-title')[0]!._text).toBe('Where is the pain?');
+  });
 });
 
 describe('ProtocolEditorView: floating action button aria-labels', () => {
@@ -818,13 +833,13 @@ describe('ProtocolEditorView: floating action button aria-labels', () => {
     }
   });
 
-  it('minimap toggle floating button has localized aria-label', () => {
+  it('overview floating button has localized aria-label', () => {
     const { rootEl } = createShellView();
     const workspace = rootEl.children.find((c: MockEl) => c.classList.has('rp-protocol-editor-workspace'))!;
     const floatingActions = workspace.children.find((c: MockEl) => c.classList.has('rp-protocol-editor-floating-actions'))!;
     const buttons = floatingActions.children.filter((c: MockEl) => c.tagName === 'BUTTON');
-    const minimapBtn = buttons.find((b: MockEl) => b._attrs['aria-label'] === 'Minimap')!;
-    expect(minimapBtn._attrs['aria-label']).toBe('Minimap');
+    const overviewBtn = buttons.find((b: MockEl) => b._attrs['aria-label'] === 'Overview')!;
+    expect(overviewBtn._attrs['aria-label']).toBe('Overview');
   });
 
   it('auto-layout floating button opens a Menu with TB/LR items', () => {
@@ -855,63 +870,144 @@ describe('ProtocolEditorView: floating action button aria-labels', () => {
     expect(spy).toHaveBeenNthCalledWith(2, 'LR');
   });
 
-  it('minimap element has no aria-label (no hover-tooltip noise) but keeps role=button', () => {
-    const { rootEl } = createShellView();
-    const workspace = rootEl.children.find((c: MockEl) => c.classList.has('rp-protocol-editor-workspace'))!;
-    const minimap = workspace.children.find((c: MockEl) => c.classList.has('rp-protocol-editor-minimap'))!;
-    expect(minimap).toBeDefined();
-    expect(minimap!._attrs['aria-label']).toBeUndefined();
-    expect(minimap!._attrs['role']).toBe('button');
-  });
-
-  it('minimap element has tabindex=0 for keyboard focus', () => {
-    const { rootEl } = createShellView();
-    const workspace = rootEl.children.find((c: MockEl) => c.classList.has('rp-protocol-editor-workspace'))!;
-    const minimap = workspace.children.find((c: MockEl) => c.classList.has('rp-protocol-editor-minimap'))!;
-    expect(minimap!._attrs['tabindex']).toBe('0');
-  });
-
-  it('Enter key on minimap toggles visibility', () => {
-    const { rootEl } = createShellView();
-    const workspace = rootEl.children.find((c: MockEl) => c.classList.has('rp-protocol-editor-workspace'))!;
-    const minimap = workspace.children.find((c: MockEl) => c.classList.has('rp-protocol-editor-minimap'))!;
-    expect(minimap!.classList.has('is-hidden')).toBe(false);
-    dispatchKeyDown(minimap!, 'Enter');
-    expect(minimap!.classList.has('is-hidden')).toBe(true);
-    dispatchKeyDown(minimap!, 'Enter');
-    expect(minimap!.classList.has('is-hidden')).toBe(false);
-  });
-
-  it('Space key on minimap toggles visibility and prevents default', () => {
-    const { rootEl } = createShellView();
-    const workspace = rootEl.children.find((c: MockEl) => c.classList.has('rp-protocol-editor-workspace'))!;
-    const minimap = workspace.children.find((c: MockEl) => c.classList.has('rp-protocol-editor-minimap'))!;
-    let prevented = false;
-    const handlers = minimap!._listeners.get('keydown') ?? [];
-    for (const handler of handlers) {
-      handler({ key: ' ', target: minimap!, preventDefault: () => { prevented = true; }, stopPropagation: () => {} });
-    }
-    expect(prevented).toBe(true);
-    expect(minimap!.classList.has('is-hidden')).toBe(true);
-  });
-
-  it.each([
-    { clientWidth: 0, clientHeight: 0, width: 640, height: 309 },
-    { clientWidth: 1000, clientHeight: 800, width: 900, height: 434 },
-  ])('fits minimap content in a $clientWidth×$clientHeight viewport', ({ clientWidth, clientHeight, width, height }) => {
+  function prepareOverview() {
     const { view, rootEl } = createShellView();
-    const viewport = rootEl.querySelector('.rp-protocol-editor-viewport')!;
-    Object.assign(viewport, { clientWidth, clientHeight });
     const doc = (view as any).doc as ProtocolDocumentV1;
-    doc.nodes = [{ id: 'n', kind: null, x: 0, y: 0, width: 1000, height: 400, fields: {} }];
-    (view as any).renderMinimap();
-
-    const minimap = rootEl.querySelector('.rp-protocol-editor-minimap')!;
-    expect(minimap._cssProps).toMatchObject({
-      '--rp-minimap-width': `${width}px`,
-      '--rp-minimap-height': `${height}px`,
+    doc.nodes = [
+      { id: 'q1', kind: 'question', x: 100, y: 100, width: 200, height: 80, text: 'Where is the pain?', fields: { questionText: 'Where is the pain?' } },
+      { id: 'a1', kind: 'answer', x: 600, y: 100, width: 200, height: 80, text: 'Left side', fields: { answerText: 'Left side' } },
+    ];
+    const viewport = Object.assign(rootEl.querySelector('.rp-protocol-editor-viewport')!, {
+      clientWidth: 800, clientHeight: 600, scrollLeft: 0, scrollTop: 0,
     });
-    expect(findAllByTag(minimap, 'svg')[0]!._attrs['viewBox']).toBe('-80 -80 1160 560');
+    (view as any).renderDocument();
+    const button = findAllByTag(rootEl, 'button').find(b => b._attrs['aria-label'] === 'Overview')!;
+    return { view, rootEl, viewport, button };
+  }
+
+  function clickElement(element: MockEl): void {
+    for (const handler of element._listeners.get('click') ?? []) handler({ target: element, preventDefault() {}, stopPropagation() {} });
+  }
+
+  it('opens the overview popover with show-all and visible nodes, filters by text, and closes on Escape', () => {
+    const savedDocument = (globalThis as any).document;
+    const savedHTMLElement = (globalThis as any).HTMLElement;
+    (globalThis as any).document = { activeElement: null };
+    (globalThis as any).HTMLElement = class HTMLElement {};
+    try {
+      const { view, rootEl, button } = prepareOverview();
+      clickElement(button);
+      const popover = rootEl.querySelector('.rp-protocol-editor-overview')!;
+      expect(popover).toBeDefined();
+      const items = popover.querySelectorAll('.rp-protocol-editor-overview-item');
+      expect(items).toHaveLength(3);
+      expect(items[0]!._text).toBe('Show all');
+      expect(findAllByClass(items[1]!, 'rp-protocol-editor-overview-node-title')[0]!._text).toBe('Where is the pain?');
+      expect(findAllByClass(items[1]!, 'rp-protocol-editor-overview-node-kind')[0]!._text).toBe('Question');
+      expect(findAllByClass(items[2]!, 'rp-protocol-editor-overview-node-title')[0]!._text).toBe('Left side');
+
+      const search = findAllByTag(popover, 'input')[0]!;
+      search.value = 'left';
+      for (const handler of search._listeners.get('input') ?? []) handler({ target: search });
+      const filtered = popover.querySelectorAll('.rp-protocol-editor-overview-item');
+      expect(filtered).toHaveLength(1);
+      expect(findAllByClass(filtered[0]!, 'rp-protocol-editor-overview-node-title')[0]!._text).toBe('Left side');
+
+      search.value = 'zzzz';
+      for (const handler of search._listeners.get('input') ?? []) handler({ target: search });
+      expect(popover.querySelectorAll('.rp-protocol-editor-overview-item')).toHaveLength(0);
+      expect(popover.querySelector('.rp-protocol-editor-overview-empty')!._text).toBe('No matching nodes');
+
+      dispatchKeyDown(popover, 'Escape');
+      expect(rootEl.querySelector('.rp-protocol-editor-overview')).toBeNull();
+      (view as any).clearTransientTimers();
+    } finally {
+      (globalThis as any).document = savedDocument;
+      (globalThis as any).HTMLElement = savedHTMLElement;
+    }
+  });
+
+  it('jumps to an overview node, centers it at the current zoom, flashes it and closes the popover', () => {
+    const savedDocument = (globalThis as any).document;
+    const savedHTMLElement = (globalThis as any).HTMLElement;
+    (globalThis as any).document = { activeElement: null };
+    (globalThis as any).HTMLElement = class HTMLElement {};
+    try {
+      const { view, rootEl, viewport, button } = prepareOverview();
+      const save = vi.spyOn(view as any, 'scheduleViewportSave').mockImplementation(() => {});
+      clickElement(button);
+      const popover = rootEl.querySelector('.rp-protocol-editor-overview')!;
+      const items = popover.querySelectorAll('.rp-protocol-editor-overview-item');
+      clickElement(items[1]!);
+      // q1 center world (200, 140) → surface (15200, 12140) minus half of 800×600.
+      expect(viewport).toMatchObject({ scrollLeft: 14800, scrollTop: 11840 });
+      const located = (view as any).nodeElementById.get('q1') as MockEl;
+      expect(located.hasClass('rp-node-located')).toBe(true);
+      expect(save).toHaveBeenCalledTimes(1);
+      expect(rootEl.querySelector('.rp-protocol-editor-overview')).toBeNull();
+      (view as any).clearTransientTimers();
+      expect(located.hasClass('rp-node-located')).toBe(false);
+    } finally {
+      (globalThis as any).document = savedDocument;
+      (globalThis as any).HTMLElement = savedHTMLElement;
+    }
+  });
+
+  it('show-all fits the visible graph into the viewport and flashes the zoom pill', () => {
+    const savedDocument = (globalThis as any).document;
+    const savedHTMLElement = (globalThis as any).HTMLElement;
+    (globalThis as any).document = { activeElement: null };
+    (globalThis as any).HTMLElement = class HTMLElement {};
+    try {
+      const { view, rootEl, viewport, button } = prepareOverview();
+      Object.assign(viewport, { clientWidth: 400, clientHeight: 300 });
+      clickElement(button);
+      const popover = rootEl.querySelector('.rp-protocol-editor-overview')!;
+      const fit = popover.querySelectorAll('.rp-protocol-editor-overview-item')[0]!;
+      clickElement(fit);
+      const usableWidth = 400 - 48 * 2;
+      const expectedZoom = usableWidth / 700;
+      expect((view as any).zoom).toBeCloseTo(expectedZoom, 5);
+      expect(viewport.scrollLeft).toBeGreaterThan(0);
+      const pill = rootEl.querySelector('.rp-protocol-editor-zoom-pill')!;
+      expect(pill._text).toBe(`${Math.round(expectedZoom * 100)}%`);
+      expect(pill.hasClass('is-visible')).toBe(true);
+      (view as any).clearPendingViewportSave();
+      (view as any).clearTransientTimers();
+    } finally {
+      (globalThis as any).document = savedDocument;
+      (globalThis as any).HTMLElement = savedHTMLElement;
+    }
+  });
+
+  it('auto-fits when a freshly opened protocol has no saved viewport, but keeps a saved one', () => {
+    const savedDocument = (globalThis as any).document;
+    const savedHTMLElement = (globalThis as any).HTMLElement;
+    (globalThis as any).document = { activeElement: null };
+    (globalThis as any).HTMLElement = class HTMLElement {};
+    try {
+      const { view, rootEl } = createShellView();
+      const viewport = Object.assign(rootEl.querySelector('.rp-protocol-editor-viewport')!, { clientWidth: 400, clientHeight: 300 });
+      const doc = (view as any).doc as ProtocolDocumentV1;
+      doc.nodes = [
+        { id: 'a', kind: 'question', x: 0, y: 0, width: 200, height: 80, fields: {} },
+        { id: 'b', kind: 'answer', x: 2000, y: 0, width: 200, height: 80, fields: {} },
+      ];
+      delete doc.viewport;
+      (view as any).restoreViewportState();
+      expect((view as any).zoom).toBeCloseTo((400 - 96) / 2200, 5);
+      expect((viewport as any).scrollLeft).toBeGreaterThan(0);
+
+      (view as any).zoom = 1;
+      doc.viewport = { x: 99, y: 88, zoom: 1 };
+      (view as any).restoreViewportState();
+      expect((viewport as any).scrollLeft).toBe(99 + 15000);
+      expect((viewport as any).scrollTop).toBe(88 + 12000);
+      (view as any).clearTransientTimers();
+    } finally {
+      (globalThis as any).document = savedDocument;
+      (globalThis as any).HTMLElement = savedHTMLElement;
+    }
   });
 
   it('keeps the cursor over the same canvas point on modified wheel events only', () => {
@@ -935,52 +1031,31 @@ describe('ProtocolEditorView: floating action button aria-labels', () => {
     expect((viewport.scrollLeft + 100) / zoom).toBeCloseTo(500);
     expect((viewport.scrollTop + 50) / zoom).toBeCloseTo(250);
     expect(save).toHaveBeenCalledOnce();
+    const pill = rootEl.querySelector('.rp-protocol-editor-zoom-pill')!;
+    expect(pill._text).toBe(`${Math.round(zoom * 100)}%`);
+    expect(pill.hasClass('is-visible')).toBe(true);
+    (view as any).clearTransientTimers();
   });
 
-  it('pans at the current zoom, updates the viewport outline and releases the drag on mouseup', () => {
+  it('centers a node at the current zoom, flashes it and saves the viewport', () => {
     const { view, rootEl } = createShellView();
-    const minimap = rootEl.querySelector('.rp-protocol-editor-minimap')!;
-    const svg = findAllByTag(minimap, 'svg')[0]!;
-    Object.assign(svg, { getBoundingClientRect: () => ({ left: 10, top: 20, width: 200, height: 120 }) });
     const viewport = Object.assign(rootEl.querySelector('.rp-protocol-editor-viewport')!, {
-      clientWidth: 800, clientHeight: 600, scrollLeft: 30000, scrollTop: 24000,
+      clientWidth: 800, clientHeight: 600, scrollLeft: 0, scrollTop: 0,
     });
     const doc = (view as any).doc as ProtocolDocumentV1;
     doc.nodes = [{ id: 'n', kind: 'question', x: -100, y: -50, width: 400, height: 200, fields: {} }];
     (view as any).zoom = 2;
     (view as any).applyZoom();
-    (view as any).renderMinimap();
-    const outline = svg.children.find(node => node._attrs['class'] === 'rp-protocol-editor-minimap-viewport')!;
-    expect(minimap.querySelector('.rp-protocol-editor-zoom-indicator')!._text).toBe('200%');
-    expect(outline._attrs).toMatchObject({ x: '0', y: '0', width: '400', height: '300' });
+    (view as any).renderDocument();
+    const save = vi.spyOn(view as any, 'scheduleViewportSave').mockImplementation(() => {});
 
-    const schedule = vi.spyOn(view as any, 'scheduleViewportSave').mockImplementation(() => {});
-    const persist = vi.spyOn(view as any, 'persistViewportState').mockResolvedValue(undefined);
-    const dispatch = (element: MockEl, event: string, clientX: number, clientY: number) => {
-      for (const handler of element._listeners.get(event) ?? []) {
-        handler({ button: 0, clientX, clientY, preventDefault() {}, stopPropagation() {} });
-      }
-    };
-    const docEvents = makeEl();
-    const previousDocument = globalThis.document;
-    globalThis.document = docEvents as unknown as Document;
-    try {
-      dispatch(minimap, 'mousedown', 110, 80);
-      expect(minimap.hasClass('is-dragging')).toBe(true);
-      expect(viewport).toMatchObject({ scrollLeft: 29800, scrollTop: 23800 });
-      expect(outline._attrs).toMatchObject({ x: '-100', y: '-100' });
-      dispatch(docEvents, 'mousemove', 210, 140);
-      expect(viewport).toMatchObject({ scrollLeft: 30360, scrollTop: 24160 });
-      expect(outline._attrs).toMatchObject({ x: '180', y: '80' });
-      expect(schedule).toHaveBeenCalledTimes(2);
-      dispatch(docEvents, 'mouseup', 210, 140);
-      expect(minimap.hasClass('is-dragging')).toBe(false);
-      expect(persist).toHaveBeenCalledTimes(1);
-      expect(docEvents._listeners.get('mousemove')).toHaveLength(0);
-      expect(docEvents._listeners.get('mouseup')).toHaveLength(0);
-    } finally {
-      globalThis.document = previousDocument;
-    }
+    (view as any).centerOnNode('n');
+
+    // Center world (100, 50) → surface (15100, 12050) × 2 minus half of 800×600.
+    expect(viewport).toMatchObject({ scrollLeft: 29800, scrollTop: 23800 });
+    expect((view as any).nodeElementById.get('n').hasClass('rp-node-located')).toBe(true);
+    expect(save).toHaveBeenCalledTimes(1);
+    (view as any).clearTransientTimers();
   });
 });
 
@@ -1942,6 +2017,28 @@ describe('ProtocolEditorView: node-kind creation picker omits text-block (Phase 
     expect(kinds).not.toContain('text-block');
   });
 
+  it('positions the compact kind picker near the pointer and closes on Escape', () => {
+    const { view } = createTestView();
+    const documentBody = openPickerDocument();
+    const savedWindow = (globalThis as any).window;
+    const savedHTMLElement = (globalThis as any).HTMLElement;
+    (globalThis as any).window = { requestAnimationFrame: (cb: () => void) => { cb(); return 0; } };
+    (globalThis as any).HTMLElement = class HTMLElement {};
+    try {
+      (view as any).openNodeKindPickerAtWorldPoint(0, 0, undefined, { x: 300, y: 200 });
+      const picker = documentBody.querySelector('.rp-protocol-editor-kind-picker')!;
+      expect(picker).toBeDefined();
+      expect(picker._attrs['style']).toBe('left:308px;top:208px;');
+      expect(picker._attrs['role']).toBe('dialog');
+      expect(documentBody.querySelector('.rp-protocol-editor-modal')).toBeNull();
+      dispatchKeyDown(picker, 'Escape');
+      expect(documentBody.querySelector('.rp-protocol-editor-kind-backdrop')).toBeNull();
+    } finally {
+      (globalThis as any).window = savedWindow;
+      (globalThis as any).HTMLElement = savedHTMLElement;
+    }
+  });
+
   it('both pickers hide Start when the current document already has one', () => {
     const { view } = createTestView();
     (view as any).doc.nodes.unshift({
@@ -2184,8 +2281,6 @@ describe('ProtocolEditorView: loop-exit edge colorization', () => {
     const css = readFileSync(cssPath, 'utf8');
     const exitRule = css.match(/\.rp-protocol-editor-edge\.is-loop-exit\s*\{[^}]*\}/);
     expect(exitRule?.[0]).toContain('stroke: var(--color-green');
-    const minimapRule = css.match(/\.rp-protocol-editor-minimap-edge\.is-loop-exit\s*\{[^}]*\}/);
-    expect(minimapRule?.[0]).toContain('stroke: var(--color-green');
   });
 });
 
@@ -2546,25 +2641,20 @@ describe('ProtocolEditorView: optionOrder FR-6 append + FR-5 drag-persist', () =
     expect(surface.querySelectorAll('.rp-protocol-editor-node')).toHaveLength(3);
   });
 
-  it('collapses only the projection, including edges and minimap, even in a read-only library', async () => {
+  it('collapses only the projection, including edges, even in a read-only library', async () => {
     const { view, updateSpy } = createOptionOrderView();
     const editor = view as any;
     const surface = editor.surfaceEl as MockEl;
     editor.libraryReadOnly = true;
-    const render = vi.fn();
-    editor.minimap = { render, setZoom: vi.fn() };
     editor.renderDocument();
     expect(surface.querySelector('.rp-branch-add')).toBeNull();
     await press(surface, '▾ 1');
     expect(surface.querySelector('.rp-branch-fold')!.focus).toHaveBeenCalledOnce();
     expect(editor.svgEl.children).toHaveLength(0);
-    expect(render.mock.lastCall![0].nodes).toHaveLength(1);
-    expect(render.mock.lastCall![0].edges).toHaveLength(0);
     expect(editor.doc.nodes).toHaveLength(2);
     expect(editor.doc.edges).toHaveLength(1);
     await press(surface, '▸ 1');
     expect(editor.svgEl.children).toHaveLength(1);
-    expect(render.mock.lastCall![0].nodes).toHaveLength(2);
     expect(updateSpy).not.toHaveBeenCalled();
   });
 

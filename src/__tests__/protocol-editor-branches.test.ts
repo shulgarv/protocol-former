@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ProtocolDocumentV1, ProtocolNodeRecord } from '../protocol/protocol-document';
 import { projectBranches, visibleBranches } from '../views/protocol-editor/branch-projection';
-import { applyInlineEdit, reserveCardSpace, scenarioGroups, scenarioOverview } from '../views/protocol-editor/scenario';
+import { applyInlineEdit, reserveCardSpace, scenarioGroups } from '../views/protocol-editor/scenario';
 
 function graph(ids: string[], links: [string, string][]): ProtocolDocumentV1 {
   const nodes = ids.map((id): ProtocolNodeRecord => ({
@@ -14,15 +14,12 @@ function graph(ids: string[], links: [string, string][]): ProtocolDocumentV1 {
 }
 
 describe('scenario cards', () => {
-  it('orders rows like the dialog and projects outgoing edges onto the owner only on the minimap', () => {
+  it('orders rows like the dialog without touching saved node records', () => {
     const doc = graph(['q', 'a', 'b', 'q2'], [['q', 'a'], ['q', 'b'], ['a', 'q2']]);
     doc.nodes[0]!.fields = { optionOrder: ['stale', '1', '1'] };
     const original = structuredClone(doc);
-    const { groups, owners } = scenarioGroups(doc);
+    const { groups } = scenarioGroups(doc);
     expect(groups.get('q')?.map(node => node.id)).toEqual(['b', 'a']);
-    const overview = scenarioOverview(doc, owners, new Map());
-    expect(overview.nodes.map(n => n.id)).toEqual(['q', 'q2']);
-    expect(overview.edges).toEqual([{ id: '2', fromNodeId: 'q', toNodeId: 'q2' }]);
     expect(doc).toEqual(original);
   });
 
