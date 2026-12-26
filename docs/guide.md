@@ -40,7 +40,7 @@ Each note has one session. Launching again focuses that session. Close its tab o
 
 The question docks at the bottom when you scroll up. Disable **Keep the question in place in the note** to change how it follows the text. Answers share a row when possible; there is no action toolbar. Folder snippets open a searchable dialog scoped to that folder.
 
-**Manual answer:** `F` focuses the bound note without advancing. When Skip is available, it also starts a manual answer at the end of the note. Type there and press `Ctrl+Space` to follow the skip path without inserting the answer twice. `Esc` keeps the text and returns to the same question.
+**Manual answer:** `F` focuses the bound note without advancing. When Skip is available, it also starts a manual answer on a new line at the end of the note. Type there and press `Ctrl+Space` to follow the skip path without inserting the answer twice. `Esc` keeps the text and returns to the same question; without typing it also removes the empty line.
 
 **Focus:** switch between the editor and the question without losing the caret or selection. The command does not reopen a closed note or exit reading mode.
 

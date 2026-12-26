@@ -13,7 +13,7 @@ it('can load the plugin on older CodeMirror hosts without a scroll handler', () 
   try {
     Reflect.deleteProperty(EditorView, 'scrollHandler');
     const state = EditorState.create({ extensions: [integratedRunnerExtension()] });
-    expect(state.facet(EditorView.inputHandler)).toHaveLength(1);
+    expect(state.facet(EditorView.inputHandler)).toHaveLength(0);
   } finally {
     EditorView.scrollHandler = scrollHandler;
   }
@@ -74,6 +74,14 @@ function setup(follow = true) {
     handler(cm, range, { x: 'nearest', y: 'nearest', xMargin: 5, yMargin: 5 }));
   const input = (value: string) => state.facet(EditorView.inputHandler).some(handler =>
     handler(cm, state.doc.length, state.doc.length, value, () => state.update()));
+  const type = (value: string) => {
+    const head = state.selection.main.head;
+    state = state.update({
+      changes: { from: head, insert: value },
+      selection: { anchor: head + value.length },
+      userEvent: 'input.type',
+    }).state;
+  };
   const key = (key: string) => {
     const preventDefault = vi.fn();
     scroll.dispatchEvent({ type: 'keydown', key, ctrlKey: key === ' ', target: content,
@@ -81,30 +89,46 @@ function setup(follow = true) {
     return preventDefault;
   };
   const paint = (ms = 0) => { now += ms; const task = frame; frame = null; task?.(now); };
-  return { view, editor, events, home, other, root, scroll, disconnect, surface, input, key, paint, revealCursor, cm,
+  return { view, editor, events, home, other, root, scroll, disconnect, surface, input, type, key, paint, revealCursor, cm,
     scrollTop: () => scrollTop, panel, line, motion, dom };
 }
 
 describe('Integrated runner attachment', () => {
-  it('only captures confirmation during an explicit manual answer; Escape keeps the edit', () => {
+  it('inserts an empty line on manual start and rolls it back when Escape cancels without typing', () => {
     const s = setup();
     const confirm = vi.fn();
     expect(s.key(' ')).not.toHaveBeenCalled();
-    expect(s.input('X')).toBe(false);
+    expect(s.cm.state.doc.toString()).toBe('Start');
     s.surface.beginManual(confirm);
-    expect(s.editor.setCursor).toHaveBeenCalledWith(5);
+    expect(s.cm.state.doc.toString()).toBe('Start\n');
+    expect(s.cm.state.selection.main.head).toBe(6);
+    expect(s.root.hasClass('rp-manual-active')).toBe(true);
+    s.key('Escape');
+    expect(s.cm.state.doc.toString()).toBe('Start');
+    expect(s.cm.state.selection.main.head).toBe(5);
+    expect(s.root.hasClass('rp-manual-active')).toBe(false);
+    expect(s.surface.answering).toBe(false);
+    expect(confirm).not.toHaveBeenCalled();
+    s.surface.destroy();
+  });
+
+  it('keeps a typed manual answer and only captures confirmation during an explicit manual answer', () => {
+    const s = setup();
+    const confirm = vi.fn();
+    s.surface.beginManual(confirm);
     s.key(' ');
     expect(confirm).not.toHaveBeenCalled();
-    expect(s.input('Handwritten')).toBe(true);
-    expect(s.input('!')).toBe(false);
+    s.type('Handwritten');
     s.key('Escape');
     expect(s.editor.getValue()).toBe('Start\nHandwritten');
     expect(confirm).not.toHaveBeenCalled();
     s.surface.beginManual(confirm);
-    s.input('More');
+    expect(s.cm.state.doc.toString()).toBe('Start\nHandwritten\n');
+    s.type('More');
     s.key(' ');
     s.key(' ');
     expect(confirm).toHaveBeenCalledOnce();
+    expect(s.cm.state.doc.toString()).toBe('Start\nHandwritten\nMore');
     s.surface.destroy();
   });
 
@@ -410,6 +434,7 @@ describe('Integrated runner attachment', () => {
     expect(s.home.contains(s.root)).toBe(false);
     expect(s.root.hasClass('rp-in-editor')).toBe(false);
     expect(s.surface.answering).toBe(false);
+    expect(s.cm.state.doc.toString()).toBe('Start');
     expect(s.disconnect).toHaveBeenCalledOnce();
     s.surface.destroy();
     s.paint();

@@ -4,29 +4,15 @@ import { MarkdownView, Notice, type Editor, type EventRef, type TFile, type Work
 import type { Translator } from '../i18n';
 import { isConfirmChord } from '../runner/keymap';
 
-// Scope the first keystroke to one exact CM document. F and Esc themselves
-// never change the note; the separator is undone with the user's first edit.
-const manualStarts = new WeakMap<EditorView, { before: Text; separator: string; current: () => boolean }>();
-
 // An editor append can ask CM to reveal a selection left near the start of
 // the note. Don't let that request race the runner's reveal of the last line.
 const ownsReveal = new WeakMap<EditorView, () => boolean>();
 
 export function integratedRunnerExtension(): Extension {
-  const manualInput = EditorView.inputHandler.of((view, from, to, text) => {
-    const start = manualStarts.get(view);
-    if (!start || !start.current() || start.before !== view.state.doc || from !== to || from !== start.before.length
-      || !from || !text || /^\s/.test(text) || /\s/.test(start.before.sliceString(from - 1))
-      || view.compositionStarted || view.state.readOnly || view.state.selection.ranges.length !== 1) return false;
-    const insert = start.separator + text;
-    view.dispatch({ changes: { from, insert }, selection: { anchor: from + insert.length }, userEvent: 'input.type' });
-    return true;
-  });
   // Obsidian 1.7.4 ships a CodeMirror without the optional scroll guard.
-  if (!EditorView.scrollHandler) return [manualInput];
-  const guardCursor = EditorView.scrollHandler.of((view, range) =>
+  if (!EditorView.scrollHandler) return [];
+  return EditorView.scrollHandler.of((view, range) =>
     range.head === view.state.selection.main.head && ownsReveal.get(view)?.() === true && !view.hasFocus);
-  return [manualInput, guardCursor];
 }
 
 const PANEL_GAP = 12;
@@ -59,7 +45,13 @@ export class IntegratedRunnerSurface {
   private reservedSpace = 0;
   private viewportOffset = 0;
   private disposed = false;
-  private manual: { before: Text; confirm: () => void; onEnd?: () => void } | null = null;
+  private manual: {
+    cm: EditorView;
+    before: Text;
+    after: Text;
+    confirm: () => void;
+    onEnd?: () => void;
+  } | null = null;
 
   constructor(
     private readonly workspace: Workspace,
@@ -317,10 +309,19 @@ export class IntegratedRunnerSurface {
     if (this.current() !== a) return;
     this.stopMotion();
     const before = a.cm.state.doc;
-    this.manual = { before, confirm, onEnd };
-    manualStarts.set(a.cm, { before, separator: this.separator, current: () => this.current() === a });
+    const text = before.toString();
+    const separator = before.length > 0 && !(this.separator === '\n' ? text.endsWith('\n') : /\s$/.test(text))
+      ? this.separator : '';
+    if (separator) {
+      a.cm.dispatch({
+        changes: { from: before.length, insert: separator },
+        selection: { anchor: before.length + separator.length },
+      });
+    } else {
+      a.cm.dispatch({ selection: { anchor: before.length } });
+    }
+    this.manual = { cm: a.cm, before, after: a.cm.state.doc, confirm, onEnd };
     this.root.addClass('rp-manual-active');
-    a.editor.setCursor(a.editor.offsetToPos(before.length));
     a.editor.focus();
     this.schedule(true);
   }
@@ -341,10 +342,14 @@ export class IntegratedRunnerSurface {
 
   private cancelManual(): void {
     if (!this.manual) return;
-    if (this.attached) manualStarts.delete(this.attached.cm);
-    const { onEnd } = this.manual;
+    const { cm, before, after, onEnd } = this.manual;
     this.manual = null;
     this.root.removeClass('rp-manual-active');
+    // Return an untouched empty line to the note only while the document is
+    // still exactly the one beginManual created; any edit keeps the separator.
+    if (after !== before && cm.state.doc === after) {
+      cm.dispatch({ changes: { from: before.length, to: after.length }, selection: { anchor: before.length } });
+    }
     onEnd?.();
   }
 
