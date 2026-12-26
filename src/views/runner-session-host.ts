@@ -367,6 +367,15 @@ export class RunnerSessionHost {
     return hasAnswers && typeof this.runner.skip === 'function';
   }
 
+  /** F starts manual input on a normal question with answers and at a looped
+   * question picker, which has no Skip action of its own. */
+  private canManualAnswer(state: RunnerState): boolean {
+    if (state.status === 'awaiting-loop-pick') {
+      return this.graph?.nodes.get(state.nodeId)?.kind === 'question';
+    }
+    return this.canSkipCurrentQuestion(state);
+  }
+
   private handleKeyAction(action: RunnerKeyAction): boolean {
     switch (action.kind) {
       case 'choose-option': {
@@ -392,7 +401,7 @@ export class RunnerSessionHost {
         void this.handleSkipClick();
         return true;
       case 'focus-note':
-        if (this.options.integrated.surface.available && this.canSkipCurrentQuestion(this.runner.getState())) {
+        if (this.options.integrated.surface.available && this.canManualAnswer(this.runner.getState())) {
           void this.manualAnswer();
         } else if (!this.writes?.focus()) {
           this.options.notify(this.options.t('runnerDraft.noEditor'));
@@ -941,7 +950,7 @@ export class RunnerSessionHost {
   }
 
   /** Manual text is a native edit, not a second output delta. Flush the opening
-   * first, then advance by the existing Skip path only for this exact step. */
+   * first, then open a fresh line at the end of the note. */
   private async manualAnswer(): Promise<void> {
     const surface = this.options.integrated.surface;
     const life = this.lifecycleGeneration;
@@ -950,7 +959,7 @@ export class RunnerSessionHost {
     if (!surface.available) { this.options.notify(this.options.t('runnerDraft.noEditor')); return; }
     if (this.deferredOpening) {
       await this.appendToTargetNote(null, life);
-      if (!this.isLifecycleCurrent(life) || this.getWriteStatus() || !this.canSkipCurrentQuestion(this.runner.getState())) return;
+      if (!this.isLifecycleCurrent(life) || this.getWriteStatus() || !this.canManualAnswer(this.runner.getState())) return;
       const active = currentActiveElement();
       if (active && active !== document.body && !this.rootEl?.contains(active)) return;
     }

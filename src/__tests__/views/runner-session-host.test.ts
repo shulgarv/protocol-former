@@ -108,6 +108,22 @@ function loopGraph(): ProtocolGraph {
   ]);
 }
 
+function loopGraphWithOpening(): ProtocolGraph {
+  return graph([
+    { ...base, id: 'start', kind: 'start' },
+    { ...base, id: 'seed', kind: 'text-block', content: 'Opening' },
+    { ...base, id: 'loop', kind: 'question', questionText: 'Repeat?', loop: true },
+    { ...base, id: 'body', kind: 'answer', answerText: 'Body' },
+    { ...base, id: 'end', kind: 'text-block', content: 'End' },
+  ], [
+    { id: 'start-seed', fromNodeId: 'start', toNodeId: 'seed' },
+    { id: 'seed-loop', fromNodeId: 'seed', toNodeId: 'loop' },
+    { id: 'loop-body', fromNodeId: 'loop', toNodeId: 'body' },
+    { id: 'body-loop', fromNodeId: 'body', toNodeId: 'loop' },
+    { id: 'loop-exit', fromNodeId: 'loop', toNodeId: 'end', label: 'Finish', isLoopExit: true },
+  ]);
+}
+
 // BFS hop distances are non-monotonic on loop-authored protocols: «q3» sits at
 // hop 2 (shortcut q1→q3) while the real walk reaches it AFTER «q2» (hop 3), so
 // the raw percent would drop 74 → 50 mid-walk and visibly shrink the bar.
@@ -395,6 +411,19 @@ describe('RunnerSessionHost conclusion draft', () => {
     expect(surface.beginManual).not.toHaveBeenCalled();
     expect(bound.editor.focus).toHaveBeenCalledOnce();
     expect(h.root.querySelector('.rp-question-text')?._text).toBe('First');
+    h.host.dispose();
+  });
+
+  it('F starts a manual answer on a new line at a looped question picker', async () => {
+    const { h, surface, bound, press } = integratedSession('{}', loopGraphWithOpening());
+    await h.host.mount(h.root as unknown as HTMLElement);
+    expect(h.host['runner'].getState().status).toBe('awaiting-loop-pick');
+    const before = h.host['runner'].getState();
+    expect(press('KeyF')).toBe(true);
+    await flushMicrotasks(20);
+    expect(bound.getText()).toBe('ABCDEF\nOpening');
+    expect(surface.beginManual).toHaveBeenCalledOnce();
+    expect(h.host['runner'].getState()).toEqual(before);
     h.host.dispose();
   });
 
