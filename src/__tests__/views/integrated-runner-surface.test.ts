@@ -112,12 +112,15 @@ describe('Integrated runner attachment', () => {
     s.surface.destroy();
   });
 
-  it('keeps a typed manual answer and only captures confirmation during an explicit manual answer', () => {
+  it('keeps typed text and returns focus to the runner on Ctrl+Space without confirming', () => {
     const s = setup();
     const confirm = vi.fn();
     s.surface.beginManual(confirm);
     s.key(' ');
     expect(confirm).not.toHaveBeenCalled();
+    expect(s.cm.state.doc.toString()).toBe('Start');
+    expect(s.root.focusCount).toBe(1);
+    s.surface.beginManual(confirm);
     s.type('Handwritten');
     s.key('Escape');
     expect(s.editor.getValue()).toBe('Start\nHandwritten');
@@ -125,10 +128,13 @@ describe('Integrated runner attachment', () => {
     s.surface.beginManual(confirm);
     expect(s.cm.state.doc.toString()).toBe('Start\nHandwritten\n');
     s.type('More');
+    const before = s.root.focusCount;
     s.key(' ');
     s.key(' ');
-    expect(confirm).toHaveBeenCalledOnce();
+    expect(confirm).not.toHaveBeenCalled();
     expect(s.cm.state.doc.toString()).toBe('Start\nHandwritten\nMore');
+    expect(s.surface.answering).toBe(false);
+    expect(s.root.focusCount).toBe(before + 1);
     s.surface.destroy();
   });
 

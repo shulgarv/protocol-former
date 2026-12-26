@@ -360,8 +360,9 @@ export class IntegratedRunnerSurface {
     event.preventDefault();
     event.stopPropagation();
     if (event.repeat) return;
-    if (event.key === 'Escape') this.focus();
-    else this.finishManual();
+    // Both Escape and Ctrl+Space only return to the runner: the question stays
+    // current and the typed text stays in the note.
+    this.focus();
   };
 
   private detach(): void {

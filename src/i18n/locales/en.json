@@ -124,7 +124,7 @@
     "runnerKeysReference": "Keyboard shortcut reference",
     "runnerKeyLegacyBack": "Step back (legacy alias)",
     "runnerKeyLegacyRedo": "Redo the undone step (legacy alias)",
-    "runnerKeyConfirm": "Confirm a manual answer in the note or confirm snippet fields",
+    "runnerKeyConfirm": "Return from a manual answer to the runner or confirm snippet fields",
     "runnerKeyOldConfirm": "Legacy shortcut to confirm snippet fields",
     "runnerKeyDraftEnter": "Add the line to the conclusion draft",
     "runnerKeyDraftNewline": "Line break in the conclusion draft",
