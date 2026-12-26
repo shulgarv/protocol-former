@@ -65,10 +65,11 @@ npm ci
 npm run check
 ```
 
-- `npm run check` is the CI entry point: metadata, locale and README consistency, TypeScript, production build, lint and Vitest. For a focused run use e.g. `npm test -- src/__tests__/runner/runner-output.test.ts`. `npm run knip` is a separate dead-code advisory.
+- `npm run check` is the CI entry point: metadata, locale and README consistency, TypeScript, production build, lint and Vitest. For a focused run use e.g. `npm test -- src/__tests__/runner/runner-output.test.ts`. For a faster local loop use `npm run test:affected` or `npm run check:fast` (metadata, consistency, lint and changed tests). `npm run knip` is a separate dead-code advisory.
 - For live testing only, copy `.env.example` to `.env`, set `OBSIDIAN_DEV_VAULT_PATH` to a **synthetic** vault and run `npm run dev` in a separate shell without the copy override. Watch mode skips `tsc`. Both watch and production builds can copy `main.js`, `styles.css` and `manifest.json` to the configured vault.
 - Optional hooks: `git config core.hooksPath .githooks` enables staged TS/CSS lint and affected tests before commit, then `npm run check` before push.
 - For `npm run check:release`, bundled notices, native smoke tests and publication, follow [the release checklist](RELEASE_READINESS.md). Do not rewrite published mappings or replace existing release assets.
+- After every implementation, commit, push and publish a release — even for a small change. Versioning: minimal change increments the patch (`1.1.1` → `1.1.2`), a medium/feature change increments the minor and resets the patch to 1 (`1.1.1` → `1.2.1`), and a large change or reformat increments the major and resets lower components to 1 (`1.1.1` → `2.1.1`). Use `npm version X.Y.Z`, run `npm run check:release` and `npm run check:publication`, push `main` and the numeric tag, then verify the Release workflow and downloaded assets.
 
 ## Documentation
 
