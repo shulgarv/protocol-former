@@ -1,6 +1,6 @@
 {
   "name": "protocol-former",
-  "version": "3.17.1",
+  "version": "3.17.2",
   "description": "Guided structured radiology protocol runner for Obsidian",
   "main": "main.js",
   "scripts": {
